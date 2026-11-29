@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Stellar.Kernel.Modules;
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
+using Stellar.Tools.Marks;
 using Stellar.Tools.Templates;
 
 namespace Stellar.Tools.Modules;
@@ -106,12 +107,15 @@ public sealed class ModuleScaffolder
             : request.Id;
         string description = request.Description ?? $"The {shortName} module of StellarEngine";
 
-        return new Dictionary<string, string>
+        Dictionary<string, string> values = new()
         {
             ["ModuleId"] = request.Id,
             ["ModuleName"] = shortName,
             ["ModuleIdentifier"] = shortName.Replace(".", string.Empty),
             ["ModuleNativeId"] = "Stellar.Native." + shortName,
+            // C++ names of the native part: STELLAR_<MACRO>_API, the exports stellar_<symbol>_*
+            ["ModuleMacro"] = shortName.Replace(".", string.Empty).ToUpperInvariant(),
+            ["ModuleSymbol"] = shortName.Replace(".", string.Empty).ToLowerInvariant(),
             ["ModuleLevel"] = request.Level.ToString(),
             ["ModuleVersion"] = StellarVersions.Engine,
             // The description lands in JSON: it is escaped for it
@@ -131,5 +135,11 @@ public sealed class ModuleScaffolder
             ["StellarRoot"] = _installation.Root,
             ["StellarSchemasUri"] = StellarVersions.SchemasUri
         };
+
+        // #<{{Mark.WIP}}> in a template: no mark there, a mark in the module
+        foreach (KeyValuePair<string, string> mark in MarkCatalog.TemplateValues(_installation.Root))
+            if (!values.ContainsKey(mark.Key))
+                values[mark.Key] = mark.Value;
+        return values;
     }
 }

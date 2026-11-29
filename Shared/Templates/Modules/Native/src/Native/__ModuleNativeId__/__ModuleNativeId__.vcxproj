@@ -41,6 +41,8 @@
         <ClCompile>
             <PrecompiledHeader>NotUsing</PrecompiledHeader>
             <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+            <!-- the class and the C ABI of include/{{ModuleIdentifier}}/{{ModuleIdentifier}}.h are exported by this DLL -->
+            <PreprocessorDefinitions>STELLAR_{{ModuleMacro}}_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
         </ClCompile>
         <Link>
             <SubSystem>Windows</SubSystem>
@@ -49,6 +51,9 @@
 
     <ItemGroup>
         <ClCompile Include="Module.cpp"/>
+        <ClCompile Include="{{ModuleIdentifier}}.cpp"/>
+        <ClCompile Include="Exports.cpp"/>
+        <ClInclude Include="include\{{ModuleIdentifier}}\*.h"/>
     </ItemGroup>
 
     <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets"/>

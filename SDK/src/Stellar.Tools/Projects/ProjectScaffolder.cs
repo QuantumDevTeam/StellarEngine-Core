@@ -2,8 +2,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
+using Stellar.Tools.Marks;
 using Stellar.Tools.Solutions;
 using Stellar.Tools.Templates;
 
@@ -50,28 +52,35 @@ public sealed class ProjectScaffolder
     /// <exception cref="ToolException">Thrown if the name is invalid, the template is unknown or the target exists.</exception>
     /// <param name="flat">Puts the project in the output directory itself, without a solution, as before 0.9.</param>
     /// <param name="references">Reads the references of the project for its solution; MSBuild if <c>null</c>.</param>
-    public void Create(string template, string projectName, string outputDirectory, StellarInstallation installation,
-        bool flat = false, IProjectReferenceReader? references = null)
+    public void Create(
+        string template, string projectName, string outputDirectory, StellarInstallation installation,
+        bool flat = false, IProjectReferenceReader? references = null
+    )
     {
         if (!ProjectNamePattern.IsMatch(projectName))
             throw new ToolException($"'{projectName}' is not a valid project name");
 
-        var templateDirectory = Path.Combine(_templatesDirectory, template);
+        string templateDirectory = Path.Combine(_templatesDirectory, template);
         if (!Directory.Exists(templateDirectory))
             throw new ToolException(
                 $"Unknown template '{template}'. Available: {string.Join(", ", ListTemplates())}");
 
-        _renderer.Render(templateDirectory, outputDirectory, new Dictionary<string, string>
+        Dictionary<string, string> values = new()
         {
             ["ProjectName"] = projectName,
             ["SdkVersion"] = StellarVersions.Sdk,
             ["PackagesDirectory"] = installation.Packages,
             ["StellarRoot"] = installation.Root,
             ["StellarSchemasUri"] = StellarVersions.SchemasUri
-        });
+        };
+        // #<{{Mark.WIP}}> in a template: no mark there, a mark in the project
+        foreach (KeyValuePair<string, string> mark in MarkCatalog.TemplateValues(installation.Root))
+            if (!values.ContainsKey(mark.Key))
+                values[mark.Key] = mark.Value;
+        _renderer.Render(templateDirectory, outputDirectory, values);
 
         // A template keeps its project in a folder named after it, and its solution files around that folder
-        var projectDirectory = Path.Combine(outputDirectory, projectName);
+        string projectDirectory = Path.Combine(outputDirectory, projectName);
         if (!Directory.Exists(projectDirectory))
         {
             _logger.Info($"Project {projectName} created in {outputDirectory}");
@@ -85,7 +94,8 @@ public sealed class ProjectScaffolder
             return;
         }
 
-        var projects = Directory.GetFiles(projectDirectory, "*.csproj").Select(path => new SolutionProject(path)).ToList();
+        List<SolutionProject> projects = Directory.GetFiles(projectDirectory, "*.csproj")
+            .Select(path => new SolutionProject(path)).ToList();
         new SolutionGenerator(installation.Root, references ?? new MSBuildProjectReferenceReader(), _logger)
             .Generate(Path.Combine(outputDirectory, projectName + SolutionFile.Extension), projects);
 
@@ -98,9 +108,9 @@ public sealed class ProjectScaffolder
         File.Delete(Path.Combine(outputDirectory, projectName + StellarSolution.Extension));
         File.Delete(Path.Combine(outputDirectory, "Directory.Build.props"));
 
-        foreach (var entry in Directory.GetFileSystemEntries(projectDirectory))
+        foreach (string entry in Directory.GetFileSystemEntries(projectDirectory))
         {
-            var target = Path.Combine(outputDirectory, Path.GetFileName(entry));
+            string target = Path.Combine(outputDirectory, Path.GetFileName(entry));
             if (File.Exists(target) || Directory.Exists(target))
                 throw new ToolException($"The template has {Path.GetFileName(entry)} twice: it cannot be made flat");
 

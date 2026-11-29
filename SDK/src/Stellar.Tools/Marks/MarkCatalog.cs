@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 using Stellar.Tools.Diagnostics;
@@ -86,6 +87,26 @@ public sealed class MarkCatalog
         string own = Path.Combine(root, "config", FileName);
         if (File.Exists(own)) catalog.Add(own);
         return catalog;
+    }
+
+    /// <summary>
+    /// Gives templates the marks of the engine: <c>{{Mark.WIP}}</c> becomes <c>WIP</c>, so a template writes
+    /// <c>#&lt;{{Mark.WIP}}&gt;</c>. That is no mark in the template itself, and a mark in what it creates.
+    /// </summary>
+    /// <remarks>
+    /// Only the kinds of <c>Shared/Marks</c>: what a template creates may go to another machine, which does not know
+    /// the kinds of this one.
+    /// </remarks>
+    /// <param name="root">The root of the installation.</param>
+    /// <returns>The values, by placeholder name; none if the installation has no marks.</returns>
+    public static IReadOnlyDictionary<string, string> TemplateValues(string root)
+    {
+        string path = Path.Combine(root, "Shared", "Marks", FileName);
+        if (!File.Exists(path)) return new Dictionary<string, string>();
+
+        var catalog = new MarkCatalog();
+        catalog.Add(path);
+        return catalog._kinds.Keys.ToDictionary(name => "Mark." + name, name => name, StringComparer.Ordinal);
     }
 
     /// <summary>

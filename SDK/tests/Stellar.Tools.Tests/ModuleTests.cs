@@ -282,6 +282,31 @@ public class ModuleScaffolderTests
             "Stellar.Native.Sample.vcxproj")).Should().StartWith("{");
     }
 
+    [Fact]
+    public void ATemplate_GivesTheMarksOfTheEngine_AndOnlyThem()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        directory.Write("Shared/Marks/marks.json",
+            """{ "Marks": { "WIP": { "Level": "Release" }, "MVP": { "Level": "Info" } } }""");
+        directory.Write("config/marks.json", """{ "Marks": { "MINE": { "Level": "Commit" } } }""");
+        directory.Write("Shared/Templates/Modules/Managed/Example.cs",
+            "// #<{{Mark.WIP}}> // #<{{Mark.MVP}}> // #<{{Mark.MINE}}>");
+
+        string created = new ModuleScaffolder(installation, NullToolLogger.Instance)
+            .Create(new ModuleRequest("Stellar.Sample", ModuleLevel.CoreModule, null, "Managed"));
+
+        // A machine of its own keeps its kinds: they are not handed to a module that may go elsewhere.
+        // Written in pieces: a whole mark in this file would hold up the release of the core
+        string Mark(string name)
+        {
+            return "#" + "<" + name + ">";
+        }
+
+        File.ReadAllText(Path.Combine(created, "Example.cs")).Should()
+            .Be($"// {Mark("WIP")} // {Mark("MVP")} // #<{{{{Mark.MINE}}}}>");
+    }
+
     [Theory]
     [InlineData("sample")]
     [InlineData("Stellar")]
