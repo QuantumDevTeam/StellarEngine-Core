@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Generates StellarEngine.sln: the core and every module and tool of this installation in one solution.
 
@@ -8,10 +8,20 @@
     next to the core solution, and the core ignores it (.gitignore). Run it again whenever a module or a project
     appears or goes; the result is the same for the same tree, so an IDE keeps its state.
 
-    StellarEngine.sln = StellarEngine-Core.sln + one solution folder per component:
+    StellarEngine.sln = StellarEngine-Core.sln without its .root folder (the files of the core repository)
+        + Docs at the root: README.md and docfx.json of the installation
+        + one solution folder per component (modules/<Module>, tools/<Tool>), laid out as it is on the disk:
 
-        modules/<Module>/<every .csproj and .vcxproj of it>
-        tools/<Tool>/<every .csproj and .vcxproj of it>
+        <Module>        the files of its root it needs at hand: the descriptor, global.json, .gitignore, NOTICE
+          Data          prometheus.json
+            Branding    Branding/*
+            Docs        Docs/*, docfx.json, README.md
+          src
+            Managed     the projects of src/Managed
+            Native      the projects of src/Native
+          tests         the projects of tests
+
+    A project goes into the folders above its own folder: src/Native/X/X.vcxproj into src/Native.
 
     Folders whose name starts with '_' (modules/_legacy) are left out unless -IncludeHidden.
 
@@ -23,10 +33,16 @@
 
 .PARAMETER Output
     The solution to write. StellarEngine.sln at the root by default.
+
+.PARAMETER Attach
+    Folders of the installation Rider shows beside the solution (attached folders, kept in
+    .idea/.idea.<solution>/.idea/indexLayout.xml): Shared, config, projects, scripts and tools by default, those that
+    exist. Folders attached by hand stay. Reopen the solution in Rider if it was open.
 #>
 param(
     [switch]$IncludeHidden,
-    [string]$Output = ''
+    [string]$Output = '',
+    [string[]]$Attach = @('Shared', 'config', 'projects', 'scripts', 'tools')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,7 +94,100 @@ function Find-Projects([string]$Directory) {
     }
 }
 
+# Solution folders, each once: the key is its path in the solution, the same key gives the same GUID
+$folders = @{}
+function Add-Folder([string]$Name, [string]$Key, [string]$Parent, [string[]]$Items, [switch]$Always) {
+    if ($folders.ContainsKey($Key)) { return $folders[$Key] }
+    if (-not $Always -and -not $Items) { return $null }
+
+    $guid = Get-StableGuid $Key
+    $folders[$Key] = $guid
+    $block = "Project(`"$folderType`") = `"$Name`", `"$Name`", `"$guid`"`r`n"
+    if ($Items) {
+        $block += "`tProjectSection(SolutionItems) = preProject`r`n"
+        foreach ($item in $Items) { $block += "`t`t$item = $item`r`n" }
+        $block += "`tEndProjectSection`r`n"
+    }
+    [void]$projectBlocks.Append($block + "EndProject`r`n")
+    if ($Parent) { [void]$nestingLines.AppendLine("`t`t$guid = $Parent") }
+    return $guid
+}
+
+# The files of a folder that match, as paths of the solution, in order
+function Get-Items([string]$Directory, [string[]]$Patterns) {
+    if (-not (Test-Path $Directory -PathType Container)) { return @() }
+    $files = foreach ($pattern in $Patterns) { Get-ChildItem $Directory -File -Filter $pattern -Force }
+    return @($files | Sort-Object FullName -Unique | ForEach-Object { Get-RelativePath $_.FullName })
+}
+
+# The files at the root of a component the tree shows: only what is needed at hand, the rest is on the disk
+function Get-RootItems([string]$Directory) {
+    return Get-Items $Directory @('*.stellar.module', 'global.json', '.gitignore', 'NOTICE')
+}
+
+# Takes a folder of the core solution out, with everything inside it: the guids, for NestedProjects
+function Remove-Folder([string]$Text, [string]$Name) {
+    $found = [regex]::Match($Text, "(?m)^Project\(`"$([regex]::Escape($folderType))`"\) = `"$([regex]::Escape($Name))`", `"[^`"]*`", `"(\{[^}]+\})`"")
+    if (-not $found.Success) { return $Text }
+
+    $nesting = [regex]::Matches($Text, '(?m)^\s*(\{[^}]+\}) = (\{[^}]+\})\s*$')
+    $removed = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    [void]$removed.Add($found.Groups[1].Value)
+    do {
+        $grown = $false
+        foreach ($line in $nesting) {
+            if ($removed.Contains($line.Groups[2].Value) -and $removed.Add($line.Groups[1].Value)) { $grown = $true }
+        }
+    } while ($grown)
+
+    foreach ($guid in $removed) {
+        $escaped = [regex]::Escape($guid)
+        # The block of the folder, then every line that names it: its nesting, and the nesting of what was inside
+        $Text = [regex]::Replace($Text, "(?ms)^Project\([^\r\n]*`"$escaped`"\r?\n.*?^EndProject\r?\n", '')
+        $Text = [regex]::Replace($Text, "(?m)^[^\r\n]*$escaped[^\r\n]*\r?\n", '')
+    }
+    return $Text
+}
+
+# Folders Rider shows beside the solution (attached), in its own file of the solution: kept, and those added
+function Set-AttachedFolders([string]$Solution, [string[]]$Paths) {
+    $name = [System.IO.Path]::GetFileNameWithoutExtension($Solution)
+    $file = Join-Path (Split-Path $Solution -Parent) ".idea\.idea.$name\.idea\indexLayout.xml"
+
+    if (Test-Path $file) {
+        [xml]$xml = [System.IO.File]::ReadAllText($file)
+    } else {
+        [xml]$xml = '<?xml version="1.0" encoding="UTF-8"?><project version="4"><component name="UserContentModel"><attachedFolders /><explicitIncludes /><explicitExcludes /></component></project>'
+    }
+
+    $model = $xml.SelectSingleNode("/project/component[@name='UserContentModel']")
+    if (-not $model) {
+        $model = $xml.DocumentElement.AppendChild($xml.CreateElement('component'))
+        $model.SetAttribute('name', 'UserContentModel')
+    }
+    $attached = $model.SelectSingleNode('attachedFolders')
+    if (-not $attached) { $attached = $model.PrependChild($xml.CreateElement('attachedFolders')) }
+
+    $known = @($attached.SelectNodes('Path') | ForEach-Object { $_.InnerText })
+    # Ordinal, as Rider writes them
+    $all = [string[]]@($known + $Paths | Select-Object -Unique)
+    [Array]::Sort($all, [System.StringComparer]::Ordinal)
+    if ($all.Count -eq $known.Count) { return }
+
+    $attached.RemoveAll()
+    foreach ($path in $all) { [void]$attached.AppendChild($xml.CreateElement('Path')).AppendChild($xml.CreateTextNode($path)) }
+
+    [void](New-Item -ItemType Directory -Force (Split-Path $file -Parent))
+    $settings = [System.Xml.XmlWriterSettings]::new()
+    $settings.Indent = $true
+    $settings.Encoding = [System.Text.UTF8Encoding]::new($false)
+    $writer = [System.Xml.XmlWriter]::Create($file, $settings)
+    try { $xml.Save($writer) } finally { $writer.Dispose() }
+}
+
 $text = [System.IO.File]::ReadAllText($base)
+# The files of the core repository (.root: its docs and build files) are not for the solution of the installation
+$text = Remove-Folder $text '.root'
 $configurations = [regex]::Matches(
     [regex]::Match($text, '(?s)GlobalSection\(SolutionConfigurationPlatforms\) = preSolution(.*?)EndGlobalSection').Groups[1].Value,
     '(?m)^\s*(\S+)\|(\S+) = ') | ForEach-Object { @{ Name = $_.Groups[1].Value; Platform = $_.Groups[2].Value } }
@@ -88,6 +197,9 @@ $projectBlocks = [System.Text.StringBuilder]::new()
 $configurationLines = [System.Text.StringBuilder]::new()
 $nestingLines = [System.Text.StringBuilder]::new()
 $count = 0
+
+# At the root of the tree: what tells about the installation; the rest is reached through its links
+[void](Add-Folder 'Docs' 'Docs' '' (Get-Items $root @('README.md', 'docfx.json')))
 
 foreach ($area in 'modules', 'tools') {
     $areaDirectory = Join-Path $root $area
@@ -100,21 +212,39 @@ foreach ($area in 'modules', 'tools') {
     $components = @($components | Where-Object { @(Find-Projects $_.FullName).Count -gt 0 })
     if ($components.Count -eq 0) { continue }
 
-    $areaGuid = Get-StableGuid $area
-    [void]$projectBlocks.AppendLine("Project(`"$folderType`") = `"$area`", `"$area`", `"$areaGuid`"`r`nEndProject")
+    $areaGuid = Add-Folder $area $area '' @() -Always
 
     foreach ($component in $components) {
-        $componentGuid = Get-StableGuid "$area/$($component.Name)"
-        [void]$projectBlocks.AppendLine(
-            "Project(`"$folderType`") = `"$($component.Name)`", `"$($component.Name)`", `"$componentGuid`"`r`nEndProject")
-        [void]$nestingLines.AppendLine("`t`t$componentGuid = $areaGuid")
+        $componentKey = "$area/$($component.Name)"
+        $componentGuid = Add-Folder $component.Name $componentKey $areaGuid (Get-RootItems $component.FullName)
+
+        # The files that are no project, as the module keeps them: Data, with Branding and Docs inside it
+        $data = Get-Items $component.FullName @('prometheus.json')
+        $branding = Get-Items (Join-Path $component.FullName 'Branding') @('*')
+        $docs = @(Get-Items (Join-Path $component.FullName 'Docs') @('*')) + @(Get-Items $component.FullName @('docfx.json', 'README.md'))
+        if ($data -or $branding -or $docs) {
+            $dataGuid = Add-Folder 'Data' "$componentKey/Data" $componentGuid $data -Always
+            [void](Add-Folder 'Branding' "$componentKey/Data/Branding" $dataGuid $branding)
+            [void](Add-Folder 'Docs' "$componentKey/Data/Docs" $dataGuid $docs)
+        }
 
         foreach ($project in (Find-Projects $component.FullName | Sort-Object FullName)) {
             $guid = Get-ProjectGuid $project
             $name = [System.IO.Path]::GetFileNameWithoutExtension($project.Name)
             [void]$projectBlocks.AppendLine(
                 "Project(`"$($projectTypes[$project.Extension])`") = `"$name`", `"$(Get-RelativePath $project.FullName)`", `"$guid`"`r`nEndProject")
-            [void]$nestingLines.AppendLine("`t`t$guid = $componentGuid")
+
+            # The folders above the folder of the project, as on the disk: src/Managed, src/Native, tests
+            $parentGuid = $componentGuid
+            $relative = $project.Directory.Parent.FullName.Substring($component.FullName.Length).Trim([char[]]'\/')
+            if ($relative) {
+                $key = $componentKey
+                foreach ($part in ($relative -split '[\\/]')) {
+                    $key = "$key/$part"
+                    $parentGuid = Add-Folder $part $key $parentGuid @() -Always
+                }
+            }
+            [void]$nestingLines.AppendLine("`t`t$guid = $parentGuid")
 
             foreach ($configuration in $configurations) {
                 $solution = "$($configuration.Name)|$($configuration.Platform)"
@@ -146,4 +276,13 @@ $text = Insert-BeforeEnd $text 'NestedProjects' $nestingLines.ToString()
 $text = [regex]::Replace($text, '\r?\n', "`r`n")
 [System.IO.File]::WriteAllText($Output, $text, [System.Text.UTF8Encoding]::new($true))
 
+# Folders of the installation that hold no project but are wanted at hand in the IDE
+$attachedFolders = @($Attach | Where-Object { Test-Path (Join-Path $root $_) -PathType Container })
+# Rider reads them from the folder of the solution: full paths for a solution written elsewhere
+if ((Split-Path ([System.IO.Path]::GetFullPath($Output)) -Parent).TrimEnd([char[]]'\/') -ne $root.TrimEnd([char[]]'\/')) {
+    $attachedFolders = @($attachedFolders | ForEach-Object { Join-Path $root $_ })
+}
+Set-AttachedFolders $Output $attachedFolders
+
 Write-Host "$(Split-Path $Output -Leaf): the core and $count project(s) of modules/ and tools/" -ForegroundColor Green
+if ($attachedFolders) { Write-Host "Attached in Rider: $($attachedFolders -join ', ')" }
