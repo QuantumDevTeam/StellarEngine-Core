@@ -2,24 +2,13 @@
 // Copyright (c) 2026 QuantumDevTeam
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-/// @file Abi/Module.h
-/// @brief The contract of a native module: how it declares itself to the engine.
-///
-/// A native module is a shared library that exports one function, StellarModule_GetInfo. The loader calls it,
-/// checks the contract version the module was built against and only then runs its code.
-#ifndef STELLAR_KERNEL_ABI_MODULE_H
-#define STELLAR_KERNEL_ABI_MODULE_H
+/// @file Modules/Abi/ModuleInfo.h
+/// @brief How a native module describes itself, and the signature of its entry.
+#ifndef STELLAR_KERNEL_MODULES_ABI_MODULE_INFO_H
+#define STELLAR_KERNEL_MODULES_ABI_MODULE_INFO_H
 
 #include "Abi/Abi.h"
-
-/// @brief Major version of the module contract.
-#define STELLAR_MODULE_CONTRACT_MAJOR 1u
-
-/// @brief Minor version of the module contract.
-#define STELLAR_MODULE_CONTRACT_MINOR 0u
-
-/// @brief Name of the function a native module exports.
-#define STELLAR_MODULE_ENTRY_NAME "StellarModule_GetInfo"
+#include "Modules/Abi/ModuleContract.h"
 
 /// @brief Description of a native module.
 using StellarModuleInfo = struct StellarModuleInfo

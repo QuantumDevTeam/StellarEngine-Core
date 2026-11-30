@@ -2,10 +2,12 @@
 #include "include/Kernel/kernel.h"
 #include "include/Core/core.h"
 #include "include/Core/core_contracts.h"
-#include "Abi/Module.h"
 
 namespace
 {
+    constexpr char kName[] = "{{ModuleNativeId}}";
+    constexpr char kVersion[] = "{{ModuleVersion}}";
+
     StellarResult STELLAR_CALL Initialize()
     {
         // The native core is ready here: its registries, identifiers and modules
@@ -16,9 +18,6 @@ namespace
     void STELLAR_CALL Shutdown()
     {
     }
-
-    constexpr char kName[] = "{{ModuleNativeId}}";
-    constexpr char kVersion[] = "{{ModuleVersion}}";
 
     const StellarModuleInfo kInfo = {
         sizeof(StellarModuleInfo),

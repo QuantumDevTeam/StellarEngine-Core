@@ -9,9 +9,7 @@
 /// Every object is an instance: an engine makes its own through stellar_{{ModuleSymbol}}_create, nothing is global.
 #pragma once
 
-#include <cstdint>
-
-#include "Abi/Abi.h"
+#include "include/Kernel/kernel.h"
 
 #ifdef STELLAR_{{ModuleMacro}}_EXPORTS
 #define STELLAR_{{ModuleMacro}}_API STELLAR_DLL_EXPORT

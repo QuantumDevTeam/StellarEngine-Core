@@ -11,7 +11,7 @@
 
 namespace Stellar::Native::Core::Memory
 {
-    /// @brief Gives native memory, takes it back and counts it: the StellarAllocator of Abi/Memory.h.
+    /// @brief Gives native memory, takes it back and counts it: the StellarAllocator of Memory/Abi.h.
     ///
     /// Every engine has one, in its CoreContext; anything may make one of its own to count its memory apart (a
     /// profiler, a subsystem). It is counted by references: its maker holds one and each block not freed yet holds

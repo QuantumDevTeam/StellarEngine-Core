@@ -8,13 +8,13 @@
 
 #include <new>
 
-using Stellar::Native::{{ModuleIdentifier}}::{{ModuleIdentifier}};
-
 namespace
 {
-    {{ModuleIdentifier}}* Of(Stellar{{ModuleIdentifier}}* instance) noexcept
+    using Instance = Stellar::Native::{{ModuleIdentifier}}::{{ModuleIdentifier}};
+
+    Instance* Of(Stellar{{ModuleIdentifier}}* instance) noexcept
     {
-        return reinterpret_cast<{{ModuleIdentifier}}*>(instance);
+        return reinterpret_cast<Instance*>(instance);
     }
 
     /// @brief Runs a call; an exception becomes a result, since none may reach C# or another module.
@@ -43,7 +43,7 @@ STELLAR_EXTERN_C StellarResult STELLAR_CALL stellar_{{ModuleSymbol}}_create(Stel
 
     return Guarded([&]
     {
-        *instance = reinterpret_cast<Stellar{{ModuleIdentifier}}*>(new {{ModuleIdentifier}}());
+        *instance = reinterpret_cast<Stellar{{ModuleIdentifier}}*>(new Instance());
         return STELLAR_RESULT_OK;
     });
 }

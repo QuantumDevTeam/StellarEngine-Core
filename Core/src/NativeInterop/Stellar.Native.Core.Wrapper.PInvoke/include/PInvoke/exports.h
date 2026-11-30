@@ -56,7 +56,7 @@ STELLAR_PINVOKE_API StellarResult STELLAR_CALL stellar_identifier_format(Ptr<con
 
 // Memory (since 3.1)
 
-/// @brief Gets the functions of the allocators (Abi/Memory.h). They are called directly, not through exports: a
+/// @brief Gets the functions of the allocators (Memory/Abi.h). They are called directly, not through exports: a
 /// block is given and freed without a P/Invoke stub.
 STELLAR_PINVOKE_API StellarResult STELLAR_CALL stellar_memory_get_api(Ptr<Ptr<const StellarMemoryApi>> api);
 

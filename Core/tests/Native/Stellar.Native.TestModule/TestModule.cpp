@@ -1,5 +1,5 @@
 // A minimal native module: this is everything a module needs to be loaded by the engine.
-#include "Abi/Module.h"
+#include "Modules/Abi.h"
 
 namespace
 {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.JobSystem;
@@ -74,6 +75,26 @@ public interface IJobScheduler
     /// This method does not block the calling thread.
     /// </remarks>
     Task StartAsync();
+
+    /// <summary>
+    /// Gets the state of a job: live, or remembered after it ended.
+    /// </summary>
+    /// <param name="job">The identifier of the job.</param>
+    /// <returns>Its state; <see cref="JobStatus.Unknown"/> if the scheduler does not know it.</returns>
+    /// <remarks>
+    /// A cancelled job tells why (<see cref="JobState.CancelReasons"/>) and because of which job
+    /// (<see cref="JobState.Cause"/>).
+    /// </remarks>
+    JobState GetState(Identifier job);
+
+    /// <summary>
+    /// Blocks the calling thread until a job has ended.
+    /// </summary>
+    /// <param name="job">The identifier of the job.</param>
+    /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
+    /// <returns>Whether it has ended; <c>true</c> for a job the scheduler does not know.</returns>
+    /// <remarks>The calling thread may run jobs meanwhile, so it may be called from inside a job.</remarks>
+    bool WaitFor(Identifier job, double maxTime = double.PositiveInfinity);
 
     /// <summary>
     /// Blocks the calling thread until all scheduled tasks have completed execution.

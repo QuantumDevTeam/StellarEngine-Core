@@ -28,7 +28,7 @@ public enum ProfilerEventKind : ushort
 /// One event of a profiler: 24 bytes, blittable, written by C# and by C++ in the same form.
 /// </summary>
 /// <remarks>
-/// <para>The layout matches <c>StellarProfilerEvent</c> of the native Kernel (<c>Abi/Profiling.h</c>): a profiler keeps
+/// <para>The layout matches <c>StellarProfilerEvent</c> of the native Kernel (<c>Profiling/Abi.h</c>): a profiler keeps
 /// the events of each thread in a native list, and native code writes into the same lists.</para>
 /// <para>The time is in ticks of the high-resolution clock of the platform, <see cref="Stopwatch.GetTimestamp"/>, the
 /// clock native code reads too (<c>QueryPerformanceCounter</c>, <c>CLOCK_MONOTONIC</c>);

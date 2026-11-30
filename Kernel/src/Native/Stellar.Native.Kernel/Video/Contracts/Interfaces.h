@@ -63,6 +63,8 @@ namespace Stellar::Native::Kernel::Video
         virtual bool SubmitFrame(Link<const VideoFrame> frame) noexcept = 0;
     };
 
+    must_be_abstract(IVirtualCamera)
+
     /// @brief Creates virtual camera instances.
     class API IVirtualCameraFactory // NOLINT
     {
@@ -76,4 +78,6 @@ namespace Stellar::Native::Kernel::Video
         [[nodiscard]] virtual UniquePtr<IVirtualCamera> Create(
             Link<const VirtualCameraDesc> desc) = 0;
     };
+
+    must_be_abstract(IVirtualCameraFactory)
 }

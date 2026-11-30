@@ -233,7 +233,7 @@ profiler implements:
 - `IProfilerSession` is a recording of one engine: the module makes it and attaches it (`Profiler.Attach(engine,
   session)`); the engine writes `ProfilerEvent`s into it, on the thread of the work. An editor records the game it runs,
   not itself. Code outside any engine has a session of its own, attached for `null`.
-- `ProfilerEvent` is 24 bytes, blittable, `StellarProfilerEvent` of `Abi/Profiling.h`: a session keeps the events of
+- `ProfilerEvent` is 24 bytes, blittable, `StellarProfilerEvent` of `Profiling/Abi.h`: a session keeps the events of
   each thread in a native list, and native code writes the same events into the same lists, on the same clock
   (`Stopwatch.GetTimestamp`).
 
