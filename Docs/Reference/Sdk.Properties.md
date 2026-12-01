@@ -58,7 +58,8 @@ The project wins over `config/`, `config/` over the defaults.
 | `StellarModuleLevel`, `StellarModuleVersion`, `StellarModuleDependencies`, `StellarModuleDescription` | the catalog | What the catalog says about the module; set one to replace it |
 
 Read-only, set by the SDK: `StellarIsModule`, `StellarModuleKnown`, `StellarModuleDirectory`,
-`StellarModuleDescriptorFile`, `StellarIsCoreProject`, `StellarSdkInRepo`.
+`StellarModuleDescriptorFile`, `StellarModuleManagedWrapper`, `StellarModuleCliWrapper`, `StellarIsCoreProject`,
+`StellarSdkInRepo`.
 
 ## The native side
 
@@ -69,6 +70,8 @@ Read-only, set by the SDK: `StellarIsModule`, `StellarModuleKnown`, `StellarModu
 | `StellarNativeConfiguration` | `$(Configuration)` | Which native build to take from `artifacts/bin` |
 | `<StellarNativeLibrary Include="path.dll"/>` | the DLLs of the native projects of a module | Copied next to the assembly, packed into `runtimes/win-x64/native` |
 | `StellarModuleCopyNativeLibraries` | `true` | Add the DLLs of the native projects of the module |
+| `StellarModuleWrapper` | the one `StellarNativeWrapper` names when the module has both, the one it has otherwise | The wrapper of the native part of the module: `Cli` or `Managed` |
+| `StellarModuleReferenceWrapper` | `true` | Reference the wrapper of the native part of the module |
 
 ## The build steps
 

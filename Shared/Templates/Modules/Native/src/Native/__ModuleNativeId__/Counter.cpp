@@ -1,19 +1,20 @@
-// StellarEngine
+// {{ModuleId}}
 // Copyright (c) 2026 QuantumDevTeam
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-#include "include/{{ModuleIdentifier}}/{{ModuleIdentifier}}.h"
+#include "pch.h"
+#include "Counter.h"
 
+// #<{{Mark.WIP}}> an example to replace
 namespace Stellar::Native::{{ModuleIdentifier}}
 {
-    // #<{{Mark.WIP}}> an example to replace
-    int64_t {{ModuleIdentifier}}::Add(int64_t value) noexcept
+    int64_t Counter::Add(int64_t value) noexcept
     {
         _total += value;
         return _total;
     }
 
-    int64_t {{ModuleIdentifier}}::Total() const noexcept
+    int64_t Counter::GetTotal() const noexcept
     {
         return _total;
     }

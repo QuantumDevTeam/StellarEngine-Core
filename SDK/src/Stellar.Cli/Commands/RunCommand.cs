@@ -1,6 +1,8 @@
 using System.ComponentModel;
+
 using Spectre.Console;
 using Spectre.Console.Cli;
+
 using Stellar.Tools.Solutions;
 
 namespace Stellar.Cli.Commands;
@@ -12,7 +14,8 @@ public sealed class RunSettings
     : CommandSettings
 {
     [CommandArgument(0, "[TARGET]")]
-    [Description("A profile of the .stellar.solution, or an executable project. The default of the solution when omitted")]
+    [Description(
+        "A profile of the .stellar.solution, or an executable project. The default of the solution when omitted")]
     public string? Target { get; set; }
 
     [CommandOption("-c|--configuration <CONFIGURATION>")]
@@ -37,8 +40,9 @@ public sealed class RunCommand
 {
     public override int Execute(CommandContext context, RunSettings settings)
     {
-        var directory = Environment.CurrentDirectory;
-        var plan = RunPlanner.Plan(directory, settings.Target, settings.Configuration, context.Remaining.Raw.ToList(),
+        string directory = Environment.CurrentDirectory;
+        RunPlan plan = RunPlanner.Plan(directory, settings.Target, settings.Configuration,
+            context.Remaining.Raw.ToList(),
             settings.NoBuild);
 
         AnsiConsole.MarkupLine(
@@ -46,7 +50,13 @@ public sealed class RunCommand
 
         if (settings.DryRun)
         {
-            foreach (var command in plan.Builds.Concat(plan.Runs))
+            foreach (KeyValuePair<string, string> variable in plan.Environment)
+                AnsiConsole.WriteLine($"set {variable.Key}={variable.Value}");
+
+            foreach (IReadOnlyList<string> command in plan.NativeBuilds)
+                AnsiConsole.WriteLine($"\"{plan.MSBuild}\" " + string.Join(" ", command));
+
+            foreach (IReadOnlyList<string> command in plan.Builds.Concat(plan.Runs))
                 AnsiConsole.WriteLine("dotnet " + string.Join(" ", command));
             return 0;
         }

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -59,6 +60,34 @@ public sealed class SyncModulesCommand
     }
 }
 
+/// <summary>
+/// Reads <c>--level</c>: only the levels a module can have, so a wrong value is answered with those, not with the
+/// levels of the core itself.
+/// </summary>
+public sealed class ModuleLevelConverter
+    : TypeConverter
+{
+    private static readonly ModuleLevel[] ModuleLevels =
+        [ModuleLevel.CoreModule, ModuleLevel.Runtime, ModuleLevel.HighLevel, ModuleLevel.EndPoint];
+
+    public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType)
+    {
+        return sourceType == typeof(string);
+    }
+
+    public override object ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object value)
+    {
+        string text = value as string ?? string.Empty;
+
+        foreach (ModuleLevel level in ModuleLevels)
+            if (string.Equals(level.ToString(), text, StringComparison.OrdinalIgnoreCase))
+                return level;
+
+        string core = Enum.TryParse(text, true, out ModuleLevel other) ? $": {other} is the core itself" : string.Empty;
+        throw new ToolException($"'{text}' is not a level of a module{core}. Use {string.Join(", ", ModuleLevels)}");
+    }
+}
+
 public sealed class NewModuleSettings
     : CommandSettings
 {
@@ -73,6 +102,7 @@ public sealed class NewModuleSettings
     [CommandOption("-l|--level <LEVEL>")]
     [Description("CoreModule, Runtime, HighLevel or EndPoint. HighLevel by default")]
     [DefaultValue(ModuleLevel.HighLevel)]
+    [TypeConverter(typeof(ModuleLevelConverter))]
     public ModuleLevel Level { get; set; } = ModuleLevel.HighLevel;
 
     [CommandOption("-d|--description <TEXT>")]
@@ -90,10 +120,6 @@ public sealed class NewModuleCommand
 {
     public override int Execute(CommandContext context, NewModuleSettings settings)
     {
-        if (settings.Level is ModuleLevel.Kernel or ModuleLevel.Core)
-            throw new ToolException(
-                $"{settings.Level} is the core itself: a module is CoreModule, Runtime, HighLevel or EndPoint");
-
         StellarInstallation installation = StellarInstallation.Locate();
         string directory = new ModuleScaffolder(installation, ConsoleToolLogger.Instance)
             .Create(new ModuleRequest(settings.Id, settings.Level, settings.Description, settings.Template,
@@ -140,6 +166,37 @@ public sealed class AddModuleSettings
 public sealed class AddModuleCommand
     : Command<AddModuleSettings>
 {
+    private static bool SameDirectory(string left, string right)
+    {
+        return string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Stops <c>add</c> from moving a module the manifest already took from another folder: that has to be undone
+    /// first, on purpose. A module found in <c>modules/</c> may be replaced, that is how one is worked on in place,
+    /// but not silently.
+    /// </summary>
+    private static void CheckFreeId(StellarInstallation installation, string id, string directory)
+    {
+        EngineManifest manifest = EngineManifestStore.Load(installation.EngineManifest);
+
+        ModuleOverride? entry =
+            manifest.Modules.FirstOrDefault(module => string.Equals(module.Id, id, StringComparison.Ordinal));
+        if (entry?.Path is { } path && !SameDirectory(installation.Resolve(path), directory))
+            throw new ToolException(
+                $"{id} is already added from {installation.Resolve(path)}. " +
+                $"'stellar modules reset {id}' forgets that folder, then add this one");
+
+        ResolvedModule? discovered = ModuleResolver.Resolve(installation, manifest).Modules
+            .FirstOrDefault(module => module.Id == id && module.Source == ModuleSource.Discovered);
+        if (discovered?.Directory is { } other && !SameDirectory(other, directory))
+            ConsoleToolLogger.Instance.Log(ToolMessageLevel.Warning,
+                $"{id} of {other} is replaced by {directory}: 'stellar modules reset {id}' takes it back");
+    }
+
     public override int Execute(CommandContext context, AddModuleSettings settings)
     {
         string directory = Path.GetFullPath(settings.Directory);
@@ -147,6 +204,8 @@ public sealed class AddModuleCommand
                       ?? throw new ToolException($"{directory} is not a module: it has no .stellar.module file");
         ModuleDescriptor descriptor = ModuleDescriptorFile.Read(file);
         StellarInstallation installation = StellarInstallation.Locate();
+
+        CheckFreeId(installation, descriptor.Id, directory);
 
         ModuleFeed.EnsureReachable(installation, directory, ConsoleToolLogger.Instance);
         ManifestChanges.Apply(installation, manifest =>
@@ -273,7 +332,7 @@ internal static class ManifestChanges
 {
     public static void Apply(
         StellarInstallation installation,
-        Action<Kernel.Configuration.Manifest.EngineManifest> change
+        Action<EngineManifest> change
     )
     {
         string original = File.ReadAllText(installation.EngineManifest);
@@ -292,5 +351,47 @@ internal static class ManifestChanges
             File.WriteAllText(installation.EngineManifest, original);
             throw;
         }
+    }
+}
+
+public sealed class RemoveModuleSettings
+    : CommandSettings
+{
+    [CommandArgument(0, "<ID>")]
+    [Description("The module identifier")]
+    public string Id { get; set; } = string.Empty;
+
+    [CommandOption("--delete-files")]
+    [Description(
+        "Also delete its folder, its build output and its packages. Without it only the installation forgets the module")]
+    public bool DeleteFiles { get; set; }
+
+    [CommandOption("-y|--yes")]
+    [Description("Do not ask before deleting a folder")]
+    public bool Yes { get; set; }
+}
+
+/// <summary>
+/// <c>stellar modules remove</c>: forgets a module, and deletes what the installation made of it.
+/// </summary>
+public sealed class RemoveModuleCommand
+    : Command<RemoveModuleSettings>
+{
+    public override int Execute(CommandContext context, RemoveModuleSettings settings)
+    {
+        StellarInstallation installation = StellarInstallation.Locate();
+        ModuleRemoval removal = ModuleRemover.Plan(installation, settings.Id, settings.DeleteFiles);
+
+        if (removal.DeletesFolder && !settings.Yes
+                                  && !AnsiConsole.Confirm(
+                                      $"Delete {removal.Directory!.EscapeMarkup()} with everything in it? It cannot be undone",
+                                      false))
+        {
+            AnsiConsole.MarkupLine("[grey]Nothing removed[/]");
+            return 1;
+        }
+
+        ModuleRemover.Apply(installation, removal, ConsoleToolLogger.Instance);
+        return 0;
     }
 }

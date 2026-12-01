@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Tools.Solutions;
@@ -25,6 +26,15 @@ public sealed class RunPlan
     /// <summary>Gets the environment variables of the processes.</summary>
     public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>
+    /// Gets the native projects of the libraries of the solution, built first by the MSBuild of Visual Studio, one
+    /// after another: each the arguments of <see cref="MSBuild"/>.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> NativeBuilds { get; init; } = [];
+
+    /// <summary>Gets the MSBuild of Visual Studio, when there are native projects to build.</summary>
+    public string? MSBuild { get; init; }
+
     /// <summary>Gets the commands that build, one after another: empty when one project runs, which builds itself.</summary>
     public IReadOnlyList<IReadOnlyList<string>> Builds { get; init; } = [];
 
@@ -44,7 +54,9 @@ public sealed class RunPlan
 /// </remarks>
 public static class RunPlanner
 {
-    private static readonly Regex Executable = new(@"<StellarSdkUsage>\s*ExecutableModule\s*</StellarSdkUsage>", RegexOptions.Compiled);
+    private static readonly Regex Executable = new(@"<StellarSdkUsage>\s*ExecutableModule\s*</StellarSdkUsage>",
+        RegexOptions.Compiled);
+
     private static readonly string[] Skipped = ["bin", "obj", ".git", ".vs", ".idea", "artifacts"];
 
     /// <summary>
@@ -56,25 +68,29 @@ public static class RunPlanner
     /// <param name="arguments">Arguments for the application, after those of the profile.</param>
     /// <param name="noBuild">Runs what was built before.</param>
     /// <returns>The plan.</returns>
-    public static RunPlan Plan(string directory, string? target = null, string? configuration = null,
-        IReadOnlyList<string>? arguments = null, bool noBuild = false)
+    public static RunPlan Plan(
+        string directory, string? target = null, string? configuration = null,
+        IReadOnlyList<string>? arguments = null, bool noBuild = false
+    )
     {
         arguments ??= [];
-        var solution = StellarSolution.Find(directory);
+        StellarSolution? solution = StellarSolution.Find(directory);
 
         if (solution is null)
         {
-            var project = ProjectAbove(directory);
+            string project = ProjectAbove(directory);
             if (target is not null && !NameOf(project).Equals(target, StringComparison.OrdinalIgnoreCase))
                 throw new ToolException($"No solution here, and the project is {NameOf(project)}, not {target}");
 
             return Make(NameOf(project), [project], new RunProfile(), configuration, arguments, noBuild);
         }
 
-        var projects = ProjectsIn(solution.Directory);
-        var executables = projects.Where(IsExecutable).ToList();
-        var profiles = solution.File.Run?.Profiles ?? new Dictionary<string, RunProfile>(StringComparer.OrdinalIgnoreCase);
-        var name = target ?? solution.File.Run?.Default;
+        IReadOnlyList<string> projects = ProjectsIn(solution.Directory);
+        IReadOnlyList<string> natives = noBuild ? [] : NativeProjectsIn(solution.Directory);
+        List<string> executables = projects.Where(IsExecutable).ToList();
+        Dictionary<string, RunProfile> profiles = solution.File.Run?.Profiles ??
+                                                  new Dictionary<string, RunProfile>(StringComparer.OrdinalIgnoreCase);
+        string? name = target ?? solution.File.Run?.Default;
 
         if (name is null)
         {
@@ -85,18 +101,21 @@ public static class RunPlanner
                     $"Name what to run: {Choices(profiles, executables)}, or set Run.Default in {solution.Name}{StellarSolution.Extension}");
         }
 
-        if (profiles.TryGetValue(name, out var profile))
+        if (profiles.TryGetValue(name, out RunProfile? profile))
         {
-            var entries = profile.Projects.Count > 0 ? profile.Projects : profile.Project is { } one ? [one] : [];
+            List<string> entries =
+                profile.Projects.Count > 0 ? profile.Projects : profile.Project is { } one ? [one] : [];
             if (entries.Count == 0) throw new ToolException($"The profile {name} names no project");
 
-            return Make(name, entries.Select(entry => Resolve(solution, projects, entry)).ToList(), profile, configuration,
-                arguments, noBuild);
+            return WithNatives(Make(name, entries.Select(entry => Resolve(solution, projects, entry)).ToList(), profile,
+                configuration, arguments, noBuild), natives);
         }
 
-        var executable = executables.FirstOrDefault(path => NameOf(path).Equals(name, StringComparison.OrdinalIgnoreCase));
+        string? executable =
+            executables.FirstOrDefault(path => NameOf(path).Equals(name, StringComparison.OrdinalIgnoreCase));
         return executable is not null
-            ? Make(NameOf(executable), [executable], new RunProfile(), configuration, arguments, noBuild)
+            ? WithNatives(Make(NameOf(executable), [executable], new RunProfile(), configuration, arguments, noBuild),
+                natives)
             : throw new ToolException($"Nothing to run is named {name}: {Choices(profiles, executables)}");
     }
 
@@ -108,19 +127,22 @@ public static class RunPlanner
         return Executable.IsMatch(File.ReadAllText(projectPath));
     }
 
-    private static RunPlan Make(string name, IReadOnlyList<string> projects, RunProfile profile, string? configuration,
-        IReadOnlyList<string> arguments, bool noBuild)
+    private static RunPlan Make(
+        string name, IReadOnlyList<string> projects, RunProfile profile, string? configuration,
+        IReadOnlyList<string> arguments, bool noBuild
+    )
     {
-        var chosen = configuration ?? profile.Configuration ?? "Debug";
-        var properties = profile.Properties.Select(pair => $"-p:{pair.Key}={pair.Value}").ToList();
-        var application = profile.Arguments.Concat(arguments).ToList();
-        var buildFirst = projects.Count > 1 && !noBuild;
+        string chosen = configuration ?? profile.Configuration ?? "Debug";
+        List<string> properties = profile.Properties.Select(pair => $"-p:{pair.Key}={pair.Value}").ToList();
+        List<string> application = profile.Arguments.Concat(arguments).ToList();
+        bool buildFirst = projects.Count > 1 && !noBuild;
 
-        var builds = buildFirst
-            ? projects.Select(project => (IReadOnlyList<string>)["build", project, "-c", chosen, .. properties]).ToList()
+        List<IReadOnlyList<string>> builds = buildFirst
+            ? projects.Select(project => (IReadOnlyList<string>)["build", project, "-c", chosen, .. properties])
+                .ToList()
             : [];
 
-        var runs = projects.Select(project =>
+        List<IReadOnlyList<string>> runs = projects.Select(project =>
         {
             List<string> command = ["run", "--project", project, "-c", chosen, .. properties];
             if (noBuild || buildFirst) command.Add("--no-build");
@@ -144,7 +166,7 @@ public static class RunPlanner
     {
         if (entry.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
         {
-            var path = Path.GetFullPath(Path.Combine(solution.Directory, entry));
+            string path = Path.GetFullPath(Path.Combine(solution.Directory, entry));
             return File.Exists(path) ? path : throw new ToolException($"No project at {entry} in {solution.Name}");
         }
 
@@ -153,17 +175,60 @@ public static class RunPlanner
     }
 
     /// <summary>
+    /// Gets the C++ project files under a directory, but in build output and IDE folders: the native parts of the
+    /// libraries of a solution. In order: <c>src/Native</c> comes before <c>src/NativeInterop</c>.
+    /// </summary>
+    public static IReadOnlyList<string> NativeProjectsIn(string directory)
+    {
+        // A separator sorts first, so src/Native/... comes before src/NativeInterop/...
+        return FilesIn(directory, "*.vcxproj")
+            .OrderBy(path => path.Replace(Path.DirectorySeparatorChar, '\u0001'), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
     /// Gets the project files under a directory, but in build output and IDE folders.
     /// </summary>
     public static IReadOnlyList<string> ProjectsIn(string directory)
     {
-        var found = new List<string>();
-        var pending = new Stack<string>([directory]);
+        return FilesIn(directory, "*.csproj");
+    }
+
+    private static RunPlan WithNatives(RunPlan plan, IReadOnlyList<string> natives)
+    {
+        if (natives.Count == 0)
+            return plan;
+
+        string msbuild = Building.MSBuildLocator.Find()
+                         ?? throw new ToolException(
+                             $"The solution has native projects, and the MSBuild of Visual Studio was not found. Install Visual Studio with the C++ workload, or set {Building.MSBuildLocator.EnvironmentVariable}.");
+
+        return new RunPlan
+        {
+            Name = plan.Name,
+            Projects = plan.Projects,
+            Configuration = plan.Configuration,
+            Environment = plan.Environment,
+            MSBuild = msbuild,
+            NativeBuilds = natives.Select(project => (IReadOnlyList<string>)
+            [
+                project, "-restore", $"-p:Configuration={plan.Configuration}", "-p:Platform=x64", "-m", "-nologo",
+                "-v:minimal"
+            ]).ToList(),
+            Builds = plan.Builds,
+            Runs = plan.Runs
+        };
+    }
+
+    private static IReadOnlyList<string> FilesIn(string directory, string pattern)
+    {
+        List<string> found = new();
+        Stack<string> pending = new([directory]);
         while (pending.Count > 0)
         {
-            var current = pending.Pop();
-            found.AddRange(Directory.GetFiles(current, "*.csproj"));
-            foreach (var child in Directory.GetDirectories(current))
+            string current = pending.Pop();
+            found.AddRange(Directory.GetFiles(current, pattern));
+            foreach (string child in Directory.GetDirectories(current))
                 if (!Skipped.Contains(Path.GetFileName(child), StringComparer.OrdinalIgnoreCase))
                     pending.Push(child);
         }
@@ -173,12 +238,15 @@ public static class RunPlanner
 
     private static string ProjectAbove(string directory)
     {
-        for (var current = new DirectoryInfo(Path.GetFullPath(directory)); current is not null; current = current.Parent)
+        for (var current = new DirectoryInfo(Path.GetFullPath(directory));
+             current is not null;
+             current = current.Parent)
         {
-            var files = current.GetFiles("*.csproj");
+            FileInfo[] files = current.GetFiles("*.csproj");
             if (files.Length == 1) return files[0].FullName;
             if (files.Length > 1)
-                throw new ToolException($"Several projects in {current.FullName} and no {StellarSolution.Extension}: name one in a solution file");
+                throw new ToolException(
+                    $"Several projects in {current.FullName} and no {StellarSolution.Extension}: name one in a solution file");
         }
 
         throw new ToolException($"No project in {directory} or above it");
@@ -186,7 +254,7 @@ public static class RunPlanner
 
     private static string Choices(IReadOnlyDictionary<string, RunProfile> profiles, IReadOnlyList<string> executables)
     {
-        var names = profiles.Keys.Select(profile => $"{profile} (profile)")
+        List<string> names = profiles.Keys.Select(profile => $"{profile} (profile)")
             .Concat(executables.Select(NameOf).Where(name => !profiles.ContainsKey(name)))
             .ToList();
         return names.Count == 0 ? "the solution has no executable project" : string.Join(", ", names);
@@ -211,28 +279,44 @@ public static class RunExecutor
     /// <returns>0 if every process succeeded, otherwise the first exit code that is not 0.</returns>
     public static int Execute(RunPlan plan, string workingDirectory)
     {
-        foreach (var build in plan.Builds)
+        foreach (IReadOnlyList<string> build in plan.NativeBuilds)
         {
-            var code = Start(build, plan.Environment, workingDirectory).WaitAndGet();
+            int code = Start(plan.MSBuild!, build, plan.Environment, workingDirectory).WaitAndGet();
             if (code != 0) return code;
         }
 
-        var processes = plan.Runs.Select(run => Start(run, plan.Environment, workingDirectory)).ToList();
-        var codes = processes.Select(process => process.WaitAndGet()).ToList();
+        foreach (IReadOnlyList<string> build in plan.Builds)
+        {
+            int code = Start(build, plan.Environment, workingDirectory).WaitAndGet();
+            if (code != 0) return code;
+        }
+
+        List<Process> processes = plan.Runs.Select(run => Start(run, plan.Environment, workingDirectory)).ToList();
+        List<int> codes = processes.Select(process => process.WaitAndGet()).ToList();
         return codes.FirstOrDefault(code => code != 0);
     }
 
-    private static Process Start(IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment,
-        string workingDirectory)
+    private static Process Start(
+        IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment,
+        string workingDirectory
+    )
     {
-        var start = new ProcessStartInfo("dotnet", string.Join(" ", arguments.Select(Quote)))
+        return Start("dotnet", arguments, environment, workingDirectory);
+    }
+
+    private static Process Start(
+        string executable, IReadOnlyList<string> arguments,
+        IReadOnlyDictionary<string, string> environment, string workingDirectory
+    )
+    {
+        var start = new ProcessStartInfo(executable, string.Join(" ", arguments.Select(Quote)))
         {
             WorkingDirectory = workingDirectory,
             UseShellExecute = false
         };
 
-        foreach (var pair in environment) start.Environment[pair.Key] = pair.Value;
-        return Process.Start(start) ?? throw new ToolException("Cannot start dotnet");
+        foreach (KeyValuePair<string, string> pair in environment) start.Environment[pair.Key] = pair.Value;
+        return Process.Start(start) ?? throw new ToolException($"Cannot start {executable}");
     }
 
     private static int WaitAndGet(this Process process)

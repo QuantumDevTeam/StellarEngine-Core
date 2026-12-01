@@ -10,7 +10,8 @@ of the whole engine applies: everything that can be automatic is, and everything
 
 ```bash
 stellar modules new Managed Stellar.Logging --level CoreModule -d "Logging for the engine"
-stellar modules new Native Stellar.Graphic --level HighLevel
+stellar modules new Native.PInvoke Stellar.Graphic --level HighLevel
+stellar modules new Native.Cli Stellar.Graphic      # the same module again: adds the C++/CLI wrapper
 # Stellar.Graphic.stellar.module: "Dependencies": ["Stellar.Logging"]
 stellar modules sync
 stellar modules build --tests --pack
@@ -18,10 +19,13 @@ stellar modules build --tests --pack
 
 | Step | What happens |
 |---|---|
-| `modules new` | Renders `Shared/Templates/Modules/<template>` into `modules/<Id>/`, with its documentation (`Docs/`, `prometheus.json`, `docfx.json`, the docs workflow, a placeholder icon in `Branding/`), and syncs |
+| `modules new` | Renders `Shared/Templates/Modules/<template>` into `modules/<Id>/`, with its documentation (`Docs/`, `prometheus.json`, `docfx.json`, the docs workflow, a placeholder icon in `Branding/`), and syncs. On a module that exists it adds only the files of the template it is missing, and keeps the others |
 | `modules sync` | Finds the modules, applies the manifest, checks the rules, writes the catalog |
 | `modules build` | For each module in load order, with the dependencies of the selected ones: native projects (MSBuild of Visual Studio), the managed project, the package (`--pack`), the tests (`--tests`) |
 | `modules list` | The modules in load order, where each came from, how it is linked |
+| `modules disable` / `enable` | Turn a module off and on: it stays on the disk, the catalog leaves it out, and `scripts/solution.ps1` shows it as an empty folder `<Id> (disabled)` |
+| `modules reset` | Drop what the manifest changes in a module (path, version, link, switch): the module itself stays |
+| `modules remove` | Forget a module: its entry of the manifest goes, and the catalog is written without it; the disk is not touched. `--delete-files` also deletes its folder, its build output in `artifacts/` and its packages (asked first, `-y` not to ask). A module of `modules/` is found again by its folder: forget it with `--delete-files`, or keep it with `modules disable`. Refused while another module depends on it |
 
 `modules build --plan` shows the commands without running them; `--no-native`, `--wrapper Managed`,
 `-c Release` change what is built. The order of `--tests` and `--pack` means nothing: the package always goes first.
@@ -60,6 +64,7 @@ left empty:
 | `StellarDependency` items | `Dependencies` | `StellarModuleAutoDependencies=false`, or `<StellarDependency Remove="..."/>` |
 | references to `Stellar.Kernel`, `Stellar.Core` | always | `StellarImplicitKernelReference=false`, `StellarImplicitCoreReference=false` |
 | the wrapper of the native core | `StellarNativeWrapper` | `StellarReferenceNativeWrapper=false` |
+| the wrapper of its own native part (below), and of the modules it takes from their sources | `StellarNativeWrapper`, the wrappers the catalog lists | `StellarModuleReferenceWrapper=false`, or `StellarModuleWrapper` |
 | the DLLs of its native projects, next to the assembly and in the package | `NativeProjects` | `StellarModuleCopyNativeLibraries=false` |
 | `[AssemblyMetadata]` with its id, level and dependencies | | `StellarStampMetadata=false` |
 
@@ -105,6 +110,27 @@ core as it was built (it never rebuilds the engine), and exports `StellarModule_
 then gets the DLL by itself.
 
 `StellarNativeLinkCore=false` makes a plain C ABI module, with the Kernel headers only.
+
+A module outside the installation (`modules new -o`, `modules add`) gets from `modules sync` what `modules/` gives the
+modules inside it: a `NuGet.config` with the local feed, and a `Directory.Build.props` that takes its projects, its
+tests included, from the sources in Debug. Both are written once, when missing, and are yours to edit. A module whose
+folder was deleted is left out with a warning, until `modules remove` or `modules reset` forgets it.
+
+### Templates and wrappers
+
+The native part is laid out like the native core, and reached from C# the same way: through one of two wrappers that
+expose the same classes.
+
+| Template | What it adds |
+|---|---|
+| `Native` | `src/Native/Stellar.Native.<Name>/`: the C++ classes, the umbrellas of `include/<Name>/`, `Module.cpp`, `HeadersCheck.cpp`. No way from C# yet: the base of the two below |
+| `Native.PInvoke` | `src/NativeInterop/Stellar.Native.<Name>.Wrapper.PInvoke/` (flat exports) and `...Wrapper.Managed/` (C# classes over them) |
+| `Native.Cli` | `src/NativeInterop/Stellar.Native.<Name>.Wrapper.Cli/`: the same classes in C++/CLI, over the C++ ones (Windows) |
+
+A module with both wrappers runs `modules new` twice, once with each template. The SDK references the wrapper
+`StellarNativeWrapper` names when the module has both, and the one it has otherwise, as it does for the wrapper of the
+core; the wrapper goes into the package of the module. Projects take their files by pattern, so a new `.h`, `.cpp` or
+`.cs` is part of its project without editing it.
 
 ## The rules, and who checks them
 

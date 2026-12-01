@@ -19,12 +19,15 @@ namespace Stellar.Tools.Modules;
 /// <param name="Description">What it is for, in one sentence.</param>
 /// <param name="Template">The template: a folder of <c>Shared/Templates/Modules</c>.</param>
 /// <param name="Directory">Where to create it. <c>modules/&lt;Id&gt;</c> of the installation when omitted.</param>
+/// <param name="Library">A library of a game (<c>stellar project new Library::...</c>): a module of its solution, whose
+/// identifier may be one name (<c>MyLib</c>).</param>
 public sealed record ModuleRequest(
     string Id,
     ModuleLevel Level,
     string? Description,
     string Template,
-    string? Directory = null
+    string? Directory = null,
+    bool Library = false
 );
 
 /// <summary>
@@ -33,6 +36,9 @@ public sealed record ModuleRequest(
 public sealed class ModuleScaffolder
 {
     private static readonly Regex IdPattern = new("^[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)+$", RegexOptions.Compiled);
+
+    private static readonly Regex LibraryIdPattern =
+        new("^[A-Z][A-Za-z0-9]*(\\.[A-Z][A-Za-z0-9]*)*$", RegexOptions.Compiled);
 
     private readonly StellarInstallation _installation;
     private readonly TemplateRenderer _renderer;
@@ -68,15 +74,21 @@ public sealed class ModuleScaffolder
     }
 
     /// <summary>
-    /// Creates a module. A module outside the searched folders is added to the manifest, so the installation
-    /// finds it either way.
+    /// Creates a module, or adds a template to one that exists. A module outside the searched folders is added to
+    /// the manifest, so the installation finds it either way.
     /// </summary>
+    /// <remarks>
+    /// A folder that already holds the descriptor of the module is that module: the template only adds the files it
+    /// is missing, and keeps every file there as it is. This is how a module made with one template takes another,
+    /// e.g. Native.PInvoke, then Native.Cli for the second wrapper. Projects that exist keep their GUIDs, so the new
+    /// ones reference them.
+    /// </remarks>
     /// <param name="request">What to create.</param>
     /// <returns>The module folder.</returns>
-    /// <exception cref="ToolException">Thrown if the identifier is invalid, the template unknown or the folder taken.</exception>
+    /// <exception cref="ToolException">Thrown if the identifier is invalid, the template unknown or the folder taken by something else.</exception>
     public string Create(ModuleRequest request)
     {
-        if (!IdPattern.IsMatch(request.Id))
+        if (!(request.Library ? LibraryIdPattern : IdPattern).IsMatch(request.Id))
             throw new ToolException(
                 $"'{request.Id}' is not a valid module identifier: use dotted PascalCase, e.g. Stellar.Logging");
 
@@ -90,9 +102,29 @@ public sealed class ModuleScaffolder
 
         string directory = Path.GetFullPath(request.Directory ?? Path.Combine(_installation.Modules, request.Id));
 
-        _renderer.Render(template, directory, Values(request));
-        ModuleFeed.EnsureReachable(_installation, directory, _logger);
-        _logger.Info($"Module {request.Id} ({request.Level}) created in {directory}");
+        bool exists = File.Exists(Path.Combine(directory, ModuleConventions.DescriptorFileName(request.Id)));
+        IReadOnlyList<string> written = _renderer.Render(template, directory,
+            Values(request, exists ? directory : null),
+            exists ? TemplateConflict.KeepExisting : TemplateConflict.RequireEmpty,
+            !request.Library);
+
+        if (!request.Library)
+            ModuleFeed.EnsureReachable(_installation, directory, _logger);
+
+        if (!exists)
+        {
+            _logger.Info($"Module {request.Id} ({request.Level}) created in {directory}");
+        }
+        else if (written.Count == 0)
+        {
+            _logger.Info($"Module {request.Id} already has every file of {request.Template}: nothing added");
+        }
+        else
+        {
+            _logger.Info($"Module {request.Id}: {written.Count} files of {request.Template} added, the others kept");
+            foreach (string file in written)
+                _logger.Info($"  + {file.Substring(directory.Length).TrimStart(Path.DirectorySeparatorChar)}");
+        }
 
         return directory;
     }
@@ -100,19 +132,22 @@ public sealed class ModuleScaffolder
     /// <summary>
     /// Gets the placeholder values of a module.
     /// </summary>
-    public Dictionary<string, string> Values(ModuleRequest request)
+    /// <param name="request">The module.</param>
+    /// <param name="existing">The folder of the module when it exists: its projects keep their GUIDs.</param>
+    public Dictionary<string, string> Values(ModuleRequest request, string? existing = null)
     {
         string shortName = request.Id.StartsWith("Stellar.", StringComparison.Ordinal)
             ? request.Id.Substring("Stellar.".Length)
             : request.Id;
         string description = request.Description ?? $"The {shortName} module of StellarEngine";
+        string nativeId = "Stellar.Native." + shortName;
 
         Dictionary<string, string> values = new()
         {
             ["ModuleId"] = request.Id,
             ["ModuleName"] = shortName,
             ["ModuleIdentifier"] = shortName.Replace(".", string.Empty),
-            ["ModuleNativeId"] = "Stellar.Native." + shortName,
+            ["ModuleNativeId"] = nativeId,
             // C++ names of the native part: STELLAR_<MACRO>_API, the exports stellar_<symbol>_*
             ["ModuleMacro"] = shortName.Replace(".", string.Empty).ToUpperInvariant(),
             ["ModuleSymbol"] = shortName.Replace(".", string.Empty).ToLowerInvariant(),
@@ -120,7 +155,14 @@ public sealed class ModuleScaffolder
             ["ModuleVersion"] = StellarVersions.Engine,
             // The description lands in JSON: it is escaped for it
             ["ModuleDescription"] = description.Replace("\\", "\\\\").Replace("\"", "\\\""),
-            ["ModuleNativeGuid"] = Guid.NewGuid().ToString("B").ToUpperInvariant(),
+            ["ModuleNamespace"] = request.Id.Replace(".", "::"),
+            ["ModuleNativeGuid"] =
+                ProjectGuid(existing, Path.Combine("src", "Native", nativeId, nativeId + ".vcxproj")),
+            ["ModuleWrapperPInvokeGuid"] = ProjectGuid(existing,
+                Path.Combine("src", "NativeInterop", nativeId + ".Wrapper.PInvoke",
+                    nativeId + ".Wrapper.PInvoke.vcxproj")),
+            ["ModuleWrapperCliGuid"] = ProjectGuid(existing,
+                Path.Combine("src", "NativeInterop", nativeId + ".Wrapper.Cli", nativeId + ".Wrapper.Cli.vcxproj")),
             ["ModuleTestsNativeGuid"] = Guid.NewGuid().ToString("B").ToUpperInvariant(),
             ["SdkVersion"] = StellarVersions.Sdk,
             // Every component has a site of its own next to the one of the core: same host, its id as the path
@@ -141,5 +183,21 @@ public sealed class ModuleScaffolder
             if (!values.ContainsKey(mark.Key))
                 values[mark.Key] = mark.Value;
         return values;
+    }
+
+    private static readonly Regex ProjectGuidPattern =
+        new(@"<ProjectGuid>\s*(\{[0-9A-Fa-f-]+\})\s*</ProjectGuid>", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Gets the GUID of a project of a module that exists, or a new one.
+    /// </summary>
+    private static string ProjectGuid(string? module, string project)
+    {
+        string? path = module is null ? null : Path.Combine(module, project);
+        if (path is not null && File.Exists(path)
+                             && ProjectGuidPattern.Match(File.ReadAllText(path)) is { Success: true } match)
+            return match.Groups[1].Value.ToUpperInvariant();
+
+        return Guid.NewGuid().ToString("B").ToUpperInvariant();
     }
 }
