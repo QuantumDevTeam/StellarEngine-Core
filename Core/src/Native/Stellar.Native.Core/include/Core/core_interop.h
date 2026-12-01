@@ -18,6 +18,8 @@
 #include "Failures/NativeException.h"
 #include "Failures/Guard.h"
 
+#include "Interop/Exports.h"
+
 #include "Modules/ModuleRegistry.h"
 
 #include "CoreContext.h"

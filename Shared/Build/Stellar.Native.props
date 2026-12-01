@@ -15,6 +15,7 @@
         <!-- Headers of the native Kernel and Core, for #include "include/Kernel/kernel.h" and the like -->
         <StellarNativeKernelDir>$(StellarRoot)Kernel\src\Native\Stellar.Native.Kernel\</StellarNativeKernelDir>
         <StellarNativeCoreDir>$(StellarRoot)Core\src\Native\Stellar.Native.Core\</StellarNativeCoreDir>
+        <StellarNativeCoreCliDir>$(StellarRoot)Core\src\NativeInterop\Stellar.Native.Core.Wrapper.Cli\</StellarNativeCoreCliDir>
 
         <StellarArtifactsName Condition="'$(StellarArtifactsName)' == ''">$(MSBuildProjectName)</StellarArtifactsName>
     </PropertyGroup>

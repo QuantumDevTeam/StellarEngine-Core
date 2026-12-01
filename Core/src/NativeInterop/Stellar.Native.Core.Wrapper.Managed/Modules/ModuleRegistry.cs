@@ -1,4 +1,5 @@
 using System.Text;
+
 using Stellar.Core.Native;
 using Stellar.Kernel.Interop;
 
@@ -32,12 +33,12 @@ public sealed unsafe class ModuleRegistry
     /// <returns>The handle of the module.</returns>
     public NativeHandle Load(string path)
     {
-        var bytes = Encoding.UTF8.GetBytes(path);
+        byte[] bytes = Encoding.UTF8.GetBytes(path);
 
         fixed (byte* data = bytes)
         {
             NativeHandle module;
-            Exports.Check(Exports.stellar_module_load(_context.Handle, new Exports.StringView(data, bytes.Length),
+            Exports.Check(Exports.stellar_module_load(_context.Handle, new NativeStringView(data, bytes.Length),
                 &module));
             return module;
         }
@@ -54,7 +55,7 @@ public sealed unsafe class ModuleRegistry
     /// <summary>Gets the name of a module.</summary>
     public string GetName(NativeHandle module)
     {
-        var context = _context.Handle;
+        IntPtr context = _context.Handle;
         return Exports.ReadText((buffer, capacity, required) =>
             Exports.stellar_module_get_name(context, module, buffer, capacity, required));
     }
