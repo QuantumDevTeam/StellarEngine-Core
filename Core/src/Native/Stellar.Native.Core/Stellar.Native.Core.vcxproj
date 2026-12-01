@@ -43,6 +43,7 @@
         <ClInclude Include="Data\**\*.h"/>
         <ClInclude Include="Data\**\*.inl"/>
         <ClInclude Include="Failures\**\*.h"/>
+        <ClInclude Include="Interop\**\*.h"/>
         <ClInclude Include="Memory\**\*.h"/>
         <ClInclude Include="Mixins\**\*.h"/>
         <ClInclude Include="Modules\**\*.h"/>

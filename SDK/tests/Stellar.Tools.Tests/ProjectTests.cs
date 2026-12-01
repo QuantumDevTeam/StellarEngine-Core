@@ -1,3 +1,6 @@
+using Newtonsoft.Json.Linq;
+
+using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Modules;
 using Stellar.Runtime.Configuration;
@@ -26,11 +29,11 @@ public class ProjectFileResolverTests
         directory.Write("Assets/b.txt");
         directory.Write("Assets/c.tmp");
 
-        var files = ProjectFileResolver.Resolve(Project(directory, """
-                                                                   { "Project": { "Assets": {
-                                                                       "Include": ["Assets/**"], "Exclude": ["**/*.tmp"], "Embedded": ["Assets/b.txt"]
-                                                                   } } }
-                                                                   """));
+        ResolvedProjectFiles files = ProjectFileResolver.Resolve(Project(directory, """
+            { "Project": { "Assets": {
+                "Include": ["Assets/**"], "Exclude": ["**/*.tmp"], "Embedded": ["Assets/b.txt"]
+            } } }
+            """));
 
         files.ExternalAssets.Select(file => file.RelativePath).Should().Equal("Assets/a.txt");
         files.EmbeddedAssets.Select(file => file.RelativePath).Should().Equal("Assets/b.txt");
@@ -43,7 +46,7 @@ public class ProjectFileResolverTests
         using var directory = new TempDirectory();
         directory.Write("Assets/a.txt");
 
-        var files = ProjectFileResolver.Resolve(Project(directory,
+        ResolvedProjectFiles files = ProjectFileResolver.Resolve(Project(directory,
             """{ "Project": { "Assets": { "Include": ["Assets/**"] } } }"""));
 
         files.ExternalAssets.Should().ContainSingle();
@@ -57,7 +60,7 @@ public class ProjectFileResolverTests
         directory.Write("obj/a.txt");
         directory.Write("a.txt");
 
-        var files = ProjectFileResolver.Resolve(Project(directory,
+        ResolvedProjectFiles files = ProjectFileResolver.Resolve(Project(directory,
             """{ "Project": { "Assets": { "Include": ["**/*.txt"] } } }"""));
 
         files.ExternalAssets.Select(file => file.RelativePath).Should().Equal("a.txt");
@@ -69,11 +72,11 @@ public class ProjectFileResolverTests
         using var directory = new TempDirectory();
         directory.Write("Loc/ru.stellar.loc.index");
 
-        var files = ProjectFileResolver.Resolve(Project(directory, """
-                                                                   { "Project": { "Localizations": {
-                                                                       "DefaultCulture": "ru", "Cultures": ["ru"], "IndexFiles": ["Loc/*"]
-                                                                   } } }
-                                                                   """));
+        ResolvedProjectFiles files = ProjectFileResolver.Resolve(Project(directory, """
+            { "Project": { "Localizations": {
+                "DefaultCulture": "ru", "Cultures": ["ru"], "IndexFiles": ["Loc/*"]
+            } } }
+            """));
 
         files.LocalizationFiles.Should().ContainSingle().Which.Culture.Should().Be("ru");
         files.DefaultCulture.Should().Be("ru");
@@ -84,9 +87,9 @@ public class ProjectFileResolverTests
     {
         using var directory = new TempDirectory();
 
-        var action = () => ProjectFileResolver.Resolve(Project(directory, """
-                                                                          { "Project": { "Localizations": { "DefaultCulture": "ru", "Cultures": ["en"] } } }
-                                                                          """));
+        Func<ResolvedProjectFiles> action = () => ProjectFileResolver.Resolve(Project(directory, """
+            { "Project": { "Localizations": { "DefaultCulture": "ru", "Cultures": ["en"] } } }
+            """));
 
         action.Should().Throw<ToolException>().WithMessage("*ru*");
     }
@@ -116,7 +119,7 @@ public class ProjectFileResolverTests
     {
         using var directory = new TempDirectory();
 
-        var action = () => StellarProject.Find(directory.Path);
+        Func<StellarProject> action = () => StellarProject.Find(directory.Path);
         action.Should().Throw<ToolException>();
 
         directory.Write("A.stellar.project", "{ }");
@@ -137,7 +140,7 @@ public class RuntimeConfigurationTests
         directory.Write("Assets/b.txt");
         directory.Write("Loc/en.stellar.loc.index");
 
-        var project = StellarProject.Load(directory.Write("Demo.stellar.project", """
+        StellarProject project = StellarProject.Load(directory.Write("Demo.stellar.project", """
             {
               "Project": {
                 "Assets": { "Include": ["Assets/a.txt"], "Embedded": ["Assets/b.txt"] },
@@ -147,7 +150,7 @@ public class RuntimeConfigurationTests
             }
             """));
 
-        var written = RuntimeConfigurationBuilder.Build(project, ProjectFileResolver.Resolve(project),
+        RuntimeConfiguration written = RuntimeConfigurationBuilder.Build(project, ProjectFileResolver.Resolve(project),
             new RuntimeConfigurationInput
             {
                 AssemblyName = "Demo", CompanyName = "Quantum", Version = "1.0.0",
@@ -155,7 +158,7 @@ public class RuntimeConfigurationTests
                 Modules = [new RuntimeModuleData { Id = "Stellar.Core", Level = ModuleLevel.Core, Version = "0.7.0" }]
             });
 
-        var read = RuntimeConfigurationReader.Read(StellarJson.Serialize(written));
+        RuntimeConfiguration read = RuntimeConfigurationReader.Read(StellarJson.Serialize(written));
 
         read.ProjectName.Should().Be("Demo");
         read.CompanyName.Should().Be("Quantum");
@@ -163,22 +166,22 @@ public class RuntimeConfigurationTests
         read.Settings["Title"].Should().Be("Demo");
         read.Settings["Size"].Should().Be("""{"Width":800}""");
 
-        var assets = read.Components.OfType<AssetsComponent>().Single();
+        AssetsComponent assets = read.Components.OfType<AssetsComponent>().Single();
         assets.ExternalAssets.Should().ContainSingle().Which.Path.Should().Be("Assets/a.txt");
         assets.EmbeddedAssets.Should().ContainSingle().Which.Path.Should().Be("Demo:Assets/b.txt");
 
-        var localization = read.Components.OfType<LocalizationComponent>().Single();
+        LocalizationComponent localization = read.Components.OfType<LocalizationComponent>().Single();
         localization.DefaultCulture.Should().Be("en");
         localization.LocalizationIndexFiles.Should().ContainSingle().Which.Culture.Should().Be("en");
 
-        var modules = read.Components.OfType<ModulesComponent>().Single();
+        ModulesComponent modules = read.Components.OfType<ModulesComponent>().Single();
         modules.Modules.Should().ContainSingle().Which.Level.Should().Be(ModuleLevel.Core);
     }
 
     [Fact]
     public void Reader_RejectsUnknownFormatVersion()
     {
-        var action = () => RuntimeConfigurationReader.Read("""{ "SchemaVersion": 99 }""");
+        Func<RuntimeConfiguration> action = () => RuntimeConfigurationReader.Read("""{ "SchemaVersion": 99 }""");
 
         action.Should().Throw<InvalidDataException>().WithMessage("*99*");
     }
@@ -186,7 +189,7 @@ public class RuntimeConfigurationTests
     [Fact]
     public void Reader_SkipsUnknownComponents()
     {
-        var read = RuntimeConfigurationReader.Read(
+        RuntimeConfiguration read = RuntimeConfigurationReader.Read(
             """{ "SchemaVersion": 2, "Components": [ { "Kind": "FromTheFuture" } ] }""");
 
         read.Components.Should().BeEmpty();
@@ -195,7 +198,8 @@ public class RuntimeConfigurationTests
     [Fact]
     public void Launcher_HandsTheApplicationToTheRuntime()
     {
-        var source = LauncherGenerator.Generate(new LauncherInfo { Application = "Game", Company = "Quantum \"Dev\"" });
+        string source = LauncherGenerator.Generate(new LauncherInfo
+            { Application = "Game", Company = "Quantum \"Dev\"" });
 
         source.Should().Contain("global::Stellar.Runtime.Hosting.StellarRuntime.Run(\"Game\", args)");
         source.Should().Contain("static int Main");
@@ -206,11 +210,11 @@ public class RuntimeConfigurationTests
     [Fact]
     public void LauncherDependencyFile_ListsTheHostOnly()
     {
-        var json = LauncherDependencyFile.Render(".NETCoreApp,Version=v9.0",
+        string json = LauncherDependencyFile.Render(".NETCoreApp,Version=v9.0",
             new LauncherAssembly("Game.Launcher", "1.0.0"),
             [new LauncherAssembly("Stellar.Runtime", "0.7.0"), new LauncherAssembly("Stellar.Kernel", "0.7.0")]);
 
-        var document = Newtonsoft.Json.Linq.JObject.Parse(json);
+        JObject document = Newtonsoft.Json.Linq.JObject.Parse(json);
         document["runtimeTarget"]!["name"]!.ToString().Should().Be(".NETCoreApp,Version=v9.0");
 
         var target = (Newtonsoft.Json.Linq.JObject)document["targets"]![".NETCoreApp,Version=v9.0"]!;
@@ -243,8 +247,9 @@ public class RuntimeModulePlannerTests
     [Fact]
     public void Plan_TakesTheDependenciesOfTheDependencies_LowerLevelsFirst()
     {
-        var plan = RuntimeModulePlanner.Plan(Catalog, ["Stellar.Graphic", "Stellar.Audio", "Stellar.Core"],
-            out var unknown);
+        IReadOnlyList<RuntimeModuleData> plan = RuntimeModulePlanner.Plan(Catalog,
+            ["Stellar.Graphic", "Stellar.Audio", "Stellar.Core"],
+            out IReadOnlyList<string> unknown);
 
         plan.Select(module => module.Id).Should().Equal(
             "Stellar.Kernel", "Stellar.Core", "Stellar.Logging", "Stellar.Audio", "Stellar.Graphic");
@@ -255,7 +260,7 @@ public class RuntimeModulePlannerTests
     [Fact]
     public void Plan_ReportsUnknownModules()
     {
-        RuntimeModulePlanner.Plan(Catalog, ["Stellar.Graphic", "Stellar.Missing"], out var unknown);
+        RuntimeModulePlanner.Plan(Catalog, ["Stellar.Graphic", "Stellar.Missing"], out IReadOnlyList<string> unknown);
 
         unknown.Should().Equal("Stellar.Missing");
     }
@@ -263,7 +268,7 @@ public class RuntimeModulePlannerTests
     [Fact]
     public void Plan_RejectsCycles()
     {
-        var action = () => RuntimeModulePlanner.Plan(
+        Func<IReadOnlyList<RuntimeModuleData>> action = () => RuntimeModulePlanner.Plan(
             [Module("A", ModuleLevel.HighLevel, "B"), Module("B", ModuleLevel.HighLevel, "A")], ["A"], out _);
 
         action.Should().Throw<InvalidOperationException>().WithMessage("*cycle*A, B*");
@@ -286,7 +291,7 @@ public class ScaffolderTests
     public void Create_FillsPlaceholders()
     {
         using var directory = new TempDirectory();
-        var output = Path.Combine(directory.Path, "out");
+        string output = Path.Combine(directory.Path, "out");
 
         Scaffolder(directory).Create("Game", "Demo", output, Home);
 
@@ -310,7 +315,7 @@ public class ScaffolderTests
     {
         using var directory = new TempDirectory();
 
-        var action = () => Scaffolder(directory).Create("Game", name, Path.Combine(directory.Path, "out"), Home);
+        Action action = () => Scaffolder(directory).Create("Game", name, Path.Combine(directory.Path, "out"), Home);
 
         action.Should().Throw<ToolException>();
     }
@@ -320,18 +325,69 @@ public class ScaffolderTests
     {
         using var directory = new TempDirectory();
 
-        var action = () => Scaffolder(directory).Create("Nope", "Demo", Path.Combine(directory.Path, "out"), Home);
+        Action action = () => Scaffolder(directory).Create("Nope", "Demo", Path.Combine(directory.Path, "out"), Home);
 
         action.Should().Throw<ToolException>().WithMessage("*Game*");
+    }
+
+    private static ProjectScaffolder LibraryScaffolder(TempDirectory directory)
+    {
+        directory.Write("templates/Projects/Game/__ProjectName__.csproj", "<Project/>");
+        directory.Write("templates/Projects/Library/.template.json",
+            """{ "ModuleTemplate": "Managed", "Aliases": { "CliLibrary": "Library::Native.Cli" } }""");
+        directory.Write("templates/Projects/Library/__ProjectName__.stellar.solution", "{}");
+        directory.Write("templates/Modules/Managed/x.txt", "x");
+        directory.Write("templates/Modules/Native.Cli/x.txt", "x");
+
+        return new ProjectScaffolder(Path.Combine(directory.Path, "templates", "Projects"), NullToolLogger.Instance);
+    }
+
+    [Theory]
+    [InlineData("Library", "Library", "Managed")]
+    [InlineData("Library::Native.Cli", "Library", "Native.Cli")]
+    [InlineData("CliLibrary", "Library", "Native.Cli")]
+    [InlineData("Game", "Game", null)]
+    public void Resolve_TakesAliasesAndModuleTemplates(string name, string template, string? module)
+    {
+        using var directory = new TempDirectory();
+
+        LibraryScaffolder(directory).Resolve(name).Should().Be((template, module));
+    }
+
+    [Theory]
+    [InlineData("Game::Managed")]
+    [InlineData("Library::Nope")]
+    [InlineData("Library::")]
+    [InlineData("::Managed")]
+    public void Resolve_RefusesWhatMeansNothing(string name)
+    {
+        using var directory = new TempDirectory();
+
+        Func<(string Template, string? ModuleTemplate)> action = () => LibraryScaffolder(directory).Resolve(name);
+
+        action.Should().Throw<ToolException>();
+    }
+
+    [Fact]
+    public void DescribeTemplates_ShowsTheDefaultModuleFirst_AndTheAliasesAsSuch()
+    {
+        using var directory = new TempDirectory();
+
+        IReadOnlyList<ProjectTemplateInfo> templates = LibraryScaffolder(directory).DescribeTemplates();
+
+        templates.Single(template => template.Name == "Library").ModuleTemplates.Should()
+            .Equal("Managed", "Native.Cli");
+        templates.Single(template => template.Name == "Game").ModuleTemplates.Should().BeEmpty();
+        templates.Single(template => template.Name == "CliLibrary").AliasOf.Should().Be("Library::Native.Cli");
     }
 
     [Fact]
     public void Create_NeverWritesOverAnExistingProject()
     {
         using var directory = new TempDirectory();
-        var keep = directory.Write("out/keep.txt", "precious");
+        string keep = directory.Write("out/keep.txt", "precious");
 
-        var action = () => Scaffolder(directory).Create("Game", "Demo", Path.GetDirectoryName(keep)!, Home);
+        Action action = () => Scaffolder(directory).Create("Game", "Demo", Path.GetDirectoryName(keep)!, Home);
 
         action.Should().Throw<ToolException>();
         File.ReadAllText(keep).Should().Be("precious");
@@ -345,7 +401,7 @@ public class InstallerTests
     {
         using var directory = new TempDirectory();
 
-        var action = () =>
+        Action action = () =>
             EngineInstaller.Install(new StellarInstallation(directory.Path), NullToolLogger.Instance, null);
 
         action.Should().Throw<ToolException>().WithMessage("*not a checkout of StellarEngine-Core*");
@@ -355,11 +411,11 @@ public class InstallerTests
     public void Install_CreatesTheLayoutInPlace_AndKeepsWhatExists()
     {
         using var directory = new TempDirectory();
-        var installation = FakeCore.Create(directory);
+        StellarInstallation installation = FakeCore.Create(directory);
 
         EngineInstaller.Install(installation, NullToolLogger.Instance, null);
 
-        foreach (var path in new[]
+        foreach (string path in new[]
                  {
                      installation.Modules, installation.Packages, installation.Tools, installation.Manifests,
                      installation.Config, installation.Projects
@@ -370,7 +426,7 @@ public class InstallerTests
         File.ReadAllText(Path.Combine(installation.Modules, "Directory.Build.props")).Should().Be("isolation");
 
         // A second run keeps the manifest and the files of the template the user changed
-        var marked = File.ReadAllText(installation.EngineManifest).Replace("\"Modules\"", " \"Modules\"");
+        string marked = File.ReadAllText(installation.EngineManifest).Replace("\"Modules\"", " \"Modules\"");
         File.WriteAllText(installation.EngineManifest, marked);
         File.WriteAllText(Path.Combine(installation.Modules, "Directory.Build.props"), "edited");
 
@@ -384,7 +440,7 @@ public class InstallerTests
     public void FileWriter_LeavesIdenticalFileUntouched()
     {
         using var directory = new TempDirectory();
-        var path = directory.Write("file.txt", "same");
+        string path = directory.Write("file.txt", "same");
         var before = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(path, before);
 
@@ -400,7 +456,7 @@ public class StellarInstallationTests
     [Fact]
     public void Layout_MatchesTheInstallationTree()
     {
-        var root = Path.Combine(Path.GetTempPath(), "StellarEngine");
+        string root = Path.Combine(Path.GetTempPath(), "StellarEngine");
         var installation = new StellarInstallation(root);
 
         installation.Packages.Should().Be(Path.Combine(root, "packages"));
@@ -413,7 +469,7 @@ public class StellarInstallationTests
     [Fact]
     public void Resolve_TakesRelativePathsFromTheRoot()
     {
-        var root = Path.Combine(Path.GetTempPath(), "StellarEngine");
+        string root = Path.Combine(Path.GetTempPath(), "StellarEngine");
         var installation = new StellarInstallation(root);
 
         installation.Resolve("modules/A").Should().Be(Path.Combine(root, "modules", "A"));

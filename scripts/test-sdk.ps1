@@ -32,7 +32,7 @@ $ErrorActionPreference = 'Stop'
 $env:MSBUILDDISABLENODEREUSE = '1'
 
 $repository = Split-Path $PSScriptRoot -Parent
-$root = Join-Path ([IO.Path]::GetTempPath()) "stellar-root-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+$root = Join-Path $env:LOCALAPPDATA "StellarEngine/test-sdk/stellar-root-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
 
 function Invoke-Checked {
     param([string]$Title, [scriptblock]$Action)
@@ -90,13 +90,15 @@ try {
         Set-Content $descriptor (Get-Content $descriptor -Raw).Replace('"Dependencies": []', '"Dependencies": ["Stellar.Sample"]') -NoNewline
         Stellar modules sync | Out-Null
 
-        $game = Join-Path $root 'projects/Demo'
-        Stellar project new Game Demo | Out-Null
+        Stellar project new Game Demo --installation | Out-Null
+        $solutionFile = Join-Path $root 'projects/Demo/Demo.stellar.solution'
+        Set-Content $solutionFile (Get-Content $solutionFile -Raw).Replace('"Engine": "Packages"', '"Engine": "Sources"') -NoNewline
+        $game = Join-Path $root 'projects/Demo/Demo'
         $gameProject = Join-Path $game 'Demo.csproj'
         Set-Content $gameProject (Get-Content $gameProject -Raw).Replace('</Project>', '<ItemGroup><StellarDependency Include="Stellar.Visual"/></ItemGroup></Project>')
         $entryPoint = Join-Path $game 'EntryPoint.cs'
         Set-Content $entryPoint (Get-Content $entryPoint -Raw).Replace('return 0;',
-            'Console.WriteLine($"module={Stellar.Visual.VisualModule.Id} context={System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(Stellar.Visual.VisualModule).Assembly)?.Name} wrapper={Stellar.Core.Native.NativeCore.Wrapper} id={Stellar.Core.Identifier.Create().ToCanonicalString()}"); return 0;')
+            'Console.WriteLine($"module={Stellar.Visual.VisualModule.Id} context={System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(Stellar.Visual.VisualModule).Assembly)?.Name} wrapper={Stellar.Core.Native.NativeCore.Wrapper} id={Stellar.Kernel.Identifier.New()}"); return 0;')
 
         # The game runs its main loop until it is stopped: three frames are enough here
         function Invoke-Game {
@@ -115,11 +117,12 @@ try {
                 dotnet pack (Join-Path $root 'Core/src/Managed/Stellar.Core/Stellar.Core.csproj') -c Release "-p:StellarNativeWrapper=$variant" -v quiet --nologo
             }
 
-            # Everything built lands in artifacts/: the projects of the modules and of the game start from scratch
+            # The modules build into artifacts/, the game next to itself: both start from scratch
             foreach ($tree in 'bin', 'obj') {
                 Get-ChildItem (Join-Path $root "artifacts/$tree") -Directory |
-                    Where-Object { $_.Name -like 'Stellar.Sample*' -or $_.Name -like 'Stellar.Visual*' -or $_.Name -like 'Stellar.Native.Visual*' -or $_.Name -eq 'Demo' } |
+                    Where-Object { $_.Name -like 'Stellar.Sample*' -or $_.Name -like 'Stellar.Visual*' -or $_.Name -like 'Stellar.Native.Visual*' } |
                     Remove-Item -Recurse -Force
+                Remove-Item (Join-Path $game $tree) -Recurse -Force -ErrorAction SilentlyContinue
             }
 
             # 4. Both modules, native part first, with tests and packages
@@ -129,12 +132,12 @@ try {
             foreach ($configuration in 'Debug', 'Release') {
                 Invoke-Checked "[$variant] Build the game ($configuration)" { dotnet build $gameProject -c $configuration "-p:StellarNativeWrapper=$variant" -v quiet --nologo }
 
-                $output = Join-Path $root "artifacts/bin/Demo/$configuration"
+                $output = Join-Path $game "bin/$configuration"
                 foreach ($file in 'Demo.exe', 'Demo.dll', 'Demo.Launcher.dll', 'Demo.Launcher.deps.json', 'Demo.Launcher.runtimeconfig.json', 'Demo.stellar.runtime.config.json', 'Stellar.Runtime.dll', 'Stellar.Native.Visual.dll', 'Stellar.Sample.dll') {
                     if (-not (Test-Path (Join-Path $output $file))) { throw "$configuration build did not produce $file" }
                 }
 
-                $assets = Get-Content (Join-Path $root 'artifacts/obj/Demo/project.assets.json') -Raw | ConvertFrom-Json
+                $assets = Get-Content (Join-Path $game 'obj/project.assets.json') -Raw | ConvertFrom-Json
                 $visual = $assets.libraries.PSObject.Properties | Where-Object { $_.Name -like 'Stellar.Visual/*' }
                 $expected = if ($configuration -eq 'Debug') { 'project' } else { 'package' }
                 if ($visual.Value.type -ne $expected) { throw "$configuration links Stellar.Visual as '$($visual.Value.type)', expected '$expected'" }
@@ -147,7 +150,7 @@ try {
             Invoke-Checked "[$variant] Build the game (Debug, embedded configuration)" {
                 dotnet build $gameProject -c Debug "-p:StellarNativeWrapper=$variant" -p:StellarRuntimeConfigType=Embedded -v quiet --nologo
             }
-            $output = Join-Path $root 'artifacts/bin/Demo/Debug'
+            $output = Join-Path $game 'bin/Debug'
             Remove-Item (Join-Path $output 'Demo.stellar.runtime.config.json') -ErrorAction SilentlyContinue
             $text = Invoke-Game $output
             Write-Host "   Debug, embedded configuration: $text"

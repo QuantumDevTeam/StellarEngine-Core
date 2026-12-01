@@ -1,0 +1,4 @@
+{
+  "Description": "A module with a native part reached through C++/CLI (Windows): everything of Native, plus the C++/CLI wrapper over its classes. Run it again with Native.PInvoke on the same module for both wrappers",
+  "Base": "Native"
+}

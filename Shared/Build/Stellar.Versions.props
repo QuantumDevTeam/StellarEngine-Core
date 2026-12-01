@@ -7,15 +7,15 @@
     -->
     <PropertyGroup>
         <!-- The whole Stellar Software Kit release -->
-        <StellarOrchesterVersion>0.11.0</StellarOrchesterVersion>
+        <StellarOrchesterVersion>0.11.1</StellarOrchesterVersion>
 
         <!-- Components of this repository -->
         <StellarKernelVersion>0.11.0</StellarKernelVersion>
-        <StellarCoreVersion>0.10.0</StellarCoreVersion>
+        <StellarCoreVersion>0.10.1</StellarCoreVersion>
         <StellarRuntimeVersion>0.10.1</StellarRuntimeVersion>
         <StellarToolsVersion>0.3.4</StellarToolsVersion>
-        <StellarSdkVersion>0.4.2</StellarSdkVersion>
-        <StellarCliVersion>0.2.4</StellarCliVersion>
+        <StellarSdkVersion>0.4.3</StellarSdkVersion>
+        <StellarCliVersion>0.2.5</StellarCliVersion>
 
         <!-- Default version of the engine modules (Stellar.Engine and High-Level Modules) -->
         <StellarEngineVersion>0.11.0</StellarEngineVersion>

@@ -120,7 +120,8 @@ no optional parameters, since C++/CLI cannot write default values to metadata. B
 
 A C++ exception must not reach a managed frame. Since .NET 9 the runtime handles exceptions in managed code itself, and
 a `catch` of a native type in C++/CLI code no longer sees an exception thrown by native code: it arrives as
-`SEHException`. So every call into the core goes through `NativeCall` (`Wrapper/Interop.cli.h`):
+`SEHException`. So every call into the core goes through `NativeCall` (`Interop/NativeCall.cli.h` of the C++/CLI
+wrapper):
 
 ```cpp
 return NativeCall<&nc::Modules::ModuleRegistry::Unload>(registry, NativeConvert::ToNative(handle));
@@ -129,6 +130,21 @@ return NativeCall<&nc::Modules::ModuleRegistry::Unload>(registry, NativeConvert:
 It is still a plain C++ call of the C++ method. The template that makes the call and catches is defined under
 `#pragma managed(off)`, and a template is compiled by the pragma state of its definition: every instantiation is native.
 The failure comes back as a `NativeCoreException` with the same code and message the `Managed` wrapper produces.
+
+### What every wrapper shares
+
+The glue of a wrapper is the same for the core and for every native module (`modules new Native.PInvoke`,
+`Native.Cli`), so it lives in one place each:
+
+| Glue | Where | Used by |
+|---|---|---|
+| `STELLAR_REQUIRE`, `Interop::ToView`, `Interop::Answer`, `Interop::CopyText`: the conventions of flat exports | `Interop/Exports.h` of the native core, in `include/Core/core_interop.h` | the P/Invoke exports of the core and of modules |
+| `NativeConvert`, `NativeCall`, `NativeNew`, `ThrowIfFailed` (namespace `Stellar::Core::Interop`) | `Interop/*.cli.h` of `Stellar.Native.Core.Wrapper.Cli`, on the include path of modules as `$(StellarNativeCoreCliDir)` | the C++/CLI wrappers of the core and of modules |
+| `NativeExports.Check`, `Ask`, `ReadText`, `LastError`, `NativeStringView` | `Stellar.Kernel.Interop` | the managed wrappers of the core and of modules, each with the last error of its own library |
+
+The exports are split the same way in every wrapper: one header in `include/PInvoke/` and one file in `Exports/` per
+area (the core) or class (a module), with `include/PInvoke/exports.h` as the umbrella; the managed side is one partial
+`Exports` class, one file per area or class.
 
 ## C ABI
 

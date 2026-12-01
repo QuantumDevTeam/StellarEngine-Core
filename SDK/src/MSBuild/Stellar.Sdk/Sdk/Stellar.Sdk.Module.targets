@@ -41,8 +41,61 @@
         <StellarNativeConfiguration Condition="'$(StellarNativeConfiguration)' == ''">$(Configuration)</StellarNativeConfiguration>
         <StellarNativeConfiguration Condition="'$(StellarNativeConfiguration)' == ''">Debug</StellarNativeConfiguration>
     </PropertyGroup>
+    <!--
+        The wrappers of the native part, in src/NativeInterop like those of the native core:
+
+          a C# project (<native part>.Wrapper.Managed)   classes over the flat exports of <native part>.Wrapper.PInvoke
+          <native part>.Wrapper.Cli                       the same classes in C++/CLI, over the C++ ones
+
+        The catalog names the ones a module has (StellarModuleManagedWrapper, StellarModuleCliWrapper). The module
+        references one of them, so its project file stays empty: the one $(StellarNativeWrapper) names when it has
+        both, the one it has otherwise. Projects that take the module from its sources get the same one
+        (Stellar.Sdk.References.targets), as every project gets the wrapper of the core. StellarModuleWrapper=Cli or
+        Managed picks one by hand, StellarModuleReferenceWrapper=false references none.
+    -->
+    <PropertyGroup Condition="'$(StellarIsModule)' == 'true' and '$(StellarModuleReferenceWrapper)' != 'false'">
+        <StellarModuleWrapper Condition="'$(StellarModuleWrapper)' == '' and '$(StellarModuleCliWrapper)' != '' and ('$(StellarNativeWrapper)' == 'Cli' or '$(StellarModuleManagedWrapper)' == '')">Cli</StellarModuleWrapper>
+        <StellarModuleWrapper Condition="'$(StellarModuleWrapper)' == '' and '$(StellarModuleManagedWrapper)' != ''">Managed</StellarModuleWrapper>
+        <_StellarModuleCliWrapperDir>$(StellarArtifactsBinDir)$(StellarModuleCliWrapper)/$(StellarNativeConfiguration)/</_StellarModuleCliWrapperDir>
+        <_StellarModuleWrapperAssembly Condition="'$(StellarModuleWrapper)' == 'Cli'">$(StellarModuleCliWrapper)</_StellarModuleWrapperAssembly>
+        <_StellarModuleWrapperAssembly Condition="'$(StellarModuleWrapper)' == 'Managed'">$([System.IO.Path]::GetFileNameWithoutExtension('$(StellarModuleManagedWrapper)'))</_StellarModuleWrapperAssembly>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(StellarModuleWrapper)' == 'Managed'">
+        <!-- Private: the wrapper travels inside the package of the module, nothing depends on it as a package -->
+        <ProjectReference Include="$(StellarModuleManagedWrapper)" PrivateAssets="all"/>
+    </ItemGroup>
+
+    <!-- The C++/CLI wrapper is built by the MSBuild of Visual Studio (stellar modules build), so it is referenced as a file -->
+    <PropertyGroup Condition="'$(StellarModuleWrapper)' == 'Cli'">
+        <!-- Mixed-mode assemblies have one architecture, and so does everything that loads them -->
+        <PlatformTarget Condition="'$(PlatformTarget)' == '' or '$(PlatformTarget)' == 'AnyCPU'">x64</PlatformTarget>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(StellarModuleWrapper)' == 'Cli'">
+        <Reference Include="$(StellarModuleCliWrapper)" HintPath="$(_StellarModuleCliWrapperDir)$(StellarModuleCliWrapper).dll"/>
+        <!-- The host of mixed-mode assemblies: the C++/CLI wrapper of the core brings it already -->
+        <StellarNativeLibrary Include="$(_StellarModuleCliWrapperDir)Ijwhost.dll" Condition="'$(StellarNativeWrapper)' != 'Cli'"/>
+    </ItemGroup>
+
+    <!-- The wrapper is part of the package of the module, as the wrapper of the native core is part of Stellar.Core -->
+    <PropertyGroup Condition="'$(StellarModuleWrapper)' != ''">
+        <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);StellarModulePackWrapper</TargetsForTfmSpecificBuildOutput>
+    </PropertyGroup>
+    <Target Name="StellarModulePackWrapper">
+        <ItemGroup>
+            <BuildOutputInPackage Include="$(OutDir)$(_StellarModuleWrapperAssembly).dll"/>
+            <BuildOutputInPackage Include="$(OutDir)$(_StellarModuleWrapperAssembly).xml" Condition="Exists('$(OutDir)$(_StellarModuleWrapperAssembly).xml')"/>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="StellarModuleValidateWrapper" BeforeTargets="ResolveAssemblyReferences" Condition="'$(StellarModuleWrapper)' == 'Cli'">
+        <Error Condition="!Exists('$(_StellarModuleCliWrapperDir)$(StellarModuleCliWrapper).dll')"
+               Text="The C++/CLI wrapper of $(StellarModuleId) is not built: $(_StellarModuleCliWrapperDir). Build the native projects first ('stellar modules build' does both)."/>
+    </Target>
+
     <ItemGroup Condition="'$(StellarIsModule)' == 'true' and '$(StellarModuleCopyNativeLibraries)' != 'false' and '$(StellarModuleNativeLibraries)' != ''">
         <_StellarModuleNativeProject Include="$(StellarModuleNativeLibraries)"/>
+        <_StellarModuleNativeProject Remove="$(StellarModuleCliWrapper)" Condition="'$(StellarModuleCliWrapper)' != ''"/>
         <StellarNativeLibrary Include="@(_StellarModuleNativeProject->'$(StellarArtifactsBinDir)%(Identity)/$(StellarNativeConfiguration)/%(Identity).dll')"/>
     </ItemGroup>
 </Project>

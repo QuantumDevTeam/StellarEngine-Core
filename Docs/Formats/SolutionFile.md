@@ -28,7 +28,7 @@ schema is `Shared/Schemas/stellar.solution.schema.json`. For now it says how `st
 
 ## The layout of a solution
 
-`stellar project new Game Demo` makes:
+`stellar project new Game Demo` makes, in the current directory (`--installation`: in `projects/` of the installation):
 
 ```text
 Demo/
@@ -45,6 +45,27 @@ Demo/
 
 The projects take the engine from its packages: the engine is a dependency, and the `.sln` lists your projects only.
 `--flat` makes the layout without a solution: the project in the directory itself.
+
+### A library
+
+`stellar project new Library Physics` makes the same solution around a library, and the library is a
+[module of the solution](#modules-of-a-solution) made from a module template of the engine
+(`Shared/Templates/Modules`): `Library` alone is `Library::Managed`, and `Library::<module template>` picks another,
+as `stellar project templates` shows:
+
+| Template | The library |
+|---|---|
+| `Library`, `Library::Managed` | a C# project and its tests |
+| `Library::Native` | the same, with a C++ library on the native core, not yet reached from C# |
+| `Library::Native.PInvoke` | the same, reached from C# through flat exports and a C# wrapper |
+| `Library::Native.Cli` | the same, reached through a C++/CLI wrapper (Windows) |
+
+Running it again on the same library adds what another template has, as `stellar modules new` does: `Library::Native.PInvoke`,
+then `Library::Native.Cli` for both wrappers. A library is a module of its game only: it has no repository, site or
+license files of its own (the `EngineOnly` entries of the template), takes the feed of its solution, and the
+installation never lists it. Its native projects are in the `.sln` (built as x64, before the projects that take them),
+and `stellar run` builds them first with the MSBuild of Visual Studio. A project template names other names in its
+`.template.json` (`"Aliases": { "CliLibrary": "Library::Native.Cli" }`), shown as aliases in the list.
 
 ## `Engine`
 

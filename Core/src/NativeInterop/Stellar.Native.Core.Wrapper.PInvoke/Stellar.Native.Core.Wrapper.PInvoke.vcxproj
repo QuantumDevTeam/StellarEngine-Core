@@ -38,11 +38,12 @@
     </ItemDefinitionGroup>
 
     <ItemGroup>
-        <ClInclude Include="include\PInvoke\exports.h"/>
+        <ClInclude Include="include\PInvoke\*.h"/>
+        <ClInclude Include="Exports\*.h"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ClCompile Include="Exports\Exports.cpp"/>
+        <ClCompile Include="Exports\**\*.cpp"/>
     </ItemGroup>
 
     <ItemGroup>

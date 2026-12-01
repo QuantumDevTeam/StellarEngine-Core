@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Security;
+
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
 
@@ -25,13 +26,15 @@ public static class ModuleFeed
     /// <returns><c>true</c> if a file was written.</returns>
     public static bool EnsureReachable(StellarInstallation installation, string directory, IToolLogger logger)
     {
-        var root = installation.Root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string root = installation.Root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (Path.GetFullPath(directory).StartsWith(root, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        var path = Path.Combine(directory, "NuGet.config");
+        bool written = EnsureBuildProps(installation, directory, logger);
+
+        string path = Path.Combine(directory, "NuGet.config");
         if (File.Exists(path))
-            return false;
+            return written;
 
         FileWriter.WriteAllText(path,
             $"""
@@ -54,6 +57,40 @@ public static class ModuleFeed
              """);
 
         logger.Info($"Created {path}: the module lives outside the installation and needs its local feed");
+        return true;
+    }
+
+    /// <summary>
+    /// Writes the Directory.Build.props of a module outside the installation, unless it has one: what modules/ gives
+    /// the modules inside it. The SDK takes such a module from its sources in Debug only when the project is under
+    /// the root, so the module says it itself; without it, its tests look for its package.
+    /// </summary>
+    private static bool EnsureBuildProps(StellarInstallation installation, string directory, IToolLogger logger)
+    {
+        string path = Path.Combine(directory, "Directory.Build.props");
+        if (File.Exists(path))
+            return false;
+
+        FileWriter.WriteAllText(path,
+            $"""
+             <Project>
+                 <!--
+                     Written by 'stellar modules': a module of the installation at {SecurityElement.Escape(installation.Root)},
+                     outside its modules/ folder. Like the modules inside it, its projects take each other and the engine
+                     from the sources in Debug, and the packages otherwise. Edit it freely: it is never written again.
+                 -->
+                 <PropertyGroup>
+                     <LangVersion>13.0</LangVersion>
+                 </PropertyGroup>
+                 <PropertyGroup Condition="'$(StellarPrecompiled)' == ''">
+                     <StellarPrecompiled Condition="'$(Configuration)' == 'Debug' or '$(Configuration)' == ''">false</StellarPrecompiled>
+                 </PropertyGroup>
+             </Project>
+
+             """);
+
+        logger.Info(
+            $"Created {path}: the module lives outside the installation, and builds from the sources in Debug as one inside it");
         return true;
     }
 }

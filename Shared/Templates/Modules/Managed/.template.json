@@ -1,3 +1,4 @@
 {
-  "Description": "A managed module: the descriptor, a C# project on Stellar.Core, its tests"
+  "Description": "A managed module: the descriptor, a C# project on Stellar.Core, its tests",
+  "EngineOnly": [".github", "Branding", "Docs", "LICENSE.md", "NOTICE", "README.md", "docfx.json", "prometheus.json", "global.json"]
 }
