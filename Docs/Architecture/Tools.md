@@ -86,8 +86,8 @@ Later additions win, and anything no compiler claims is packed as is by `RawReso
 | `stellar modules new`, `templates`, `add`, `enable`, `disable`, `reset`, `build` | See [Modules](../Engine/Modules.md) |
 | `stellar solution sync [directory]` | Write the `.sln` again: the projects of the solution, the engine when `"Engine"` is `Sources` |
 | `stellar run [target]` | Build and run a game or a tool of the solution, or several at once; see [`.stellar.solution`](../Formats/SolutionFile.md) |
-| `stellar project new <template> <name>` | Create a solution and its project in a folder of its own; `--flat` for the project alone |
+| `stellar project new <template> <name>` | Create a solution and its project in a folder of its own, `<name>` in the current directory; `--installation` puts it in `projects/` of the installation, `-o` anywhere; `--flat` for the project alone. `Library::<module template>` makes the library from a module template (`Library::Native.Cli`), see [`.stellar.solution`](../Formats/SolutionFile.md#a-library) |
 | `stellar project info [directory]` | Show what a project selects |
-| `stellar project template list` | List the templates |
+| `stellar project templates` | List the templates, what `Library::` takes, and the aliases (`project template list` still works) |
 | `stellar project generate-docs <input> <output>` | Generate Markdown documentation |
 | `stellar resources compile [directory]` | Compile the resources of a project |

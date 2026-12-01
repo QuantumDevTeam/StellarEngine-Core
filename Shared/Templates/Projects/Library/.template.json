@@ -1,3 +1,5 @@
 {
-  "Description": "A library for games (EndPoint level): StellarSdkUsage=Module"
+  "Description": "A library for games (EndPoint level): a module of the solution, made from a module template",
+  "ModuleTemplate": "Managed",
+  "Aliases": {}
 }

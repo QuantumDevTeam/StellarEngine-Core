@@ -1,0 +1,16 @@
+<Project Sdk="Stellar.Sdk">
+    <!--
+        The portable wrapper of {{ModuleNativeId}}: classes over the P/Invoke exports of {{ModuleNativeId}}.Wrapper.PInvoke.
+        {{ModuleNativeId}}.Wrapper.Cli exposes exactly the same classes over the C++ ones, and Stellar.Sdk gives
+        {{ModuleId}} one of the two, the way it picks the wrapper of the native core ($(StellarNativeWrapper)).
+        Code never names a wrapper, only the classes.
+    -->
+    <PropertyGroup>
+        <StellarSdkUsage>EngineCoreModule</StellarSdkUsage>
+        <RootNamespace>{{ModuleId}}</RootNamespace>
+        <!-- the exports are called through pointers (Native/Exports.cs) -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <!-- it travels inside the package of {{ModuleId}} -->
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+</Project>

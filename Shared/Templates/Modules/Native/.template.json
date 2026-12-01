@@ -1,4 +1,4 @@
 {
-  "Description": "A module with a native part: everything of Managed, plus a C++ library on the native core",
+  "Description": "The native part alone, and the base of Native.PInvoke and Native.Cli: everything of Managed, plus a C++ library on the native core, with no way from C# into it yet",
   "Base": "Managed"
 }

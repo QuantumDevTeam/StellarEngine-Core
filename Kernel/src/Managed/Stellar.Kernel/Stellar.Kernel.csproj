@@ -17,10 +17,13 @@
         <Description>StellarEngine Kernel: contracts between design-time, build-time and runtime</Description>
 
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <!-- Runtime-only contracts -->
     <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+        <Compile Remove="Interop\NativeExports.cs"/>
         <Compile Remove="EntryPoint\**\*.cs"/>
         <Compile Remove="EventSystem\**\*.cs"/>
         <Compile Remove="FileSystem\**\*.cs"/>

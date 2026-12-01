@@ -23,6 +23,12 @@
 
     A project goes into the folders above its own folder: src/Native/X/X.vcxproj into src/Native.
 
+    Modules outside modules/ that the manifest points at (manifests/engine.manifest.json, 'stellar modules add' or
+    'stellar modules new -o') go into modules/External, laid out the same way. One whose folder is gone is left out.
+
+    A module the manifest turned off ('stellar modules disable') shows as an empty folder '<Id> (disabled)' with its
+    descriptor: its projects are not built, and the IDE would only show them broken.
+
     Folders whose name starts with '_' (modules/_legacy) are left out unless -IncludeHidden.
 
     Managed projects build as 'Any CPU', native ones as 'x64', for every configuration of the core solution.
@@ -64,7 +70,11 @@ function Get-StableGuid([string]$Key) {
 }
 
 function Get-RelativePath([string]$Path) {
-    return $Path.Substring($root.Length).TrimStart('\', '/').Replace('/', '\')
+    $prefix = $root.TrimEnd('\', '/') + '\'
+    if ($Path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $Path.Substring($prefix.Length).Replace('/', '\')
+    }
+    return $Path.Replace('/', '\')
 }
 
 # The ProjectGuid a native project declares; the solution must use the same one
@@ -201,58 +211,121 @@ $count = 0
 # At the root of the tree: what tells about the installation; the rest is reached through its links
 [void](Add-Folder 'Docs' 'Docs' '' (Get-Items $root @('README.md', 'docfx.json')))
 
+function Add-Component([System.IO.DirectoryInfo]$Component, [string]$ComponentKey, [string]$ParentGuid) {
+    $componentGuid = Add-Folder $Component.Name $ComponentKey $ParentGuid (Get-RootItems $Component.FullName)
+
+    # The files that are no project, as the module keeps them: Data, with Branding and Docs inside it
+    $data = Get-Items $Component.FullName @('prometheus.json')
+    $branding = Get-Items (Join-Path $Component.FullName 'Branding') @('*')
+    $docs = @(Get-Items (Join-Path $Component.FullName 'Docs') @('*')) + @(Get-Items $Component.FullName @('docfx.json', 'README.md'))
+    if ($data -or $branding -or $docs) {
+        $dataGuid = Add-Folder 'Data' "$ComponentKey/Data" $componentGuid $data -Always
+        [void](Add-Folder 'Branding' "$ComponentKey/Data/Branding" $dataGuid $branding)
+        [void](Add-Folder 'Docs' "$ComponentKey/Data/Docs" $dataGuid $docs)
+    }
+
+    foreach ($project in (Find-Projects $Component.FullName | Sort-Object FullName)) {
+        $guid = Get-ProjectGuid $project
+        $name = [System.IO.Path]::GetFileNameWithoutExtension($project.Name)
+        [void]$projectBlocks.AppendLine(
+            "Project(`"$($projectTypes[$project.Extension])`") = `"$name`", `"$(Get-RelativePath $project.FullName)`", `"$guid`"`r`nEndProject")
+
+        # The folders above the folder of the project, as on the disk: src/Managed, src/Native, tests
+        $parentGuid = $componentGuid
+        $relative = $project.Directory.Parent.FullName.Substring($Component.FullName.Length).Trim([char[]]'\/')
+        if ($relative) {
+            $key = $ComponentKey
+            foreach ($part in ($relative -split '[\\/]')) {
+                $key = "$key/$part"
+                $parentGuid = Add-Folder $part $key $parentGuid @() -Always
+            }
+        }
+        [void]$nestingLines.AppendLine("`t`t$guid = $parentGuid")
+
+        foreach ($configuration in $configurations) {
+            $solution = "$($configuration.Name)|$($configuration.Platform)"
+            $target = if ($project.Extension -eq '.vcxproj') { "$($configuration.Name)|x64" } else { "$($configuration.Name)|Any CPU" }
+            [void]$configurationLines.AppendLine("`t`t$guid.$solution.ActiveCfg = $target")
+            [void]$configurationLines.AppendLine("`t`t$guid.$solution.Build.0 = $target")
+        }
+        $script:count++
+    }
+}
+
+function Get-DisabledModules {
+    $manifestFile = Join-Path $root 'manifests\engine.manifest.json'
+    if (-not (Test-Path $manifestFile)) { return @() }
+    return @((Get-Content $manifestFile -Raw | ConvertFrom-Json).Modules |
+        Where-Object { $_ -and $_.PSObject.Properties['Enabled'] -and $_.Enabled -eq $false } |
+        ForEach-Object { $_.Id })
+}
+
+function Get-ModuleId([System.IO.DirectoryInfo]$Component) {
+    $descriptor = Get-ChildItem $Component.FullName -File -Filter '*.stellar.module' | Select-Object -First 1
+    if ($descriptor) { return $descriptor.Name.Substring(0, $descriptor.Name.Length - '.stellar.module'.Length) }
+    return $null
+}
+
+function Get-ExternalModules {
+    $manifestFile = Join-Path $root 'manifests\engine.manifest.json'
+    if (-not (Test-Path $manifestFile)) { return @() }
+
+    $modulesDirectory = (Join-Path $root 'modules').TrimEnd('\') + '\'
+    $entries = @((Get-Content $manifestFile -Raw | ConvertFrom-Json).Modules | Where-Object { $_ -and $_.Path })
+    foreach ($entry in $entries) {
+        $path = if ([System.IO.Path]::IsPathRooted($entry.Path)) { $entry.Path } else { Join-Path $root $entry.Path }
+        $path = [System.IO.Path]::GetFullPath($path)
+
+        # Inside modules/ it is listed there already
+        if (($path.TrimEnd('\') + '\').StartsWith($modulesDirectory, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+
+        if (-not (Test-Path (Join-Path $path "$($entry.Id).stellar.module"))) {
+            Write-Warning "$($entry.Id): the manifest points at $path, which has no module any more: left out ('stellar modules reset $($entry.Id)' forgets it)"
+            continue
+        }
+        [System.IO.DirectoryInfo]::new($path)
+    }
+}
+
 foreach ($area in 'modules', 'tools') {
     $areaDirectory = Join-Path $root $area
-    if (-not (Test-Path $areaDirectory)) { continue }
 
-    $components = Get-ChildItem $areaDirectory -Directory |
-        Where-Object { $IncludeHidden -or -not $_.Name.StartsWith('_') } |
-        Where-Object { -not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) } |
-        Sort-Object Name
-    $components = @($components | Where-Object { @(Find-Projects $_.FullName).Count -gt 0 })
-    if ($components.Count -eq 0) { continue }
+    $components = @()
+    if (Test-Path $areaDirectory) {
+        $components = Get-ChildItem $areaDirectory -Directory |
+            Where-Object { $IncludeHidden -or -not $_.Name.StartsWith('_') } |
+            Where-Object { -not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) } |
+            Sort-Object Name
+        $components = @($components | Where-Object { @(Find-Projects $_.FullName).Count -gt 0 })
+    }
+
+    $external = @()
+    if ($area -eq 'modules') {
+        $external = @(Get-ExternalModules | Where-Object { @(Find-Projects $_.FullName).Count -gt 0 } | Sort-Object Name)
+    }
+    if ($components.Count -eq 0 -and $external.Count -eq 0) { continue }
 
     $areaGuid = Add-Folder $area $area '' @() -Always
+    $disabled = if ($area -eq 'modules') { @(Get-DisabledModules) } else { @() }
 
     foreach ($component in $components) {
-        $componentKey = "$area/$($component.Name)"
-        $componentGuid = Add-Folder $component.Name $componentKey $areaGuid (Get-RootItems $component.FullName)
-
-        # The files that are no project, as the module keeps them: Data, with Branding and Docs inside it
-        $data = Get-Items $component.FullName @('prometheus.json')
-        $branding = Get-Items (Join-Path $component.FullName 'Branding') @('*')
-        $docs = @(Get-Items (Join-Path $component.FullName 'Docs') @('*')) + @(Get-Items $component.FullName @('docfx.json', 'README.md'))
-        if ($data -or $branding -or $docs) {
-            $dataGuid = Add-Folder 'Data' "$componentKey/Data" $componentGuid $data -Always
-            [void](Add-Folder 'Branding' "$componentKey/Data/Branding" $dataGuid $branding)
-            [void](Add-Folder 'Docs' "$componentKey/Data/Docs" $dataGuid $docs)
+        $id = if ($disabled) { Get-ModuleId $component } else { $null }
+        if ($id -and $disabled -contains $id) {
+            [void](Add-Folder "$($component.Name) (disabled)" "$area/$($component.Name) (disabled)" $areaGuid (Get-Items $component.FullName @('*.stellar.module')) -Always)
+            continue
         }
+        Add-Component $component "$area/$($component.Name)" $areaGuid
+    }
 
-        foreach ($project in (Find-Projects $component.FullName | Sort-Object FullName)) {
-            $guid = Get-ProjectGuid $project
-            $name = [System.IO.Path]::GetFileNameWithoutExtension($project.Name)
-            [void]$projectBlocks.AppendLine(
-                "Project(`"$($projectTypes[$project.Extension])`") = `"$name`", `"$(Get-RelativePath $project.FullName)`", `"$guid`"`r`nEndProject")
-
-            # The folders above the folder of the project, as on the disk: src/Managed, src/Native, tests
-            $parentGuid = $componentGuid
-            $relative = $project.Directory.Parent.FullName.Substring($component.FullName.Length).Trim([char[]]'\/')
-            if ($relative) {
-                $key = $componentKey
-                foreach ($part in ($relative -split '[\\/]')) {
-                    $key = "$key/$part"
-                    $parentGuid = Add-Folder $part $key $parentGuid @() -Always
-                }
+    if ($external.Count -gt 0) {
+        $externalGuid = Add-Folder 'External' "$area/External" $areaGuid @() -Always
+        foreach ($component in $external) {
+            $id = Get-ModuleId $component
+            if ($id -and $disabled -contains $id) {
+                [void](Add-Folder "$($component.Name) (disabled)" "$area/External/$($component.Name) (disabled)" $externalGuid (Get-Items $component.FullName @('*.stellar.module')) -Always)
+                continue
             }
-            [void]$nestingLines.AppendLine("`t`t$guid = $parentGuid")
-
-            foreach ($configuration in $configurations) {
-                $solution = "$($configuration.Name)|$($configuration.Platform)"
-                $target = if ($project.Extension -eq '.vcxproj') { "$($configuration.Name)|x64" } else { "$($configuration.Name)|Any CPU" }
-                [void]$configurationLines.AppendLine("`t`t$guid.$solution.ActiveCfg = $target")
-                [void]$configurationLines.AppendLine("`t`t$guid.$solution.Build.0 = $target")
-            }
-            $count++
+            Add-Component $component "$area/External/$($component.Name)" $externalGuid
         }
     }
 }
@@ -284,5 +357,5 @@ if ((Split-Path ([System.IO.Path]::GetFullPath($Output)) -Parent).TrimEnd([char[
 }
 Set-AttachedFolders $Output $attachedFolders
 
-Write-Host "$(Split-Path $Output -Leaf): the core and $count project(s) of modules/ and tools/" -ForegroundColor Green
+Write-Host "$(Split-Path $Output -Leaf): the core and $count project(s) of modules/ (with External) and tools/" -ForegroundColor Green
 if ($attachedFolders) { Write-Host "Attached in Rider: $($attachedFolders -join ', ')" }
