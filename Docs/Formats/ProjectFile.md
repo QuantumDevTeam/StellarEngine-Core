@@ -53,6 +53,7 @@ has a `Kind` that selects its type: `Assets`, `Localization`, and `Modules`, the
 load order. Modules register their own kinds with `RuntimeConfigurationReader.RegisterComponent`, and unknown kinds
 are skipped.
 
-`StellarRuntimeConfigType` decides where it goes: `External`, a file next to the assembly, or `Embedded`, a resource
-of the assembly. Either way the assembly carries `[assembly: StellarRuntimeConfiguration(name, source)]`, and the
+`StellarRuntimeConfigType` decides where it goes: `Embedded` (the default), a resource of the assembly, or `External`, a
+file next to it. A module may have a `.stellar.project` of its own: its `Runtime` section is then the settings of the
+module, read by its `OptionSet`. Either way the assembly carries `[assembly: StellarRuntimeConfiguration(name, source)]`, and the
 runtime finds the configuration from the assembly alone.

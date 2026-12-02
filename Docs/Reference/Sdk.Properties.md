@@ -81,7 +81,7 @@ Read-only, set by the SDK: `StellarIsModule`, `StellarModuleKnown`, `StellarModu
 | `StellarEnableResourceCompilation` | `true` | Compile the resources |
 | `StellarEnableRuntimeConfiguration` | `true` | Generate the runtime configuration |
 | `StellarEnableLauncher` | `true` | Generate the launcher of a game: the executable, `<name>.Launcher.dll` |
-| `StellarRuntimeConfigType` | `External` | `External` (a file next to the game) or `Embedded` (a resource of the game). The assembly says which, the runtime needs nothing else |
+| `StellarRuntimeConfigType` | `Embedded` | `Embedded` (a resource of the assembly, of a game or of a module) or `External` (a file next to it: a module taken from a package has none). The assembly says which, the runtime needs nothing else |
 | `StellarLocalizationIndexType` | `External` | The same for localization files |
 | `StellarResourcesOutputDir` | `$(IntermediateOutputPath)stellar/resources/` | Where compiled resources go |
 | `StellarResolveProjectDependsOn` | | Targets run before `StellarResolveProject` |

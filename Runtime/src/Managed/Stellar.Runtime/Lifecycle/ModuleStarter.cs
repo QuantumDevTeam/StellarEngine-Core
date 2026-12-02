@@ -7,6 +7,7 @@ using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.LoggingSystem;
 using Stellar.Kernel.Services;
+using Stellar.Runtime.Configuration;
 using Stellar.Runtime.Modules;
 
 namespace Stellar.Runtime.Lifecycle;
@@ -37,8 +38,10 @@ public static class ModuleStarter
 
         if (module.EntryPointType is null) return;
 
-        StellarEntryPoint entryPoint =
-            Create(module.EntryPointType, context.Configuration ?? new RuntimeConfiguration());
+        RuntimeConfiguration configuration = ModuleConfiguration.For(
+            context.Configuration ?? new RuntimeConfiguration(),
+            module, context.ConfigurationLocator);
+        StellarEntryPoint entryPoint = Create(module.EntryPointType, configuration);
         module.EntryPoint = entryPoint;
 
         if (entryPoint is IServiceHost host && context.Services is null)

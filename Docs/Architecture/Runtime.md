@@ -53,8 +53,9 @@ The assembly of an application says where its configuration is, with an attribut
 [assembly: StellarRuntimeConfiguration("Demo:Demo.stellar.runtime.config.json", "Embedded")]
 ```
 
-`StellarRuntimeConfigType` in the project chooses: `External`, a file next to the assembly, or `Embedded`, a resource
-of the assembly. The runtime reads the attribute and the resource from the file, without loading the assembly, so it
+`StellarRuntimeConfigType` in the project chooses: `Embedded` (the default), a resource of the assembly, or `External`,
+a file next to it. A module has a configuration of its own the same way, from its own `.stellar.project`: the runtime
+gives its entry point that one (`ModuleConfiguration`), with the keys `<module id>:Name` of the game over it. The runtime reads the attribute and the resource from the file, without loading the assembly, so it
 knows how to load the application before any of it is loaded. A source of another kind is an
 `IRuntimeConfigurationSource` given to `RuntimeConfigurationLocator`.
 

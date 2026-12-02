@@ -15,7 +15,7 @@
         <CompanyName Condition="'$(CompanyName)' == ''">Unknown</CompanyName>
 
         <StellarProjectConfigurationFile Condition="'$(StellarProjectConfigurationFile)' == ''">$(StellarProjectName).stellar.project</StellarProjectConfigurationFile>
-        <StellarRuntimeConfigType Condition="'$(StellarRuntimeConfigType)' == ''">External</StellarRuntimeConfigType>
+        <StellarRuntimeConfigType Condition="'$(StellarRuntimeConfigType)' == ''">Embedded</StellarRuntimeConfigType>
         <StellarLocalizationIndexType Condition="'$(StellarLocalizationIndexType)' == ''">External</StellarLocalizationIndexType>
 
         <_StellarIsTests Condition="'$(StellarSdkUsage)' == 'Tests'">true</_StellarIsTests>
@@ -71,7 +71,9 @@
         <CompanyName>QuantumDevTeam</CompanyName>
         <Version Condition="'$(Version)' == ''">$(StellarEngineVersion)</Version>
         <AssemblyVersion Condition="'$(AssemblyVersion)' == ''">$(Version)</AssemblyVersion>
-        <GenerateDocumentationFile Condition="'$(GenerateDocumentationFile)' == ''">true</GenerateDocumentationFile>
+    </PropertyGroup>
+    <PropertyGroup Condition="('$(_StellarIsEngineModule)' == 'true' or '$(_StellarIsEngineCore)' == 'true') and '$(GenerateDocumentationFile)' == ''">
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
 
     <!-- Package information -->
