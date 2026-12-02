@@ -7,12 +7,12 @@ What changed for the code that uses the core, from 0.11.
 | Component | 0.11 | 0.12 | Why |
 |---|---|---|---|
 | Orchester | 0.11.0 | 0.12.0 | Module templates with a native part |
-| Kernel | 0.10.1 | 0.11.0 | Breaking: `IJobScheduler` gained `GetState` and `WaitFor`, the job state moved into the Kernel; also what the wrappers of the native core share |
-| Core | 0.10.0 | 0.10.1 | Compatible: what the wrappers of the native core share |
+| Kernel | 0.10.1 | 0.11.0 | Breaking: `IJobScheduler` gained `GetState` and `WaitFor`, the job state moved into the Kernel; `IParallelJob` is gone, `IJob` is a range as in C++ (`Count`, `Grain`, `Execute(context, begin, end)`); the contracts of settings (`Stellar.Kernel.Settings`: `OptionSet`, `[Option]`, `OptionKind`, `ISettingsSource`; read by `OptionReader` of Core); the job system is one service, `IJobSystem` (managed and native), whose parts (`IJobScheduler`, `IThreadPool`, `IJobQueue`) are no longer `IDisposable`; `Pause` and `SetImportant` are gone, `WaitForCompletion` returns whether everything ended, `IJobContext.Task` is `Job`, `IJobQueue.TaskCount` is `JobCount`; the native `IJob` is told its end (`OnEnded`); also what the wrappers of the native core share |
+| Core | 0.10.0 | 0.10.1 | Compatible: what the wrappers of the native core share; `Stellar.Core.Settings`: `OptionReader` reads an `OptionSet` from any `ISettingsSource` (`SettingsSource`: a runtime configuration, a dictionary, JSON, layers) |
 | Stellar.Tools | 0.3.3 | 0.3.4 | Compatible: module templates with a native part, its C ABI and C# wrapper |
 | `stellar` (CLI) | 0.2.4 | 0.2.5 | `stellar project new` creates the project where you are |
 | Stellar.Sdk | 0.4.2 | 0.4.3 | Compatible: the wrappers of the native part of modules |
-| Runtime | 0.10.1 | the same | Nothing changed |
+| Runtime | 0.10.1 | 0.11.0 | Breaking: an entry point gets the runtime configuration of its own module (baked into its assembly from its `.stellar.project`), not the one of the game; the game changes a setting of a module with `<module id>:Name` (`--stellar:Stellar.JobSystem:Threads=4`) |
 
 Build the engine again and install it (`scripts/build.ps1 -Configuration Release -Install`). `global.json` pins an exact version of
 Stellar.Sdk, so change `0.4.2` to `0.4.3` in that of every solution:
