@@ -7,74 +7,56 @@ using Stellar.Kernel.Quantization;
 namespace Stellar.Kernel.JobSystem;
 
 /// <summary>
-/// Provides advanced scheduling capabilities for <see cref="IJob"/> instances,
-/// including priority handling, dependency resolution, and asynchronous execution.
+/// Plans <see cref="IJob"/> instances by their dependencies and hands the ready ones to the threads of the pool.
 /// </summary>
 /// <remarks>
-/// <para>The scheduler is responsible for ordering task execution based on priorities and dependencies.
-/// It can be paused, resumed, and reset. The scheduler works on top of a <see cref="IJobQueue"/>
-/// (usually owned by an <see cref="IThreadPool"/>).</para>
-/// <para>This interface inherits <see cref="IQuantumObject"/> and <see cref="IDisposable"/>.</para>
+/// <para>The scheduler is autonomous: a job given to <see cref="Schedule(IJob)"/> runs as soon as every job it depends
+/// on has completed, highest priority first; nobody starts it. A thread that waits runs jobs meanwhile, so waiting from
+/// inside a job never blocks.</para>
+/// <para>A part of an <see cref="IJobSystem"/>, which owns it: the system frees it.</para>
 /// </remarks>
 public interface IJobScheduler
-    : IQuantumObject, IDisposable
+    : IQuantumObject
 {
     /// <summary>
-    /// Gets a value indicating whether the scheduler is currently running.
+    /// Gets whether threads take jobs: the threads of the pool, or a thread inside <see cref="Run"/>.
     /// </summary>
-    /// <value><c>true</c> if the scheduler is actively processing tasks; otherwise, <c>false</c>.</value>
-    /// <remarks>
-    /// The scheduler is considered running after <see cref="Run"/> or <see cref="StartAsync"/> is called
-    /// and until it is paused (<see cref="Pause"/>) or stopped via disposal.
-    /// </remarks>
     bool IsRunning { get; }
 
     /// <summary>
-    /// Schedules a single task for execution.
+    /// Gives a job to the planner: it runs once every job of <see cref="IJob.Dependencies"/> has completed.
     /// </summary>
-    /// <param name="task">The task to schedule. Cannot be <c>null</c>.</param>
-    /// <exception cref="ArgumentNullException">Thrown if <paramref name="task"/> is <c>null</c>.</exception>
+    /// <param name="job">The job. Cannot be <c>null</c>.</param>
+    /// <exception cref="ArgumentNullException">Thrown if <paramref name="job"/> is <c>null</c>.</exception>
+    /// <exception cref="InvalidOperationException">A job with the same identifier has not ended yet.</exception>
     /// <remarks>
-    /// The task will be placed into the internal queue and processed according to its
-    /// <see cref="IJob.Priority"/> and <see cref="IJob.Dependencies"/>.
+    /// Dependencies are jobs given before: live ones, or ended ones the scheduler still remembers. A dependency that
+    /// failed, was cancelled or is unknown cancels the job at once (<see cref="JobState.CancelReasons"/>).
     /// </remarks>
-    void Schedule(IJob task);
+    void Schedule(IJob job);
 
     /// <summary>
-    /// Schedules a collection of tasks for execution.
+    /// Gives jobs in order: a job may depend on one before it in the collection, not after it.
     /// </summary>
-    /// <param name="tasks">The enumeration of tasks to schedule. Cannot be <c>null</c>.</param>
-    /// <exception cref="ArgumentNullException">Thrown if <paramref name="tasks"/> is <c>null</c>.</exception>
-    /// <remarks>
-    /// All tasks are added to the queue. Dependencies between tasks are resolved automatically
-    /// by the scheduler. Tasks with higher priority are executed first.
-    /// </remarks>
-    void Schedule(IEnumerable<IJob> tasks);
+    /// <param name="jobs">The jobs. Cannot be <c>null</c>.</param>
+    /// <exception cref="ArgumentNullException">Thrown if <paramref name="jobs"/> is <c>null</c>.</exception>
+    void Schedule(IEnumerable<IJob> jobs);
 
     /// <summary>
-    /// Starts the scheduler and begins processing tasks synchronously.
+    /// The calling thread works for the scheduler until <see cref="Stop"/>.
     /// </summary>
-    /// <remarks>
-    /// This method blocks the calling thread until the scheduler is paused or stopped.
-    /// Use <see cref="StartAsync"/> for non‑blocking execution.
-    /// </remarks>
     void Run();
 
     /// <summary>
-    /// Stops the scheduler. Running jobs finish, pending jobs stay in the queue until the next start.
+    /// Runs <see cref="Run"/> on a thread of its own.
     /// </summary>
-    void Stop();
+    /// <returns>A task that completes when that thread stops: at <see cref="Stop"/> or <see cref="Reset"/>.</returns>
+    Task StartAsync();
 
     /// <summary>
-    /// Starts the scheduler and begins processing tasks asynchronously.
+    /// Stops the threads: the pieces they run finish, the jobs not started stay until the next start.
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
-    /// <remarks>
-    /// The returned task completes when the scheduler stops.
-    /// This method does not stop execution, use <see cref="Stop"/> or <see cref="IDisposable.Dispose"/> for stoping>.
-    /// This method does not block the calling thread.
-    /// </remarks>
-    Task StartAsync();
+    void Stop();
 
     /// <summary>
     /// Gets the state of a job: live, or remembered after it ended.
@@ -88,64 +70,25 @@ public interface IJobScheduler
     JobState GetState(Identifier job);
 
     /// <summary>
-    /// Blocks the calling thread until a job has ended.
+    /// Blocks the calling thread until a job has ended, running jobs meanwhile.
     /// </summary>
     /// <param name="job">The identifier of the job.</param>
     /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
     /// <returns>Whether it has ended; <c>true</c> for a job the scheduler does not know.</returns>
-    /// <remarks>The calling thread may run jobs meanwhile, so it may be called from inside a job.</remarks>
+    /// <remarks>The calling thread runs jobs meanwhile, so it may be called from inside a job.</remarks>
     bool WaitFor(Identifier job, double maxTime = double.PositiveInfinity);
 
     /// <summary>
-    /// Blocks the calling thread until all scheduled tasks have completed execution.
+    /// Blocks the calling thread until no job is left, running jobs meanwhile.
     /// </summary>
-    /// <param name="maxTime">
-    /// Maximum time to wait, in seconds. Use <see cref="double.PositiveInfinity"/> to wait indefinitely.
-    /// Default is <c>double.PositiveInfinity</c>.
-    /// </param>
-    /// <remarks>
-    /// If the timeout expires before all tasks finish, the method returns anyway.
-    /// This method does not cancel or interrupt running tasks.
-    /// </remarks>
-    void WaitForCompletion(double maxTime = double.PositiveInfinity);
+    /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
+    /// <returns>Whether every job has ended; <c>false</c> when the time ran out first.</returns>
+    /// <remarks>Nothing is cancelled when the time runs out. A job given meanwhile is waited for too.</remarks>
+    bool WaitForCompletion(double maxTime = double.PositiveInfinity);
 
     /// <summary>
-    /// Resets the scheduler to its initial state, clearing all pending tasks and resuming execution if paused.
+    /// Stops the threads, cancels every job no thread has started (<see cref="JobCancelReasons.Reset"/>), forgets the
+    /// ended ones and asks the running ones to stop early (<see cref="IJobContext.CancellationToken"/>).
     /// </summary>
-    /// <remarks>
-    /// After a reset, the scheduler stops processing, discards any queued tasks, and becomes ready
-    /// to start again with <see cref="Run"/> or <see cref="StartAsync"/>.
-    /// </remarks>
     void Reset();
-
-    /// <summary>
-    /// Pauses the scheduler for a specified duration or indefinitely.
-    /// </summary>
-    /// <param name="time">
-    /// The duration to pause, in seconds. Use <see cref="double.PositiveInfinity"/> to pause indefinitely.
-    /// Default is <c>double.PositiveInfinity</c>.
-    /// </param>
-    /// <remarks>
-    /// While paused, the scheduler does not dequeue or execute any tasks.
-    /// If a finite time is provided, the scheduler automatically resumes after that period.
-    /// To resume early, call <see cref="Reset"/> or schedule a new task (implementation‑dependent).
-    /// </remarks>
-    [Obsolete("Controversial decision, can be deleted")]
-    void Pause(double time = double.PositiveInfinity);
-
-    /// <summary>
-    /// Marks a task as important or normal, influencing its execution order.
-    /// </summary>
-    /// <param name="taskIdentifier">The unique identifier of the task to modify.</param>
-    /// <param name="important">
-    /// <c>true</c> to mark the task as important (higher priority effect),
-    /// <c>false</c> to treat it as normal.
-    /// </param>
-    /// <returns>The updated <see cref="IJob"/> instance, or <c>null</c> if the task was not found.</returns>
-    /// <remarks>
-    /// Important tasks are always executed before normal tasks, regardless of their base priority.
-    /// This method can be called even after the task has been scheduled.
-    /// </remarks>
-    [Obsolete("Bad practice, just use high priority for tasks")]
-    IJob SetImportant(Identifier taskIdentifier, bool important);
 }

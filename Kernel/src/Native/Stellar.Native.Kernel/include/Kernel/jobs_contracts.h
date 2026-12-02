@@ -24,3 +24,6 @@
 
 // Worker threads
 #include "../../JobSystem/Contracts/Threads/Interfaces.h"
+
+// The job system as one service
+#include "../../JobSystem/Contracts/System/Interfaces.h"

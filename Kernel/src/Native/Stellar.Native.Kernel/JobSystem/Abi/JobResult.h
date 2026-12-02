@@ -9,7 +9,7 @@
 
 #include "Abi/Abi.h"
 
-/// @brief What a job ended with; the state of a live job in stellar_jobsystem_status.
+/// @brief What a job ended with; the state of a live job when it is asked for.
 using StellarJobResult = struct StellarJobResult
 {
     /// @brief The key of the job; a null key for a job without one.
@@ -29,7 +29,7 @@ using StellarJobResult = struct StellarJobResult
 
     uint32_t reserved;
 
-    /// @brief What a failed native job told; valid only while the callback runs, empty in stellar_jobsystem_status.
+    /// @brief What a failed native job told; valid only while the callback runs, empty in a state read later.
     StellarStringView message;
 };
 

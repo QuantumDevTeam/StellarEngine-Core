@@ -28,7 +28,7 @@ enum
     /// @brief The system was reset or destroyed before the job ran.
     STELLAR_JOB_CANCEL_REASON_RESET = 1u << 3,
 
-    /// @brief It was taken out of the ready queue to be run by someone else (stellar_jobsystem_take).
+    /// @brief It was taken out of the ready queue to be run by someone else (IJobQueue::TryDequeue).
     STELLAR_JOB_CANCEL_REASON_TAKEN = 1u << 4,
 
     /// @brief The ready queue was cleared before the job ran.

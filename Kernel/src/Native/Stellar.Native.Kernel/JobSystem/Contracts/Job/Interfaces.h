@@ -49,6 +49,17 @@ namespace Stellar::Native::Kernel::JobSystem::Job
         /// @return STELLAR_RESULT_OK, or the error that fails the whole job: the pieces not started are skipped.
         /// @note Pieces of one job may run at once on several threads: touch only what belongs to the parts.
         virtual StellarResult Execute(Link<IJobContext> context, uint32_t begin, uint32_t end) = 0;
+
+        /// @brief Tells the job that it ended, once, whatever the status; not called for a job taken out of the queue
+        /// (IJobQueue::TryDequeue). Called outside every lock, on the thread that ended it.
+        /// @param state What it ended with.
+        /// @param message What a failed job told; valid only during the call.
+        /// @note The system never touches the job after this call: the job may free itself here.
+        virtual void OnEnded(Link<const JobState> state, StellarStringView message) noexcept
+        {
+            (void)state;
+            (void)message;
+        }
     };
 
     must_be_abstract(IJob)

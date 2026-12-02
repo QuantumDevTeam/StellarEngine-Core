@@ -51,6 +51,13 @@ namespace Stellar::Native::Kernel::JobSystem
         class API IJobScheduler;
     }
 
+    /// @brief The job system as a whole.
+    namespace System
+    {
+        /// @brief The planner, the ready queue and the worker threads of an engine, as one service.
+        class API IJobSystem;
+    }
+
     /// @brief The worker threads.
     namespace Threads
     {

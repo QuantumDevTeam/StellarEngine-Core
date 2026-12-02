@@ -1,51 +1,53 @@
 using System.Collections.Generic;
+
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.JobSystem;
 
 /// <summary>
-/// Represents a unit of work that can be scheduled and executed by the <see cref="IJobScheduler"/>.
+/// A unit of work over the parts [0, <see cref="Count"/>), scheduled and run by an <see cref="IJobScheduler"/>.
 /// </summary>
 /// <remarks>
-/// <para>Tasks have a priority value and a list of dependencies. The scheduler ensures that a task
-/// is not executed until all its dependencies have been completed.</para>
-/// <para>This interface inherits <see cref="IIdentifiableQuantumObject"/> to provide a unique identifier
-/// for each task, which is used for dependency tracking and lookups.</para>
+/// <para>The system calls <see cref="Execute"/> with pieces of at most <see cref="Grain"/> parts, maybe on several
+/// threads at once. A single job has one part: one call, with the piece [0, 1).</para>
+/// <para>The job runs once every job of <see cref="Dependencies"/> has completed; if one fails or is cancelled, this
+/// one is cancelled and its state tells why (<see cref="JobState"/>). The identifier (<see cref="IIdentifiableQuantumObject.UID"/>)
+/// is the key other jobs depend on.</para>
+/// <para>Mirrors IJob of the native kernel (JobSystem/Contracts/Job/Interfaces.h).</para>
 /// </remarks>
 public interface IJob
     : IIdentifiableQuantumObject
 {
     /// <summary>
-    /// Gets the priority of the task. Higher values indicate higher priority.
+    /// Gets the priority: higher runs first among ready jobs, whenever it was scheduled.
     /// </summary>
-    /// <value>The priority level, where a larger number means more urgent execution.</value>
-    /// <remarks>
-    /// The scheduler uses this value to order tasks in the queue. Tasks with higher priority
-    /// are dequeued and executed before those with lower priority, regardless of enqueue time.
-    /// </remarks>
     int Priority { get; }
 
     /// <summary>
-    /// Gets the list of identifiers of other tasks that must complete before this task can run.
+    /// Gets the identifiers of the jobs that must complete before this one runs. May be empty.
     /// </summary>
-    /// <value>A read‑only list of dependency identifiers. May be empty.</value>
-    /// <remarks>
-    /// <para>The scheduler checks dependencies before starting a task. If any dependency is not yet completed,
-    /// the task is postponed until all dependencies are finished.</para>
-    /// <para>Circular dependencies are not allowed and may cause deadlock; it is the caller's responsibility
-    /// to avoid them.</para>
-    /// </remarks>
+    /// <remarks>Dependencies are jobs given before this one, so the graph has no cycles.</remarks>
     IReadOnlyList<Identifier> Dependencies { get; }
 
     /// <summary>
-    /// Executes the task’s logic.
+    /// Gets the number of parts: 1 for a single job, 0 completes the job without a call.
     /// </summary>
-    /// <param name="context">Provides access to task data, cancellation tokens, and other execution‑related information.</param>
+    int Count { get; }
+
+    /// <summary>
+    /// Gets the parts one call runs at most; at least 1. Big enough that a piece is worth handing to a thread.
+    /// </summary>
+    int Grain { get; }
+
+    /// <summary>
+    /// Runs the parts [<paramref name="begin"/>, <paramref name="end"/>).
+    /// </summary>
+    /// <param name="context">What the job gets while it runs.</param>
+    /// <param name="begin">The first part of the piece.</param>
+    /// <param name="end">The part after the last one of the piece.</param>
     /// <remarks>
-    /// <para>This method is called by a worker thread when the scheduler determines that the task is ready to run
-    /// (all dependencies satisfied, and it is the highest priority among available tasks).</para>
-    /// <para>The <paramref name="context"/> allows the task to read/write shared data, check for cancellation,
-    /// and interact with the engine’s data context.</para>
+    /// <para>Pieces of one job may run at once on several threads: touch only what belongs to the parts, or lock.</para>
+    /// <para>An exception fails the whole job: the pieces not started yet are skipped.</para>
     /// </remarks>
-    void Execute(IJobContext context);
+    void Execute(IJobContext context, int begin, int end);
 }

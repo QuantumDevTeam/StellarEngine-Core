@@ -24,7 +24,7 @@ namespace Stellar::Native::Kernel::JobSystem::Queue
         virtual ~IJobQueue() = default;
 
         /// @brief Returns the number of jobs some of whose parts no thread has taken yet.
-        [[nodiscard]] virtual uint32_t GetTaskCount() const noexcept = 0;
+        [[nodiscard]] virtual uint32_t GetJobCount() const noexcept = 0;
 
         /// @brief Returns whether the queue is empty at the moment.
         [[nodiscard]] virtual bool IsEmpty() const noexcept = 0;
