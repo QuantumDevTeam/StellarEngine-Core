@@ -150,20 +150,22 @@ public sealed class ProjectInfoCommand
     }
 
     /// <summary>
-    /// What MSBuild decides for the project, asked and not guessed: how it takes the engine, and which wrapper of the
-    /// native core it references.
+    /// What MSBuild decides for the project, asked and not guessed: how it takes the engine, which wrapper of the
+    /// native core it references, and for a module with a native part, which wrapper of its own.
     /// </summary>
     private static void AddBuildRows(Table table, StellarProject project, IReadOnlyDictionary<string, string> profile)
     {
         string[] projectFiles = Directory.GetFiles(project.Directory, "*.csproj");
         if (projectFiles.Length != 1) return;
 
-        IReadOnlyDictionary<string, string> properties =
-            ProjectProperties.Read(projectFiles[0], profile, "StellarEngine", "StellarNativeWrapper");
+        IReadOnlyDictionary<string, string> properties = ProjectProperties.Read(projectFiles[0], profile,
+            "StellarEngine", "StellarNativeWrapper", "StellarModuleWrapper");
         string engine = properties["StellarEngine"] is { Length: > 0 } value ? value : "Packages";
 
         table.AddRow("Engine", engine.EscapeMarkup());
-        table.AddRow("Native wrapper", properties["StellarNativeWrapper"].EscapeMarkup());
+        table.AddRow("Core wrapper", properties["StellarNativeWrapper"].EscapeMarkup());
+        if (properties["StellarModuleWrapper"] is { Length: > 0 } wrapper)
+            table.AddRow("Module wrapper", wrapper.EscapeMarkup());
     }
 
     public override int Execute(CommandContext context, ProjectInfoSettings settings)
