@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Windows wrapper of {{ModuleNativeId}}: C++/CLI over its C++ classes, with no flat layer in between.
+    {{ModuleNativeId}}.Wrapper.Managed, when the module has it, exposes exactly the same classes over P/Invoke, and
+    Stellar.Sdk gives {{ModuleId}} one of the two ($(StellarNativeWrapper)).
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <ItemGroup Label="ProjectConfigurations">
+        <ProjectConfiguration Include="Debug|x64">
+            <Configuration>Debug</Configuration>
+            <Platform>x64</Platform>
+        </ProjectConfiguration>
+        <ProjectConfiguration Include="Release|x64">
+            <Configuration>Release</Configuration>
+            <Platform>x64</Platform>
+        </ProjectConfiguration>
+    </ItemGroup>
+
+    <PropertyGroup Label="Globals">
+        <VCProjectVersion>18.0</VCProjectVersion>
+        <ProjectGuid>{{ModuleWrapperCliGuid}}</ProjectGuid>
+        <Keyword>NetCoreCProj</Keyword>
+        <RootNamespace>{{ModuleIdentifier}}WrapperCli</RootNamespace>
+        <TargetFramework>net9.0</TargetFramework>
+    </PropertyGroup>
+
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props"/>
+
+    <!-- The root of the installation: given by the build (stellar modules build), STELLAR_ROOT, or the manifest above -->
+    <PropertyGroup>
+        <StellarRoot Condition="'$(StellarRoot)' == '' and '$(STELLAR_ROOT)' != ''">$([MSBuild]::EnsureTrailingSlash('$(STELLAR_ROOT)'))</StellarRoot>
+        <StellarRoot Condition="'$(StellarRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'manifests\engine.manifest.json'))\</StellarRoot>
+        <!-- The native part this library wraps -->
+        <!-- Normalized: the same project reached by another path would be built as another one, into the same folder -->
+        <{{ModuleIdentifier}}NativeDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..\..\Native\{{ModuleNativeId}}'))</{{ModuleIdentifier}}NativeDir>
+    </PropertyGroup>
+
+    <PropertyGroup Label="Configuration">
+        <ConfigurationType>DynamicLibrary</ConfigurationType>
+        <CLRSupport>NetCore</CLRSupport>
+    </PropertyGroup>
+    <Import Project="$(StellarRoot)Shared\Build\Stellar.Native.props"/>
+    <Import Project="$(StellarRoot)Shared\Build\Stellar.Native.Module.props"/>
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props"/>
+
+    <ItemDefinitionGroup>
+        <ClCompile>
+            <!-- Headers of this wrapper end with .cli.h: MSVC also searches the folders of the open includes, and a
+                 wrapper header named like a native one would shadow it. -->
+            <!-- /clr stops at C++20: this is why the public headers of the native part are kept C++20 -->
+            <LanguageStandard>stdcpp20</LanguageStandard>
+            <PrecompiledHeader>NotUsing</PrecompiledHeader>
+            <WarningLevel>Level3</WarningLevel>
+            <SDLCheck>false</SDLCheck>
+            <ExceptionHandling>Async</ExceptionHandling>
+            <!-- 4679: C++/CLI cannot import the init-only setters of record structs, and never calls them -->
+            <DisableSpecificWarnings>4679;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+            <!-- the conversions and calls every C++/CLI wrapper shares live with the wrapper of the core: $(StellarNativeCoreCliDir) -->
+            <AdditionalIncludeDirectories>$(ProjectDir);$({{ModuleIdentifier}}NativeDir);$(StellarNativeCoreCliDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+        </ClCompile>
+    </ItemDefinitionGroup>
+
+    <ItemGroup>
+        <ClInclude Include="Wrapper\**\*.cli.h"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ClCompile Include="Wrapper\**\*.cpp"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Linked (LinkLibraryDependencies), not referenced as an assembly: a native project has no .NET framework,
+             and IDEs that compare frameworks of references (Rider) would refuse it -->
+        <ProjectReference Include="$({{ModuleIdentifier}}NativeDir){{ModuleNativeId}}.vcxproj">
+            <Project>{{ModuleNativeGuid}}</Project>
+            <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+        </ProjectReference>
+        <ProjectReference Include="$(StellarRoot)Kernel\src\Managed\Stellar.Kernel\Stellar.Kernel.csproj">
+            <SetPlatform>Platform=AnyCPU</SetPlatform>
+        </ProjectReference>
+    </ItemGroup>
+
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets"/>
+</Project>

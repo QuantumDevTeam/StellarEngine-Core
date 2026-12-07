@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The flat exports of {{ModuleNativeId}} for P/Invoke: the way from C# where C++/CLI is not available. It only
+    translates, every function calls a class of {{ModuleNativeId}}; its one client is {{ModuleNativeId}}.Wrapper.Managed.
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <ItemGroup Label="ProjectConfigurations">
+        <ProjectConfiguration Include="Debug|x64">
+            <Configuration>Debug</Configuration>
+            <Platform>x64</Platform>
+        </ProjectConfiguration>
+        <ProjectConfiguration Include="Release|x64">
+            <Configuration>Release</Configuration>
+            <Platform>x64</Platform>
+        </ProjectConfiguration>
+    </ItemGroup>
+
+    <PropertyGroup Label="Globals">
+        <VCProjectVersion>18.0</VCProjectVersion>
+        <ProjectGuid>{{ModuleWrapperPInvokeGuid}}</ProjectGuid>
+        <Keyword>Win32Proj</Keyword>
+        <RootNamespace>{{ModuleIdentifier}}WrapperPInvoke</RootNamespace>
+    </PropertyGroup>
+
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props"/>
+
+    <!-- The root of the installation: given by the build (stellar modules build), STELLAR_ROOT, or the manifest above -->
+    <PropertyGroup>
+        <StellarRoot Condition="'$(StellarRoot)' == '' and '$(STELLAR_ROOT)' != ''">$([MSBuild]::EnsureTrailingSlash('$(STELLAR_ROOT)'))</StellarRoot>
+        <StellarRoot Condition="'$(StellarRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'manifests\engine.manifest.json'))\</StellarRoot>
+        <!-- The native part this library exports -->
+        <!-- Normalized: the same project reached by another path would be built as another one, into the same folder -->
+        <{{ModuleIdentifier}}NativeDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..\..\Native\{{ModuleNativeId}}'))</{{ModuleIdentifier}}NativeDir>
+    </PropertyGroup>
+
+    <PropertyGroup Label="Configuration">
+        <ConfigurationType>DynamicLibrary</ConfigurationType>
+    </PropertyGroup>
+    <Import Project="$(StellarRoot)Shared\Build\Stellar.Native.props"/>
+    <Import Project="$(StellarRoot)Shared\Build\Stellar.Native.Module.props"/>
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props"/>
+
+    <ItemDefinitionGroup>
+        <ClCompile>
+            <PrecompiledHeader>NotUsing</PrecompiledHeader>
+            <PreprocessorDefinitions>STELLAR_{{ModuleMacro}}_PINVOKE_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+            <AdditionalIncludeDirectories>$(ProjectDir);$({{ModuleIdentifier}}NativeDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+        </ClCompile>
+        <Link>
+            <SubSystem>Windows</SubSystem>
+        </Link>
+    </ItemDefinitionGroup>
+
+    <ItemGroup>
+        <ClInclude Include="include\**\*.h"/>
+        <ClInclude Include="Exports\**\*.h"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ClCompile Include="Exports\**\*.cpp"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Linked through its import library -->
+        <ProjectReference Include="$({{ModuleIdentifier}}NativeDir){{ModuleNativeId}}.vcxproj">
+            <Project>{{ModuleNativeGuid}}</Project>
+        </ProjectReference>
+    </ItemGroup>
+
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets"/>
+</Project>

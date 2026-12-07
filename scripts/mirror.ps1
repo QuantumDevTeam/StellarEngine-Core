@@ -11,7 +11,9 @@
 
     The mirror (StellarEngine-Mono) is not worked in: it only shows the orchestra as a whole. This script takes the
     COMMITTED state (HEAD) of each component and makes it one commit of the mirror, the core at the root and each
-    component in its folder. The histories stay in the components; the mirror gets one commit per snapshot, on top
+    component in its folder. Two files of the root are the mirror's own: .orchestra, what the snapshot is made of, and
+    README.md, the README of the engine (Docs/Engine/README.md of the core with the table of the components) in place
+    of the one of the core. The histories stay in the components; the mirror gets one commit per snapshot, on top
     of its own history, and its message tells which commit of each component went in. Uncommitted changes are not in
     a snapshot: the script warns about them.
 
@@ -150,6 +152,7 @@ function New-Tree([string[]]$Entries) {
 }
 
 $rootEntries = @()
+$coreTree = $null
 $areaEntries = [ordered]@{ modules = @(); tools = @() }
 $lines = [System.Collections.Generic.List[string]]::new()
 $marker = [System.Collections.Generic.List[object]]::new()
@@ -173,7 +176,10 @@ foreach ($component in $components) {
     $componentTree = "$(Invoke-Mirror rev-parse "$reference^{tree}")".Trim()
 
     if ($component.Area) { $areaEntries[$component.Area] += "040000 tree $componentTree`t$($component.Name)" }
-    else { $rootEntries = @(Invoke-Mirror -c core.quotePath=false ls-tree $componentTree) }
+    else {
+        $coreTree = $componentTree
+        $rootEntries = @(Invoke-Mirror -c core.quotePath=false ls-tree $componentTree)
+    }
 
     # Not $branch: PowerShell names ignore case, and it would overwrite the parameter $Branch, the branch of the mirror
     $componentBranch = "$(& git -C $component.Path rev-parse --abbrev-ref HEAD)".Trim()
@@ -230,6 +236,29 @@ try { $markerBlob = "$(Invoke-Mirror hash-object -w --no-filters $markerFile)".T
 finally { Remove-Item $markerFile }
 if ($rootEntries | Where-Object { "$_".EndsWith("`t.orchestra") }) { throw 'The core itself has a .orchestra file: it belongs to the mirror' }
 $rootEntries += "100644 blob $markerBlob`t.orchestra"
+
+# README.md at the root is the one of the engine, not of the core: Docs/Engine/README.md of the committed core, with
+# the table of the components in place of its <!-- orchestra --> comment. Content only, as .orchestra
+$readmeEntry = if ($coreTree) { "$(Invoke-Mirror ls-tree $coreTree 'Docs/Engine/README.md')".Trim() }
+if ($readmeEntry) {
+    $readmeSource = (@(Invoke-Mirror cat-file blob ($readmeEntry -split '\s+')[2]) -join "`n").TrimEnd() + "`n"
+    $rows = foreach ($entry in $marker) {
+        $page = "$($entry.Repository)" -replace '\.git$', ''
+        $folder = if ($entry.Area) { "``$($entry.Area)/$($entry.Name)``" } else { 'the root' }
+        $name = if ($page) { "[$($entry.Name)]($page)" } else { $entry.Name }
+        "| $name | $(if ($entry.Version) { $entry.Version } else { '-' }) | $folder |"
+    }
+    $table = (@("StellarEngine $orchestraVersion", '', '| Component | Version | Folder |', '|---|---|---|') + $rows) -join "`n"
+    # Its links are written for Docs/Engine: scripts/readme.ps1 makes them those of the root, as for the core
+    $readme = (& (Join-Path $PSScriptRoot 'readme.ps1') -Text $readmeSource -From 'Docs/Engine').Replace('<!-- orchestra -->', $table)
+
+    $readmeFile = Join-Path $mirror 'snapshot.readme'
+    [System.IO.File]::WriteAllText($readmeFile, $readme, [System.Text.UTF8Encoding]::new($false))
+    try { $readmeBlob = "$(Invoke-Mirror hash-object -w --no-filters $readmeFile)".Trim() }
+    finally { Remove-Item $readmeFile }
+    $rootEntries = @($rootEntries | Where-Object { -not "$_".EndsWith("`tREADME.md") }) + "100644 blob $readmeBlob`tREADME.md"
+}
+else { Write-Warning 'The core has no Docs/Engine/README.md: the mirror shows the README of the core' }
 
 foreach ($area in $areaEntries.Keys) {
     if ($areaEntries[$area].Count -eq 0) { continue }

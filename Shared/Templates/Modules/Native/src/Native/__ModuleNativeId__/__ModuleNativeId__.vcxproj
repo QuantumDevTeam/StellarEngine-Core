@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The native part of {{ModuleId}}. It builds into <root>/artifacts/bin/{{ModuleNativeId}}/<configuration>/, like everything else, and
-    Stellar.Sdk copies the DLL next to the managed assembly of the module, and into its package.
+    The native part of {{ModuleId}}, laid out like the native core: its classes in the project folder, the umbrellas
+    other projects include in include/{{ModuleIdentifier}}/. It builds into <root>/artifacts/bin/{{ModuleNativeId}}/<configuration>/,
+    and Stellar.Sdk copies the DLL next to the managed assembly of the module, and into its package.
+
+    Files are taken by pattern: a new .h or .cpp is part of the project without editing this file.
 -->
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <ItemGroup Label="ProjectConfigurations">
@@ -39,8 +42,11 @@
 
     <ItemDefinitionGroup>
         <ClCompile>
-            <PrecompiledHeader>NotUsing</PrecompiledHeader>
+            <PrecompiledHeader>Use</PrecompiledHeader>
+            <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
             <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+            <!-- the classes marked STELLAR_{{ModuleMacro}}_API are exported by this DLL, for the wrappers and other modules -->
+            <PreprocessorDefinitions>STELLAR_{{ModuleMacro}}_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
         </ClCompile>
         <Link>
             <SubSystem>Windows</SubSystem>
@@ -48,7 +54,18 @@
     </ItemDefinitionGroup>
 
     <ItemGroup>
-        <ClCompile Include="Module.cpp"/>
+        <ClInclude Include="**\*.h"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ClCompile Include="**\*.cpp" Exclude="pch.cpp;HeadersCheck.cpp"/>
+        <ClCompile Include="pch.cpp">
+            <PrecompiledHeader>Create</PrecompiledHeader>
+        </ClCompile>
+        <!-- the public headers stay C++20, since the C++/CLI wrapper includes them: see HeadersCheck.cpp -->
+        <ClCompile Include="HeadersCheck.cpp">
+            <PrecompiledHeader>NotUsing</PrecompiledHeader>
+            <LanguageStandard>stdcpp20</LanguageStandard>
+        </ClCompile>
     </ItemGroup>
 
     <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets"/>

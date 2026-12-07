@@ -5,7 +5,7 @@
 /// @file Memory/NativeList.h
 /// @brief Native lists in C++: the same header and the same lock as Stellar.Core.Memory in C#.
 ///
-/// Header-only and over Abi/Memory.h alone, so a native module uses it without linking the native core: memory goes
+/// Header-only and over Memory/Abi.h alone, so a native module uses it without linking the native core: memory goes
 /// through the StellarMemoryApi the module is given. It pulls in <atomic>, so a C++/CLI translation unit does not
 /// include it.
 #pragma once
@@ -138,7 +138,8 @@ namespace Stellar::Native::Kernel::Memory
         /// @param list The header; its element size must be sizeof(T) (IsOf).
         /// @param api The functions of the allocators, for growing.
         NativeListView(Link<StellarNativeList> list, Link<const StellarMemoryApi> api) noexcept :
-            _list(list), _api(api) {}
+            _list(list),
+            _api(api) {}
 
         /// @brief Gets whether a header holds elements of type T.
         [[nodiscard]] static bool IsOf(Link<const StellarNativeList> list) noexcept

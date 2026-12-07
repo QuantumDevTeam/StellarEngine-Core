@@ -141,6 +141,47 @@ public class ModuleResolverTests
     }
 
     [Fact]
+    public void Resolve_AModuleWhoseFolderIsGone_IsLeftOut_AndTheOthersStillResolve()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Create(directory);
+        FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A");
+
+        var manifest = new EngineManifest
+        {
+            Modules =
+            [
+                new ModuleOverride { Id = "QDev.Gone", Path = Path.Combine(directory.Path, "elsewhere", "QDev.Gone") }
+            ]
+        };
+
+        ModuleResolution resolution = ModuleResolver.Resolve(installation, manifest);
+
+        resolution.IsValid.Should().BeTrue();
+        resolution.Modules.Select(module => module.Id).Should().Equal("Stellar.A");
+        resolution.Warnings.Should().ContainSingle().Which.Should().Contain("stellar modules reset QDev.Gone");
+    }
+
+    [Fact]
+    public void Resolve_AFolderOfTheManifestWithoutTheDescriptor_IsStillAnError()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Create(directory);
+        directory.Write("elsewhere/QDev.Broken/readme.txt", "no descriptor");
+
+        var manifest = new EngineManifest
+        {
+            Modules =
+            [
+                new ModuleOverride
+                    { Id = "QDev.Broken", Path = Path.Combine(directory.Path, "elsewhere", "QDev.Broken") }
+            ]
+        };
+
+        ModuleResolver.Resolve(installation, manifest).IsValid.Should().BeFalse();
+    }
+
+    [Fact]
     public void Resolve_AFolderOfTheManifestWinsOverADiscoveredOne()
     {
         using var directory = new TempDirectory();
@@ -280,6 +321,187 @@ public class ModuleScaffolderTests
             .Be(ModuleLevel.CoreModule);
         File.ReadAllText(Path.Combine(created, "src", "Native", "Stellar.Native.Sample",
             "Stellar.Native.Sample.vcxproj")).Should().StartWith("{");
+    }
+
+    [Fact]
+    public void ATemplate_GivesTheMarksOfTheEngine_AndOnlyThem()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        directory.Write("Shared/Marks/marks.json",
+            """{ "Marks": { "WIP": { "Level": "Release" }, "MVP": { "Level": "Info" } } }""");
+        directory.Write("config/marks.json", """{ "Marks": { "MINE": { "Level": "Commit" } } }""");
+        directory.Write("Shared/Templates/Modules/Managed/Example.cs",
+            "// #<{{Mark.WIP}}> // #<{{Mark.MVP}}> // #<{{Mark.MINE}}>");
+
+        string created = new ModuleScaffolder(installation, NullToolLogger.Instance)
+            .Create(new ModuleRequest("Stellar.Sample", ModuleLevel.CoreModule, null, "Managed"));
+
+        // A machine of its own keeps its kinds: they are not handed to a module that may go elsewhere.
+        // Written in pieces: a whole mark in this file would hold up the release of the core
+        string Mark(string name)
+        {
+            return "#" + "<" + name + ">";
+        }
+
+        File.ReadAllText(Path.Combine(created, "Example.cs")).Should()
+            .Be($"// {Mark("WIP")} // {Mark("MVP")} // #<{{{{Mark.MINE}}}}>");
+    }
+
+    [Fact]
+    public void Create_OnAModuleThatExists_AddsOnlyWhatIsMissing_AndKeepsItsProjects()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        directory.Write("Shared/Templates/Modules/Native/__ModuleId__.stellar.module", """{ "Id": "{{ModuleId}}" }""");
+        directory.Write("Shared/Templates/Modules/Native/src/Native/__ModuleNativeId__/__ModuleNativeId__.vcxproj",
+            "<ProjectGuid>{{ModuleNativeGuid}}</ProjectGuid>");
+        directory.Write("Shared/Templates/Modules/Native.Cli/.template.json", """{ "Base": "Native" }""");
+        directory.Write("Shared/Templates/Modules/Native.Cli/src/NativeInterop/Wrapper.vcxproj",
+            "<Native>{{ModuleNativeGuid}}</Native>");
+        var scaffolder = new ModuleScaffolder(installation, NullToolLogger.Instance);
+
+        string created = scaffolder.Create(new ModuleRequest("Stellar.Sample", ModuleLevel.CoreModule, null, "Native"));
+        string native = Path.Combine(created, "src", "Native", "Stellar.Native.Sample",
+            "Stellar.Native.Sample.vcxproj");
+        string descriptor = Path.Combine(created, "Stellar.Sample.stellar.module");
+        File.WriteAllText(descriptor, """{ "Id": "Stellar.Sample", "Description": "changed by hand" }""");
+
+        scaffolder.Create(new ModuleRequest("Stellar.Sample", ModuleLevel.CoreModule, null, "Native.Cli"));
+
+        string guid = File.ReadAllText(native).Replace("<ProjectGuid>", string.Empty)
+            .Replace("</ProjectGuid>", string.Empty);
+        File.ReadAllText(Path.Combine(created, "src", "NativeInterop", "Wrapper.vcxproj")).Should()
+            .Be($"<Native>{guid}</Native>");
+        File.ReadAllText(descriptor).Should().Contain("changed by hand");
+    }
+
+    [Fact]
+    public void ALibraryOfAGame_HasOneName_AndNoneOfTheFilesOnlyTheEngineNeeds()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        directory.Write("Shared/Templates/Modules/Managed/.template.json",
+            """{ "EngineOnly": [".github", "README.md"] }""");
+        directory.Write("Shared/Templates/Modules/Managed/__ModuleId__.stellar.module", """{ "Id": "{{ModuleId}}" }""");
+        directory.Write("Shared/Templates/Modules/Managed/README.md", "engine");
+        directory.Write("Shared/Templates/Modules/Managed/.github/workflows/docs.yml", "engine");
+        directory.Write("Shared/Templates/Modules/Native/.template.json",
+            """{ "Base": "Managed", "EngineOnly": ["Docs"] }""");
+        directory.Write("Shared/Templates/Modules/Native/Docs/index.md", "engine");
+        directory.Write("Shared/Templates/Modules/Native/src/native.txt", "kept");
+        string library = Path.Combine(directory.Path, "elsewhere", "Game", "Physics");
+
+        new ModuleScaffolder(installation, NullToolLogger.Instance)
+            .Create(new ModuleRequest("Physics", ModuleLevel.EndPoint, null, "Native", library, true));
+
+        File.Exists(Path.Combine(library, "Physics.stellar.module")).Should().BeTrue();
+        File.Exists(Path.Combine(library, "src", "native.txt")).Should().BeTrue();
+        File.Exists(Path.Combine(library, "README.md")).Should().BeFalse();
+        Directory.Exists(Path.Combine(library, ".github")).Should().BeFalse();
+        Directory.Exists(Path.Combine(library, "Docs")).Should().BeFalse();
+        File.Exists(Path.Combine(library, "NuGet.config")).Should().BeFalse("a library takes the feed of its solution");
+    }
+
+    [Fact]
+    public void AModuleOutsideTheInstallation_GetsItsFeed_AndBuildsFromTheSourcesInDebug()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        string module = Path.Combine(directory.Path, "..", Path.GetFileName(directory.Path) + "-outside", "QDev.A");
+        try
+        {
+            ModuleFeed.EnsureReachable(installation, module, NullToolLogger.Instance).Should().BeTrue();
+
+            File.Exists(Path.Combine(module, "NuGet.config")).Should().BeTrue();
+            File.ReadAllText(Path.Combine(module, "Directory.Build.props")).Should().Contain("<StellarPrecompiled");
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(module)!, true);
+        }
+    }
+
+    [Fact]
+    public void Remove_ForgetsAModuleElsewhere_AndLeavesTheDiskAsItIs()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        string outside = FakeCore.Module(directory, "elsewhere/QDev.B", "QDev.B");
+        EngineManifestStore.Save(installation.EngineManifest, new EngineManifest
+        {
+            OrchesterVersion = "0.7.0",
+            Modules = [new ModuleOverride { Id = "QDev.B", Path = outside }]
+        });
+        directory.Write("packages/QDev.B.1.0.0.nupkg");
+        directory.Write("artifacts/bin/QDev.B-Cli/x.dll");
+
+        ModuleRemover.Apply(installation, ModuleRemover.Plan(installation, "QDev.B"), NullToolLogger.Instance);
+
+        EngineManifestStore.Load(installation.EngineManifest).Modules.Should().BeEmpty();
+        Directory.Exists(outside).Should().BeTrue();
+        File.Exists(Path.Combine(directory.Path, "packages", "QDev.B.1.0.0.nupkg")).Should().BeTrue();
+        Directory.Exists(Path.Combine(directory.Path, "artifacts", "bin", "QDev.B-Cli")).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Remove_WithTheFiles_DeletesTheFolder_ItsOutput_AndItsPackagesOnly()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A");
+        directory.Write("packages/Stellar.A.1.0.0.nupkg");
+        directory.Write("packages/Stellar.AB.1.0.0.nupkg");
+        directory.Write("artifacts/bin/Stellar.A-Cli/x.dll");
+
+        ModuleRemover.Apply(installation, ModuleRemover.Plan(installation, "Stellar.A", true),
+            NullToolLogger.Instance);
+
+        Directory.Exists(Path.Combine(directory.Path, "modules", "Stellar.A")).Should().BeFalse();
+        File.Exists(Path.Combine(directory.Path, "packages", "Stellar.A.1.0.0.nupkg")).Should().BeFalse();
+        File.Exists(Path.Combine(directory.Path, "packages", "Stellar.AB.1.0.0.nupkg")).Should()
+            .BeTrue("another module");
+        Directory.Exists(Path.Combine(directory.Path, "artifacts", "bin", "Stellar.A-Cli")).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Remove_AModuleOfModules_WithoutItsFiles_SaysWhatToDoInstead()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A");
+
+        Func<ModuleRemoval> action = () => ModuleRemover.Plan(installation, "Stellar.A");
+
+        action.Should().Throw<ToolException>().WithMessage("*modules disable Stellar.A*--delete-files*");
+        Directory.Exists(Path.Combine(directory.Path, "modules", "Stellar.A")).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Remove_RefusesAModuleOthersDependOn()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A", """ "Level": "Runtime" """);
+        FakeCore.Module(directory, "modules/Stellar.B", "Stellar.B", """ "Dependencies": ["Stellar.A"] """);
+
+        Func<ModuleRemoval> action = () => ModuleRemover.Plan(installation, "Stellar.A");
+
+        action.Should().Throw<ToolException>().WithMessage("*Stellar.B*");
+    }
+
+    [Fact]
+    public void Create_InAFolderOfSomethingElse_IsRefused()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Installed(directory);
+        directory.Write("Shared/Templates/Modules/Managed/x.txt", "x");
+        directory.Write("modules/Stellar.Sample/readme.txt", "not a module");
+
+        Func<string> action = () => new ModuleScaffolder(installation, NullToolLogger.Instance)
+            .Create(new ModuleRequest("Stellar.Sample", ModuleLevel.HighLevel, null, "Managed"));
+
+        action.Should().Throw<ToolException>();
     }
 
     [Theory]

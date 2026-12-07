@@ -1,7 +1,7 @@
-# Navigation of the documentation site of the module (the bundle of the site). Paths are relative to this file.
+# Navigation of the documentation of the module (the bundle of the site). Paths are relative to this file.
 - name: Home
   href: index.md
 - name: README
-  href: ../README.md
+  href: ../README.md # local by default #<{{Mark.WIP}}>
 - name: StellarEngine
   href: prometheus:{{EngineDocsProject}}

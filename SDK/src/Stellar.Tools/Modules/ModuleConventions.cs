@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+
 using Stellar.Kernel.Modules;
 
 namespace Stellar.Tools.Modules;
@@ -45,7 +47,7 @@ public static class ModuleConventions
     /// <returns>The path relative to the folder, or <c>null</c> if the module has no managed project.</returns>
     public static string? FindManagedProject(string directory, string id)
     {
-        var candidates = new[]
+        string[] candidates = new[]
         {
             Path.Combine("src", "Managed", id, id + ".csproj"),
             Path.Combine("src", id, id + ".csproj"),
@@ -68,6 +70,34 @@ public static class ModuleConventions
     }
 
     /// <summary>
+    /// The end of the name of the C++/CLI wrapper of a native part, as in <c>Stellar.Native.Core.Wrapper.Cli</c>.
+    /// </summary>
+    public const string CliWrapperSuffix = ".Wrapper.Cli";
+
+    /// <summary>
+    /// Finds the managed wrapper of the native part of a module: the C# project in <c>src/NativeInterop</c>, the
+    /// classes over the P/Invoke exports, like <c>Stellar.Native.Core.Wrapper.Managed</c> of the core.
+    /// </summary>
+    /// <param name="directory">The module folder.</param>
+    /// <returns>The path relative to the folder, or <c>null</c> if the module has none.</returns>
+    public static string? FindManagedWrapper(string directory)
+    {
+        return FindProjects(directory, Path.Combine("src", "NativeInterop"), "*.csproj").FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Finds the C++/CLI wrapper among the native projects of a module.
+    /// </summary>
+    /// <param name="nativeProjects">The native projects.</param>
+    /// <returns>Its project name, or <c>null</c> if the module has none.</returns>
+    public static string? FindCliWrapper(IEnumerable<string> nativeProjects)
+    {
+        return nativeProjects
+            .Select(Path.GetFileNameWithoutExtension)
+            .FirstOrDefault(name => name!.EndsWith(CliWrapperSuffix, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// Finds the test projects of a module by the convention.
     /// </summary>
     /// <param name="directory">The module folder.</param>
@@ -81,7 +111,7 @@ public static class ModuleConventions
 
     private static string[] FindProjects(string directory, string folder, string pattern)
     {
-        var root = Path.Combine(directory, folder);
+        string root = Path.Combine(directory, folder);
         if (!Directory.Exists(root))
             return Array.Empty<string>();
 
@@ -95,7 +125,7 @@ public static class ModuleConventions
 
     private static bool IsBuildOutput(string path)
     {
-        var parts = path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string[] parts = path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         return parts.Any(part =>
             part.Equals("bin", StringComparison.OrdinalIgnoreCase) ||
             part.Equals("obj", StringComparison.OrdinalIgnoreCase));

@@ -1,11 +1,13 @@
-# StellarEngine
+<!-- Made from Docs/README.md by scripts/readme.ps1: edit that file, not this one -->
+# StellarEngine-Core
 
 Licensed under PolyForm Noncommercial 1.0.0. See [LICENSE.md](LICENSE.md).
 
 <img alt="StellarEngine" height="256" src="Shared/Branding/stellar_1x1.svg" width="256"/>
 
-The core of [StellarEngine](Docs/Engine/Architecture.md), a hypermodular game engine: the contracts, the basic concepts and the
-tooling every other part of the engine stands on.
+The core of [StellarEngine](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme), a hypermodular game engine:
+the contracts, the basic concepts and the tooling every other part of the engine stands on. The engine as a whole, every
+module of a release with it, is [StellarEngine-Mono](https://github.com/QuantumDevTeam/StellarEngine-Mono), the mirror.
 
 A checkout of this repository is the root of an installation (`$STELLAR_ROOT`): the core lies right there, and the
 modules, the local feed, the manifests and the games are added next to it. It depends on nothing else from the
@@ -110,6 +112,7 @@ Every module and tool is a repository of its own, cloned into its folder of the 
 |---|---|
 | `scripts/solution.ps1` | Writes `StellarEngine.sln`: the core and every project of `modules/` and `tools/`, for the IDE. Ignored by git; run it again when a module or a project appears |
 | `scripts/mirror.ps1` | Makes a snapshot of the committed state of every component as one commit of the mirror (StellarEngine-Mono), the core at the root and each component in its folder. `-Tag v0.8.0`, `-Push` |
+| `scripts/readme.ps1` | Writes this `README.md` from `Docs/README.md`, where it is written like every page; `-Check` tells whether they match. The README of the engine, `Docs/Engine/README.md`, goes to the mirror with `mirror.ps1` |
 | `scripts/prometheus.ps1` | Writes `prometheus.json`, what the docs workflow publishes: the core, or in the mirror the whole engine. `-Print` shows it. See [Writing the documentation](Docs/Engine/Documentation.md) |
 
 See [Components and the mirror](Docs/Engine/Repository.md#components-and-the-mirror).
@@ -142,6 +145,7 @@ Reference:
 Workflow:
 
 - [Contributing](CONTRIBUTING.md), [Git policy](Docs/Engine/GitPolicy.md), [versioning](Docs/Engine/Versioning.md)
+- [Migrating to 0.12](Docs/Migration-0.12.md)
 - [Migrating to 0.11](Docs/Migration-0.11.md)
 - [Migrating to 0.10](Docs/Migration-0.10.md)
 - [Migrating to 0.9](Docs/Migration-0.9.md)

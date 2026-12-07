@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
 
@@ -39,6 +40,24 @@ public sealed class TemplateManifest
     /// Gets or sets the template, of the same folder, rendered first: this one only adds and replaces files.
     /// </summary>
     public string? Base { get; set; }
+
+    /// <summary>
+    /// Gets or sets, for a project template, the module template it is made of by default: the project is then a
+    /// module of its solution, rendered from <c>Shared/Templates/Modules</c>, and <c>&lt;template&gt;::&lt;module template&gt;</c>
+    /// picks another one (<c>Library::Native.Cli</c>). <c>null</c> for a template that takes none.
+    /// </summary>
+    public string? ModuleTemplate { get; set; }
+
+    /// <summary>
+    /// Gets or sets other names of this template, each with what it stands for: <c>"CliLibrary": "Library::Native.Cli"</c>.
+    /// </summary>
+    public Dictionary<string, string>? Aliases { get; set; }
+
+    /// <summary>
+    /// Gets or sets, for a module template, the files and folders (paths in the template) only a module of the engine
+    /// needs: its own repository, documentation site and license. A library of a game is rendered without them.
+    /// </summary>
+    public string[]? EngineOnly { get; set; }
 }
 
 /// <summary>
@@ -76,31 +95,37 @@ public sealed class TemplateRenderer
     /// <param name="outputDirectory">Where to write.</param>
     /// <param name="values">The placeholder values.</param>
     /// <param name="conflict">What to do with existing files.</param>
+    /// <param name="engineFiles">Whether to write what <see cref="TemplateManifest.EngineOnly"/> lists: not for a
+    /// library of a game.</param>
     /// <returns>The files written.</returns>
     /// <exception cref="ToolException">Thrown if the template is missing, or the target is not empty when it must be.</exception>
     public IReadOnlyList<string> Render(
         string templateDirectory,
         string outputDirectory,
         IReadOnlyDictionary<string, string> values,
-        TemplateConflict conflict = TemplateConflict.RequireEmpty)
+        TemplateConflict conflict = TemplateConflict.RequireEmpty,
+        bool engineFiles = true
+    )
     {
         if (!Directory.Exists(templateDirectory))
             throw new ToolException($"Template not found: {templateDirectory}");
 
-        var manifest = ReadManifest(templateDirectory);
+        TemplateManifest manifest = ReadManifest(templateDirectory);
         if (manifest.Base is { Length: > 0 } baseName)
         {
-            var written = new List<string>(Render(
-                BaseDirectory(templateDirectory, baseName), outputDirectory, values, conflict));
+            List<string> written = new(Render(
+                BaseDirectory(templateDirectory, baseName), outputDirectory, values, conflict, engineFiles));
 
             written.AddRange(RenderFiles(templateDirectory, outputDirectory, values,
                 conflict == TemplateConflict.KeepExisting
                     ? TemplateConflict.KeepExisting
-                    : TemplateConflict.Overwrite));
+                    : TemplateConflict.Overwrite,
+                engineFiles ? null : manifest.EngineOnly));
             return written.Distinct().ToList();
         }
 
-        return RenderFiles(templateDirectory, outputDirectory, values, conflict);
+        return RenderFiles(templateDirectory, outputDirectory, values, conflict,
+            engineFiles ? null : manifest.EngineOnly);
     }
 
     /// <summary>
@@ -115,18 +140,20 @@ public sealed class TemplateRenderer
     public static IReadOnlyDictionary<string, string> Preview(
         string templateDirectory,
         string outputDirectory,
-        IReadOnlyDictionary<string, string> values)
+        IReadOnlyDictionary<string, string> values
+    )
     {
         if (!Directory.Exists(templateDirectory))
             throw new ToolException($"Template not found: {templateDirectory}");
 
-        var files = new Dictionary<string, string>(StringComparer.Ordinal);
-        var manifest = ReadManifest(templateDirectory);
+        Dictionary<string, string> files = new(StringComparer.Ordinal);
+        TemplateManifest manifest = ReadManifest(templateDirectory);
         if (manifest.Base is { Length: > 0 } baseName)
-            foreach (var pair in Preview(BaseDirectory(templateDirectory, baseName), outputDirectory, values))
+            foreach (KeyValuePair<string, string> pair in Preview(BaseDirectory(templateDirectory, baseName),
+                         outputDirectory, values))
                 files[pair.Key] = pair.Value;
 
-        foreach (var (target, content) in Plan(templateDirectory, outputDirectory, values))
+        foreach ((string target, string content) in Plan(templateDirectory, outputDirectory, values))
             files[target] = content;
 
         return files;
@@ -137,7 +164,7 @@ public sealed class TemplateRenderer
     /// </summary>
     public static TemplateManifest ReadManifest(string templateDirectory)
     {
-        var path = Path.Combine(templateDirectory, TemplateManifest.FileName);
+        string path = Path.Combine(templateDirectory, TemplateManifest.FileName);
         return File.Exists(path) ? StellarJson.Read<TemplateManifest>(path) : new TemplateManifest();
     }
 
@@ -145,16 +172,18 @@ public sealed class TemplateRenderer
         string templateDirectory,
         string outputDirectory,
         IReadOnlyDictionary<string, string> values,
-        TemplateConflict conflict)
+        TemplateConflict conflict,
+        string[]? skipped
+    )
     {
         if (conflict == TemplateConflict.RequireEmpty
             && Directory.Exists(outputDirectory)
             && Directory.EnumerateFileSystemEntries(outputDirectory).Any())
             throw new ToolException($"{outputDirectory} already exists and is not empty");
 
-        var written = new List<string>();
+        List<string> written = new();
 
-        foreach (var (target, content) in Plan(templateDirectory, outputDirectory, values))
+        foreach ((string target, string content) in Plan(templateDirectory, outputDirectory, values, skipped))
         {
             if (conflict == TemplateConflict.KeepExisting && File.Exists(target))
             {
@@ -173,16 +202,23 @@ public sealed class TemplateRenderer
     private static IEnumerable<(string Target, string Content)> Plan(
         string templateDirectory,
         string outputDirectory,
-        IReadOnlyDictionary<string, string> values)
+        IReadOnlyDictionary<string, string> values,
+        string[]? skipped = null
+    )
     {
-        var prefix = Path.GetFullPath(templateDirectory).TrimEnd(Path.DirectorySeparatorChar) +
-                     Path.DirectorySeparatorChar;
+        string prefix = Path.GetFullPath(templateDirectory).TrimEnd(Path.DirectorySeparatorChar) +
+                        Path.DirectorySeparatorChar;
 
-        foreach (var source in Directory.GetFiles(templateDirectory, "*", SearchOption.AllDirectories)
+        foreach (string source in Directory.GetFiles(templateDirectory, "*", SearchOption.AllDirectories)
                      .OrderBy(path => path, StringComparer.Ordinal))
         {
-            var relative = Path.GetFullPath(source).Substring(prefix.Length);
+            string relative = Path.GetFullPath(source).Substring(prefix.Length);
             if (string.Equals(relative, TemplateManifest.FileName, StringComparison.Ordinal))
+                continue;
+
+            if (skipped is not null && skipped.Any(entry =>
+                    string.Equals(relative.Replace('\\', '/'), entry, StringComparison.Ordinal)
+                    || relative.Replace('\\', '/').StartsWith(entry.TrimEnd('/') + "/", StringComparison.Ordinal)))
                 continue;
 
             yield return (Path.Combine(outputDirectory, Substitute(relative, values, "__", "__")),
@@ -197,8 +233,10 @@ public sealed class TemplateRenderer
             baseName);
     }
 
-    private static string Substitute(string text, IReadOnlyDictionary<string, string> values, string opening,
-        string closing)
+    private static string Substitute(
+        string text, IReadOnlyDictionary<string, string> values, string opening,
+        string closing
+    )
     {
         return values.Aggregate(text, (current, pair) => current.Replace(opening + pair.Key + closing, pair.Value));
     }

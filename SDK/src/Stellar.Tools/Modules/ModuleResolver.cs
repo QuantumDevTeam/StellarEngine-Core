@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+
 using Stellar.Kernel.Configuration.Manifest;
 using Stellar.Kernel.Modules;
 using Stellar.Tools.Diagnostics;
@@ -20,7 +21,8 @@ public sealed record ModuleResolution(
     IReadOnlyList<ResolvedModule> Modules,
     IReadOnlyList<string> Disabled,
     IReadOnlyList<string> Errors,
-    IReadOnlyList<string> Warnings)
+    IReadOnlyList<string> Warnings
+)
 {
     /// <summary>Gets a value indicating whether the set can be used.</summary>
     public bool IsValid => Errors.Count == 0;
@@ -46,17 +48,17 @@ public static class ModuleResolver
     /// <returns>The modules and the problems.</returns>
     public static ModuleResolution Resolve(StellarInstallation installation, EngineManifest manifest)
     {
-        var errors = new List<string>();
-        var warnings = new List<string>();
-        var found =
-            new Dictionary<string, (ModuleDescriptor Descriptor, string Directory, ModuleSource Source)>(StringComparer
+        List<string> errors = new();
+        List<string> warnings = new();
+        Dictionary<string, (ModuleDescriptor Descriptor, string Directory, ModuleSource Source)> found =
+            new(StringComparer
                 .Ordinal);
 
-        foreach (var file in ModuleDiscovery.Discover(installation, manifest.Discovery))
+        foreach (string file in ModuleDiscovery.Discover(installation, manifest.Discovery))
             TryAdd(file, ModuleSource.Discovered);
 
-        var overrides = new Dictionary<string, ModuleOverride>(StringComparer.Ordinal);
-        foreach (var entry in manifest.Modules)
+        Dictionary<string, ModuleOverride> overrides = new(StringComparer.Ordinal);
+        foreach (ModuleOverride entry in manifest.Modules)
             if (string.IsNullOrWhiteSpace(entry.Id))
                 errors.Add("A module entry of the manifest has no Id");
             else if (overrides.ContainsKey(entry.Id))
@@ -64,11 +66,22 @@ public static class ModuleResolver
             else
                 overrides.Add(entry.Id, entry);
 
+        HashSet<string> gone = new(StringComparer.Ordinal);
+
         // A folder of the manifest wins over a discovered one: that is how a module is worked on in place
-        foreach (var entry in overrides.Values.Where(entry => !string.IsNullOrWhiteSpace(entry.Path)))
+        foreach (ModuleOverride entry in overrides.Values.Where(entry => !string.IsNullOrWhiteSpace(entry.Path)))
         {
-            var directory = installation.Resolve(entry.Path!);
-            var file = Path.Combine(directory, ModuleConventions.DescriptorFileName(entry.Id));
+            string directory = installation.Resolve(entry.Path!);
+            string file = Path.Combine(directory, ModuleConventions.DescriptorFileName(entry.Id));
+
+            if (!Directory.Exists(directory))
+            {
+                gone.Add(entry.Id);
+                warnings.Add(
+                    $"{entry.Id}: the manifest points at {directory}, which does not exist any more: the module is left out. " +
+                    $"'stellar modules reset {entry.Id}' removes it from the manifest");
+                continue;
+            }
 
             if (!File.Exists(file))
             {
@@ -81,12 +94,12 @@ public static class ModuleResolver
             TryAdd(file, ModuleSource.External);
         }
 
-        var modules = new List<ResolvedModule>();
-        var disabled = new List<string>();
+        List<ResolvedModule> modules = new();
+        List<string> disabled = new();
 
-        foreach (var id in found.Keys.Union(overrides.Keys).OrderBy(id => id, StringComparer.Ordinal))
+        foreach (string id in found.Keys.Union(overrides.Keys).OrderBy(id => id, StringComparer.Ordinal))
         {
-            overrides.TryGetValue(id, out var entry);
+            overrides.TryGetValue(id, out ModuleOverride? entry);
 
             if (CoreModules.Contains(id))
             {
@@ -100,21 +113,24 @@ public static class ModuleResolver
                 continue;
             }
 
-            if (found.TryGetValue(id, out var source))
+            if (found.TryGetValue(id, out (ModuleDescriptor Descriptor, string Directory, ModuleSource Source) source))
             {
-                var descriptor = Apply(Copy(source.Descriptor), entry);
+                ModuleDescriptor descriptor = Apply(Copy(source.Descriptor), entry);
                 ApplyConventions(descriptor, source.Directory);
                 modules.Add(new ResolvedModule(descriptor, source.Directory, source.Source,
                     entry?.Link ?? ModuleLink.Default));
             }
-            else if (string.IsNullOrWhiteSpace(entry!.Version))
+            else if (string.IsNullOrWhiteSpace(entry!.Version) && gone.Contains(id))
+            {
+            }
+            else if (string.IsNullOrWhiteSpace(entry.Version))
             {
                 errors.Add(
                     $"{id}: the manifest declares it, but there is no module folder, and no Version to take it as a package");
             }
             else
             {
-                var descriptor = Apply(new ModuleDescriptor { Id = id }, entry);
+                ModuleDescriptor descriptor = Apply(new ModuleDescriptor { Id = id }, entry);
                 modules.Add(new ResolvedModule(descriptor, null, ModuleSource.Package, ModuleLink.Package));
 
                 if (entry.Link == ModuleLink.Sources)
@@ -123,12 +139,12 @@ public static class ModuleResolver
             }
         }
 
-        foreach (var module in modules)
+        foreach (ResolvedModule module in modules)
         {
-            foreach (var dependency in module.Descriptor.Dependencies.Where(disabled.Contains))
+            foreach (string dependency in module.Descriptor.Dependencies.Where(disabled.Contains))
                 errors.Add($"{module.Id} depends on {dependency}, which the manifest turned off");
 
-            foreach (var dependency in module.Descriptor.Dependencies.Where(CoreModules.Contains))
+            foreach (string dependency in module.Descriptor.Dependencies.Where(CoreModules.Contains))
                 warnings.Add($"{module.Id}: {dependency} is implicit, it need not be listed in Dependencies");
 
             module.Descriptor.Dependencies = module.Descriptor.Dependencies
@@ -156,7 +172,8 @@ public static class ModuleResolver
                 return;
             }
 
-            if (found.TryGetValue(descriptor.Id, out var existing))
+            if (found.TryGetValue(descriptor.Id,
+                    out (ModuleDescriptor Descriptor, string Directory, ModuleSource Source) existing))
             {
                 errors.Add(
                     $"{descriptor.Id} is found twice: in {existing.Directory} and in {Path.GetDirectoryName(file)}");

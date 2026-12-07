@@ -45,8 +45,9 @@ $api = @([ordered]@{ docfx = 'docfx.json'; prefix = 'api' })
 if (Test-Path (Join-Path $root '.orchestra')) {
     # The mirror: the whole engine in one bundle
     $docs = [System.Collections.Generic.List[object]]::new()
-    $docs.Add([ordered]@{ path = 'Docs/Engine'; prefix = 'guide'; title = 'Guide' })
-    $docs.Add([ordered]@{ path = 'Docs'; prefix = 'core'; title = 'Core'; exclude = @('Engine/**') })
+    # README.md of Docs/ and of Docs/Engine/ are the READMEs of the repositories (scripts/readme.ps1), not pages
+    $docs.Add([ordered]@{ path = 'Docs/Engine'; prefix = 'guide'; title = 'Guide'; exclude = @('README.md') })
+    $docs.Add([ordered]@{ path = 'Docs'; prefix = 'core'; title = 'Core'; exclude = @('Engine/**', 'README.md') })
 
     foreach ($area in 'modules', 'tools') {
         $directory = Join-Path $root $area
@@ -78,7 +79,7 @@ else {
         project = $coreProject
         title = 'StellarEngine-Core'
         version = $version
-        docs = @([ordered]@{ path = 'Docs'; prefix = ''; exclude = @('Engine/**') })
+        docs = @([ordered]@{ path = 'Docs'; prefix = ''; exclude = @('Engine/**', 'README.md') })
         api = $api
         static = 'docfx.json'
         links = [ordered]@{ 'Docs/Engine/' = "$engineProject/guide/" }

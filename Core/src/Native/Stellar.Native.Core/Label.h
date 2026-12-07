@@ -6,10 +6,6 @@
 /// @brief A human-readable name bound to an identifier.
 #pragma once
 
-#include <cstdint>
-#include <string>
-#include <string_view>
-
 #include "Identifier.h"
 #include "Mixins/Hashable.h"
 #include "Mixins/Identifiable.h"

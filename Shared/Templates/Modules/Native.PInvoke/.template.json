@@ -1,0 +1,4 @@
+{
+  "Description": "A module with a native part reached by P/Invoke: everything of Native, plus its flat exports and the C# wrapper over them. Run it again with Native.Cli on the same module for both wrappers",
+  "Base": "Native"
+}

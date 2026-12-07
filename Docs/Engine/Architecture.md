@@ -4,7 +4,7 @@
 > It is intended to explain *how the system is structured* and *why it is structured this way*,
 > without going into low-level implementation details.
 
-- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Core#readme)
+- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme)
 
 ---
 

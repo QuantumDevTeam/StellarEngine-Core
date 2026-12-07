@@ -1,6 +1,6 @@
 # StellarEngine — Git & Collaboration Policy
 
-- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Core#readme)
+- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme)
 
 ## 1. Purpose of This Document
 
@@ -124,10 +124,14 @@ The one the others use goes first: the core, then the modules. At a release it i
 
 A snapshot of the mirror takes `master` of every component, so the core goes last:
 
-1. each module that changed: a pull request from `develop` into `master`, merged;
+1. each module that changed: a pull request from `develop` into `master`, merged, then its release, the tag
+   `v<version>` of its descriptor on `master`:
+   `gh release create v<version> -R QuantumDevTeam/<module> --target master --title "<module> v<version>" --generate-notes`;
 2. the core: the new versions in `Shared/Build/Stellar.Versions.props` through a usual pull request into `develop`;
 3. the core: a pull request from `develop` into `master`. **Its merge releases the version**;
-4. the mirror: Run workflow of *Mirror* in StellarEngine-Mono, unless the release started it.
+4. the mirror: Run workflow of *Mirror* in StellarEngine-Mono, unless the release started it. A module that enters the
+   orchestra goes into `add` of Run workflow (`modules/<module>`, comma separated): a release that starts the mirror
+   by itself takes only the components of the last snapshot.
 
 ```powershell
 gh pr create -B master -H develop -t "<name> <version>" -b "<what it is, in a sentence>"
@@ -210,4 +214,4 @@ Each contributor:
 Also see:
 - [Versioning.md](Versioning.md)
 - [CONTRIBUTING.md](https://github.com/QuantumDevTeam/StellarEngine-Core/blob/master/CONTRIBUTING.md)
-- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Core#readme)
+- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme)

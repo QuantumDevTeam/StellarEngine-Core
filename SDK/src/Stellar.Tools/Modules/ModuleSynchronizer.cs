@@ -57,6 +57,10 @@ public static class ModuleSynchronizer
         foreach (string warning in set.Resolution.Warnings)
             logger.Warning(warning);
 
+        foreach (ResolvedModule module in set.LoadOrder.Where(module => module.Source == ModuleSource.External))
+            if (module.Directory is { } directory)
+                ModuleFeed.EnsureReachable(installation, directory, logger);
+
         bool catalogChanged =
             FileWriter.WriteAllText(installation.ModuleCatalog, ModuleCatalogGenerator.Render(set.LoadOrder));
         bool lockChanged =
