@@ -61,17 +61,17 @@ public static unsafe class NativeExports
             NativeResult result = reader(buffer, (nuint)stackBuffer.Length, &required);
 
             if (result == NativeResult.Ok)
-                return Encoding.UTF8.GetString(buffer, (int)required);
+                return Encoding.UTF8.GetString(buffer, checked((int)required));
 
             if (result != NativeResult.BufferTooSmall)
                 throw new NativeCoreException(result, LastError(lastError));
 
-            byte[] heapBuffer = new byte[(int)required + 1];
+            byte[] heapBuffer = new byte[checked((int)required + 1)];
 
             fixed (byte* retry = heapBuffer)
             {
                 Check(reader(retry, (nuint)heapBuffer.Length, &required), lastError);
-                return Encoding.UTF8.GetString(retry, (int)required);
+                return Encoding.UTF8.GetString(retry, checked((int)required));
             }
         }
     }
@@ -90,7 +90,7 @@ public static unsafe class NativeExports
             nuint required;
             NativeResult result = lastError(data, (nuint)buffer.Length, &required);
 
-            return result == NativeResult.Ok ? Encoding.UTF8.GetString(data, (int)required) : string.Empty;
+            return result == NativeResult.Ok ? Encoding.UTF8.GetString(data, checked((int)required)) : string.Empty;
         }
     }
 }

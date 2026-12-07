@@ -9,7 +9,7 @@ namespace Stellar.Kernel.JobSystem;
 /// </summary>
 /// <param name="Job">The identifier of the job.</param>
 /// <param name="Status">Where it is.</param>
-/// <param name="CancelReasons">Why it was cancelled; <see cref="JobCancelReasons.None"/> otherwise.</param>
+/// <param name="CancelReasons">Why it was canceled; <see cref="JobCancelReasons.None"/> otherwise.</param>
 /// <param name="Cause">
 /// The job whose failure or cancellation started it all, or the unknown dependency; <see cref="Identifier.Empty"/> when
 /// there is none.
@@ -31,7 +31,7 @@ public readonly record struct JobState(
 )
 {
     /// <summary>
-    /// Gets whether the job has ended: completed, failed or cancelled.
+    /// Gets whether the job has ended: completed, failed or canceled.
     /// </summary>
     public bool HasEnded => Status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled;
 
