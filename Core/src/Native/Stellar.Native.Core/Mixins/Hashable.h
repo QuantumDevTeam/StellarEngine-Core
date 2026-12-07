@@ -9,8 +9,6 @@
 #pragma once
 
 #include <concepts>
-#include <cstddef>
-#include <cstdint>
 #include <functional>
 
 namespace Stellar::Native::Core
@@ -40,8 +38,8 @@ namespace Stellar::Native::Core
 }
 
 /// @brief Makes every engine hashable type usable in standard containers.
-template <Stellar::Native::Core::CHashable T>
-struct std::hash<T> // NOLINT(cert-dcl58-cpp)
+template <Core::CHashable T>
+struct std::hash<T> // NOLINT
 {
     [[nodiscard]] size_t operator()(Link<const T> obj) const noexcept
     {

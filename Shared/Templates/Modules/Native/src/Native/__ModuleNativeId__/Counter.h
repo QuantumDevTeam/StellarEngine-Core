@@ -8,8 +8,6 @@
 /// Every object is an instance: an engine makes its own, nothing is global.
 #pragma once
 
-#include <cstdint>
-
 namespace Stellar::Native::{{ModuleIdentifier}}
 {
     // #<{{Mark.WIP}}> an example to replace: the class of the module

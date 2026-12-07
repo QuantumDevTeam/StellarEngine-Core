@@ -241,7 +241,7 @@ The native core follows the handle and umbrella rules of the Kernel:
 ```cpp
 #include "include/Kernel/kernel.h"          // handle of the kernel
 #include "include/Core/core.h"              // handle of the core
-#include "include/Core/core_contracts.h"    // umbrella, for consumers
+#include "include/Core/core_native.h"    // umbrella, for consumers
 #include "include/Core/core_interop.h"      // umbrella that a /clr translation unit may include
 ```
 

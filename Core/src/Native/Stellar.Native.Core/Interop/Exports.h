@@ -14,7 +14,6 @@
 #pragma once
 
 #include <cstring>
-#include <string_view>
 
 /// @brief Returns STELLAR_RESULT_INVALID_ARGUMENT from the calling export when the condition does not hold.
 #define STELLAR_REQUIRE(...) \
@@ -24,21 +23,29 @@
 namespace Stellar::Native::Core::Interop
 {
     /// @brief Reads a view of the C ABI; null data is an empty view.
-    [[nodiscard]] inline std::string_view ToView(StellarStringView text) noexcept
+    [[nodiscard]] constexpr std::string_view ToView(
+        StellarStringView text
+    ) noexcept
     {
         return text.data == nullptr ? std::string_view{} : std::string_view(text.data, text.size);
     }
 
     /// @brief Gives a yes/no answer through its out parameter.
-    [[nodiscard]] inline StellarResult Answer(Ptr<int32_t> out, bool value) noexcept
+    [[nodiscard]] inline StellarResult Answer(
+        Ptr<int32_t> out, bool value
+    ) noexcept
     {
+        if (!out)
+            return STELLAR_RESULT_INVALID_ARGUMENT;
+
         *out = value ? 1 : 0;
         return STELLAR_RESULT_OK;
     }
 
     /// @brief Writes text with a terminator, following the buffer protocol above.
-    [[nodiscard]] inline StellarResult CopyText(std::string_view text, Ptr<char> buffer, size_t capacity,
-                                                Ptr<size_t> required) noexcept
+    [[nodiscard]] inline StellarResult CopyText(
+        std::string_view text, Ptr<char> buffer, size_t capacity, Ptr<size_t> required
+    ) noexcept
     {
         if (!required)
             return STELLAR_RESULT_INVALID_ARGUMENT;

@@ -5,7 +5,7 @@
 /// @file Module.cpp
 /// @brief The native part of {{ModuleId}}: what the engine needs to load it, and the native core to build on.
 #include "pch.h"
-#include "include/Core/core_contracts.h"
+#include "include/Core/core_native.h"
 
 namespace
 {

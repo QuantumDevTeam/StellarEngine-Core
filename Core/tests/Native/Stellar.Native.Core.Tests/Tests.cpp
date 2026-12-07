@@ -1,7 +1,7 @@
 // Tests of the native core and of its P/Invoke exports. The order of includes is the one a consumer uses.
 #include "include/Kernel/kernel.h"
 #include "include/Core/core.h"
-#include "include/Core/core_contracts.h"
+#include "include/Core/core_native.h"
 #include "include/PInvoke/exports.h"
 #include "include/Kernel/memory.h"
 

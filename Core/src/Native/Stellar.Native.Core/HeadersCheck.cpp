@@ -11,7 +11,7 @@
 
 #include "include/Kernel/kernel.h"
 #include "include/Core/core.h"
-#include "include/Core/core_contracts.h"
+#include "include/Core/core_native.h"
 #include "include/Core/core_interop.h"
 
 static_assert(__cplusplus == 202002L, "This file must be compiled as C++20");

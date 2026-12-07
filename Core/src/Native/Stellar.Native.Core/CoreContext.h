@@ -6,8 +6,6 @@
 /// @brief The registries of one engine.
 #pragma once
 
-#include <memory>
-
 #include "Memory/Allocator.h"
 #include "Modules/ModuleRegistry.h"
 

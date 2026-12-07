@@ -23,6 +23,6 @@
 
 // custom directives
 #include "include/Kernel/kernel.h"
-#include "include/Core/macro.h"
+#include "include/Core/core.h"
 
 #endif

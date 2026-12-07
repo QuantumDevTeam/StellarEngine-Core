@@ -6,9 +6,6 @@
 /// @brief The allocators of the native core.
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-
 namespace Stellar::Native::Core::Memory
 {
     /// @brief Gives native memory, takes it back and counts it: the StellarAllocator of Memory/Abi.h.

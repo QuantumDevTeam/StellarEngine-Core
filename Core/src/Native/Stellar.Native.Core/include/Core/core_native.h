@@ -2,8 +2,9 @@
 // Copyright (c) 2026 QuantumDevTeam
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-/// @file include/Core/core_contracts.h
-/// @brief Umbrella of the native core for native consumers. Include it after Core/core.h.
+/// @file include/Core/core_native.h
+/// @brief Umbrella of the native core for native consumers: everything of core_interop.h, and what only native code
+/// may use (the collections). Include it after Core/core.h.
 #pragma once
 // ReSharper disable CppUnusedIncludeDirective
 
