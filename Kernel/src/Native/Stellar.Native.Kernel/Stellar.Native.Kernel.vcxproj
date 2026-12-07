@@ -37,9 +37,12 @@
     <ItemGroup>
         <ClInclude Include="Abi\**\*.h"/>
         <ClInclude Include="Graphic\**\*.h"/>
+        <ClInclude Include="JobSystem\**\*.h"/>
         <ClInclude Include="Math\**\*.h"/>
         <ClInclude Include="Memory\**\*.h"/>
+        <ClInclude Include="Modules\**\*.h"/>
         <ClInclude Include="Platform\**\*.h"/>
+        <ClInclude Include="Profiling\**\*.h"/>
         <ClInclude Include="Resources\**\*.h"/>
         <ClInclude Include="Video\**\*.h"/>
         <ClInclude Include="include\Kernel\*.h"/>

@@ -1,63 +1,49 @@
 using System;
+
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.JobSystem;
 
 /// <summary>
-/// Represents a thread‑safe queue of <see cref="IJob"/> instances awaiting execution.
+/// The ready queue: jobs whose dependencies have completed, highest priority first.
 /// </summary>
 /// <remarks>
-/// <para>The queue is typically used by an <see cref="IThreadPool"/> to store tasks that are ready to be processed.
-/// Implementations must ensure thread safety because multiple threads may enqueue and dequeue tasks concurrently.</para>
-/// <para>This interface inherits <see cref="IQuantumObject"/> for integration with the Stellar quantization system
-/// and <see cref="IDisposable"/> to release internal resources when the queue is no longer needed.</para>
+/// <para>The threads of an <see cref="IThreadPool"/> take their work from it. A job enqueued here skips the planner:
+/// its dependencies are not looked at; use <see cref="IJobScheduler.Schedule(IJob)"/> for a job that must wait for
+/// others.</para>
+/// <para>A part of an <see cref="IJobSystem"/>, which owns it. Every member is safe to call from any thread.</para>
 /// </remarks>
 public interface IJobQueue
-    : IQuantumObject, IDisposable
+    : IQuantumObject
 {
     /// <summary>
-    /// Gets the current number of tasks pending in the queue.
+    /// Gets the number of jobs some of whose parts no thread has taken yet.
     /// </summary>
-    /// <value>The total count of tasks that have been enqueued but not yet dequeued.</value>
-    int TaskCount { get; }
+    int JobCount { get; }
 
     /// <summary>
-    /// Tells if the queue is empty at the moment
+    /// Gets whether the queue is empty at the moment.
     /// </summary>
-    /// <returns><c>true</c> if queue is empty; otherwise, <c>false</c>.</returns>
     bool IsEmpty { get; }
 
     /// <summary>
-    /// Adds a task to the end of the queue.
+    /// Puts a job straight into the queue.
     /// </summary>
-    /// <param name="task">The task to enqueue. Cannot be <c>null</c>.</param>
-    /// <exception cref="ArgumentNullException">Thrown if <paramref name="task"/> is <c>null</c>.</exception>
-    /// <remarks>
-    /// The method does not start execution of the task; it only places it into the queue.
-    /// The actual execution is managed by an <see cref="IJobScheduler"/> or a thread pool worker.
-    /// </remarks>
-    void Enqueue(IJob task);
+    /// <param name="job">The job. Cannot be <c>null</c>.</param>
+    /// <exception cref="ArgumentNullException">Thrown if <paramref name="job"/> is <c>null</c>.</exception>
+    /// <exception cref="InvalidOperationException">A job with the same identifier has not ended yet.</exception>
+    void Enqueue(IJob job);
 
     /// <summary>
-    /// Attempts to remove and return the task at the beginning of the queue.
+    /// Takes out the first job no thread has started: it counts as cancelled (<see cref="JobCancelReasons.Taken"/>),
+    /// and so do the jobs that depend on it. Running it is up to the caller now.
     /// </summary>
-    /// <param name="task">
-    /// When this method returns, contains the dequeued task, or <c>null</c> if the queue is empty.
-    /// </param>
-    /// <returns><c>true</c> if a task was successfully dequeued; otherwise, <c>false</c>.</returns>
-    /// <remarks>
-    /// This method is non‑blocking. If the queue is empty, it returns <c>false</c> immediately
-    /// and sets <paramref name="task"/> to <c>null</c>.
-    /// </remarks>
-    bool TryDequeue(out IJob task);
+    /// <param name="job">The job taken, or <c>null</c> when there is none.</param>
+    /// <returns>Whether a job was taken.</returns>
+    bool TryDequeue(out IJob job);
 
     /// <summary>
-    /// Removes all tasks from the queue.
+    /// Cancels every job no thread has started (<see cref="JobCancelReasons.Cleared"/>), and those that depend on them.
     /// </summary>
-    /// <remarks>
-    /// After calling <see cref="Clear"/>, <see cref="TaskCount"/> becomes zero.
-    /// Any tasks that were in the queue are effectively abandoned and will never be executed
-    /// unless they are re‑enqueued.
-    /// </remarks>
     void Clear();
 }

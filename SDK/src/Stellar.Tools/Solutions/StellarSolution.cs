@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+
+using Stellar.Kernel.Modules;
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
 
@@ -112,9 +114,9 @@ public sealed class StellarSolution
     /// </summary>
     public static StellarSolution Load(string path)
     {
-        var full = Path.GetFullPath(path);
-        var fileName = Path.GetFileName(full);
-        var name = fileName.Substring(0, fileName.Length - Extension.Length);
+        string full = Path.GetFullPath(path);
+        string fileName = Path.GetFileName(full);
+        string name = fileName.Substring(0, fileName.Length - Extension.Length);
         return new StellarSolution(name, Path.GetDirectoryName(full)!, StellarJson.Read<StellarSolutionFile>(full));
     }
 
@@ -127,12 +129,33 @@ public sealed class StellarSolution
     /// <returns>The path of the .sln.</returns>
     public string Sync(SolutionGenerator generator)
     {
-        var projects = RunPlanner.ProjectsIn(Directory).Select(path => new SolutionProject(path)).ToList();
+        IReadOnlyList<string> natives = RunPlanner.NativeProjectsIn(Directory);
+        List<SolutionProject> projects = RunPlanner.ProjectsIn(Directory)
+            .Select(path => new SolutionProject(path, DependsOn: NativesOfModule(path, natives)))
+            .Concat(natives.Select(path => new SolutionProject(path)))
+            .ToList();
         if (projects.Count == 0) throw new ToolException($"No project in {Directory}");
 
-        var path = Path.Combine(Directory, Name + SolutionFile.Extension);
+        string path = Path.Combine(Directory, Name + SolutionFile.Extension);
         generator.Generate(path, projects);
         return path;
+    }
+
+    private IReadOnlyList<string> NativesOfModule(string project, IReadOnlyList<string> natives)
+    {
+        string top = Path.GetFullPath(Directory).TrimEnd(Path.DirectorySeparatorChar);
+        for (string? current = Path.GetDirectoryName(Path.GetFullPath(project));
+             current is not null && current.Length >= top.Length;
+             current = Path.GetDirectoryName(current))
+        {
+            if (System.IO.Directory.GetFiles(current, "*" + ModuleDescriptor.FileExtension).Length == 0)
+                continue;
+
+            string prefix = current.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return natives.Where(native => native.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        return [];
     }
 
     /// <summary>
@@ -142,9 +165,11 @@ public sealed class StellarSolution
     /// <returns>The solution, or <c>null</c> if there is none.</returns>
     public static StellarSolution? Find(string directory)
     {
-        for (var current = new DirectoryInfo(Path.GetFullPath(directory)); current is not null; current = current.Parent)
+        for (var current = new DirectoryInfo(Path.GetFullPath(directory));
+             current is not null;
+             current = current.Parent)
         {
-            var files = current.GetFiles("*" + Extension);
+            FileInfo[] files = current.GetFiles("*" + Extension);
             if (files.Length == 1) return Load(files[0].FullName);
             if (files.Length > 1)
                 throw new ToolException($"Several solutions in {current.FullName}: name the one to use");

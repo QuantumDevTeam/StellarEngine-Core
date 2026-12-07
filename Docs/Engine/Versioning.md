@@ -1,6 +1,6 @@
 # StellarEngine — Versioning Policy
 
-- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Core#readme)
+- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme)
 
 ## 1. General Concept
 
@@ -140,4 +140,4 @@ git show origin/master:Shared/Build/Stellar.Versions.props
 Also see:
 - [GitPolicy.md](GitPolicy.md)
 - [CONTRIBUTING.md](https://github.com/QuantumDevTeam/StellarEngine-Core/blob/master/CONTRIBUTING.md)
-- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Core#readme)
+- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme)

@@ -6,9 +6,6 @@
 /// @brief The only place of the core that knows how the system loads libraries. Internal to the core.
 #pragma once
 
-#include <string>
-#include <string_view>
-
 namespace Stellar::Native::Core::Modules
 {
     /// @brief An owned shared library.

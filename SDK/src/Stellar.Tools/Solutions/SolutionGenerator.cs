@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+
 using Newtonsoft.Json.Linq;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Tools.Solutions;
@@ -41,15 +44,15 @@ public sealed class MSBuildProjectReferenceReader
             CreateNoWindow = true
         };
 
-        using var process = Process.Start(start) ?? throw new ToolException("Cannot start dotnet");
-        var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
+        using Process process = Process.Start(start) ?? throw new ToolException("Cannot start dotnet");
+        Task<string> error = process.StandardError.ReadToEndAsync();
+        string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
 
         if (process.ExitCode != 0)
             throw new ToolException($"MSBuild could not read {projectPath}: {output}{error.Result}".Trim());
 
-        var json = output.Substring(Math.Max(0, output.IndexOf('{')));
+        string json = output.Substring(Math.Max(0, output.IndexOf('{')));
         if (JObject.Parse(json)["Items"]?["ProjectReference"] is not JArray references) return [];
 
         return references
@@ -91,13 +94,14 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
     /// <returns>The projects written, the engine with them.</returns>
     public IReadOnlyList<SolutionProject> Generate(string solutionPath, IReadOnlyList<SolutionProject> projects)
     {
-        var all = new List<SolutionProject>(projects);
-        var known = new HashSet<string>(projects.Select(project => Normalize(project.Path)), StringComparer.OrdinalIgnoreCase);
-        var pending = new Queue<string>(projects.Select(project => project.Path));
+        List<SolutionProject> all = new(projects);
+        HashSet<string> known = new(projects.Select(project => Normalize(project.Path)),
+            StringComparer.OrdinalIgnoreCase);
+        Queue<string> pending = new(projects.Where(project => !project.IsNative).Select(project => project.Path));
 
         while (pending.Count > 0)
         {
-            var project = pending.Dequeue();
+            string project = pending.Dequeue();
             IReadOnlyList<string> referenced;
             try
             {
@@ -106,15 +110,16 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
             catch (ToolException exception)
             {
                 // The solution is still useful without the engine in it: say so and go on
-                logger.Warning($"The references of {Path.GetFileName(project)} are not in the solution: {exception.Message}");
+                logger.Warning(
+                    $"The references of {Path.GetFileName(project)} are not in the solution: {exception.Message}");
                 continue;
             }
 
-            foreach (var reference in referenced)
+            foreach (string reference in referenced)
             {
                 if (!known.Add(Normalize(reference)) || !File.Exists(reference)) continue;
 
-                all.Add(new SolutionProject(reference, FolderOf(reference), BuildsInRelease: FolderOf(reference) is null));
+                all.Add(new SolutionProject(reference, FolderOf(reference), FolderOf(reference) is null));
                 pending.Enqueue(reference);
             }
         }
@@ -126,17 +131,18 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
 
     private string? FolderOf(string project)
     {
-        var path = Normalize(project);
+        string path = Normalize(project);
         if (!path.StartsWith(_root, StringComparison.OrdinalIgnoreCase)) return null;
 
-        return path.Substring(_root.Length).StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+        return path.Substring(_root.Length)
+            .StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             ? ModulesFolder
             : EngineFolder;
     }
 
     private static string Normalize(string path)
     {
-        var full = Path.GetFullPath(path);
+        string full = Path.GetFullPath(path);
         return Directory.Exists(full) ? full.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar : full;
     }
 }

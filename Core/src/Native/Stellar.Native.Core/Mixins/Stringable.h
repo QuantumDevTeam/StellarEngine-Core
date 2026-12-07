@@ -8,7 +8,6 @@
 
 #include <concepts>
 #include <format>
-#include <string>
 #include <typeinfo>
 
 namespace Stellar::Native::Core

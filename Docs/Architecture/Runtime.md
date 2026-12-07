@@ -53,8 +53,9 @@ The assembly of an application says where its configuration is, with an attribut
 [assembly: StellarRuntimeConfiguration("Demo:Demo.stellar.runtime.config.json", "Embedded")]
 ```
 
-`StellarRuntimeConfigType` in the project chooses: `External`, a file next to the assembly, or `Embedded`, a resource
-of the assembly. The runtime reads the attribute and the resource from the file, without loading the assembly, so it
+`StellarRuntimeConfigType` in the project chooses: `Embedded` (the default), a resource of the assembly, or `External`,
+a file next to it. A module has a configuration of its own the same way, from its own `.stellar.project`: the runtime
+gives its entry point that one (`ModuleConfiguration`), with the keys `<module id>:Name` of the game over it. The runtime reads the attribute and the resource from the file, without loading the assembly, so it
 knows how to load the application before any of it is loaded. A source of another kind is an
 `IRuntimeConfigurationSource` given to `RuntimeConfigurationLocator`.
 
@@ -233,7 +234,7 @@ profiler implements:
 - `IProfilerSession` is a recording of one engine: the module makes it and attaches it (`Profiler.Attach(engine,
   session)`); the engine writes `ProfilerEvent`s into it, on the thread of the work. An editor records the game it runs,
   not itself. Code outside any engine has a session of its own, attached for `null`.
-- `ProfilerEvent` is 24 bytes, blittable, `StellarProfilerEvent` of `Abi/Profiling.h`: a session keeps the events of
+- `ProfilerEvent` is 24 bytes, blittable, `StellarProfilerEvent` of `Profiling/Abi.h`: a session keeps the events of
   each thread in a native list, and native code writes the same events into the same lists, on the same clock
   (`Stopwatch.GetTimestamp`).
 

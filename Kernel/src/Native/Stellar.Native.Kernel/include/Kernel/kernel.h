@@ -7,6 +7,7 @@
 #pragma once
 // ReSharper disable CppUnusedIncludeDirective
 
+// most used lib's
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -20,6 +21,7 @@
 #include "Helpers.h"
 #include "abi.h"
 
+// most used namespace's
 using namespace Stellar::Native; // NOLINT
 using namespace Stellar::Native::Types; // NOLINT
 using namespace Stellar::Native::Concepts; // NOLINT

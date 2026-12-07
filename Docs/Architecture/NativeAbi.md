@@ -21,7 +21,7 @@ The native core therefore has two surfaces:
 | Surface | Where | For |
 |---|---|---|
 | C++ API | the headers of `Core/src/Native/Stellar.Native.Core` | C++ code, and the C++/CLI wrapper |
-| C ABI | `include/PInvoke/exports.h`, `Abi/Module.h` | the P/Invoke wrapper, native modules |
+| C ABI | `include/PInvoke/exports.h`, `Modules/Abi.h` | the P/Invoke wrapper, native modules |
 
 ## C++ API
 
@@ -66,7 +66,7 @@ the same in C# and C++. An identifier is never registered: registries hold objec
 
 ## Native memory
 
-Objects cross the boundary as handles; memory that both sides work on crosses as itself. `Abi/Memory.h` defines both
+Objects cross the boundary as handles; memory that both sides work on crosses as itself. `Memory/Abi.h` defines both
 halves:
 
 - **Allocators.** `StellarAllocator`, counted by references, and `StellarMemoryApi`, the table of its functions: make,
@@ -120,7 +120,8 @@ no optional parameters, since C++/CLI cannot write default values to metadata. B
 
 A C++ exception must not reach a managed frame. Since .NET 9 the runtime handles exceptions in managed code itself, and
 a `catch` of a native type in C++/CLI code no longer sees an exception thrown by native code: it arrives as
-`SEHException`. So every call into the core goes through `NativeCall` (`Wrapper/Interop.cli.h`):
+`SEHException`. So every call into the core goes through `NativeCall` (`Interop/NativeCall.cli.h` of the C++/CLI
+wrapper):
 
 ```cpp
 return NativeCall<&nc::Modules::ModuleRegistry::Unload>(registry, NativeConvert::ToNative(handle));
@@ -129,6 +130,21 @@ return NativeCall<&nc::Modules::ModuleRegistry::Unload>(registry, NativeConvert:
 It is still a plain C++ call of the C++ method. The template that makes the call and catches is defined under
 `#pragma managed(off)`, and a template is compiled by the pragma state of its definition: every instantiation is native.
 The failure comes back as a `NativeCoreException` with the same code and message the `Managed` wrapper produces.
+
+### What every wrapper shares
+
+The glue of a wrapper is the same for the core and for every native module (`modules new Native.PInvoke`,
+`Native.Cli`), so it lives in one place each:
+
+| Glue | Where | Used by |
+|---|---|---|
+| `STELLAR_REQUIRE`, `Interop::ToView`, `Interop::Answer`, `Interop::CopyText`: the conventions of flat exports | `Interop/Exports.h` of the native core, in `include/Core/core_interop.h` | the P/Invoke exports of the core and of modules |
+| `NativeConvert`, `NativeCall`, `NativeNew`, `ThrowIfFailed` (namespace `Stellar::Core::Interop`) | `Interop/*.cli.h` of `Stellar.Native.Core.Wrapper.Cli`, on the include path of modules as `$(StellarNativeCoreCliDir)` | the C++/CLI wrappers of the core and of modules |
+| `NativeExports.Check`, `Ask`, `ReadText`, `LastError`, `NativeStringView` | `Stellar.Kernel.Interop` | the managed wrappers of the core and of modules, each with the last error of its own library |
+
+The exports are split the same way in every wrapper: one header in `include/PInvoke/` and one file in `Exports/` per
+area (the core) or class (a module), with `include/PInvoke/exports.h` as the umbrella; the managed side is one partial
+`Exports` class, one file per area or class.
 
 ## C ABI
 
@@ -156,9 +172,9 @@ Used by the P/Invoke exports and by native modules.
 | `StellarUid` | `System.Guid` | 16 |
 | `StellarHandle` | `Stellar.Kernel.Interop.NativeHandle` | 8 |
 | `StellarResult` | `Stellar.Kernel.Interop.NativeResult` | 4 |
-| `StellarMemoryStats` (`Abi/Memory.h`) | `Stellar.Kernel.Interop.NativeMemoryStats` | 32 |
-| `StellarNativeList` (`Abi/Memory.h`) | the header of `Stellar.Core.Memory.NativeList<T>` | 40 |
-| `StellarProfilerEvent` (`Abi/Profiling.h`) | `Stellar.Kernel.Profiling.ProfilerEvent` | 24 |
+| `StellarMemoryStats` (`Memory/Abi.h`) | `Stellar.Kernel.Interop.NativeMemoryStats` | 32 |
+| `StellarNativeList` (`Memory/Abi.h`) | the header of `Stellar.Core.Memory.NativeList<T>` | 40 |
+| `StellarProfilerEvent` (`Profiling/Abi.h`) | `Stellar.Kernel.Profiling.ProfilerEvent` | 24 |
 
 `Stellar::Native::Core::Identifier` has the memory layout of `StellarUid`, of a Windows `GUID` and of `System.Guid`, so
 identifiers cross the boundary with no conversion. Note that the first three groups of a GUID are little-endian
@@ -179,8 +195,8 @@ the required one. There are two separate contracts:
 | Contract | Defined in | Between |
 |---|---|---|
 | P/Invoke exports (3.1: the memory table and the allocator of a context) | `include/PInvoke/exports.h` | `Stellar.Native.Core.Wrapper.Managed` and `.PInvoke` |
-| Module contract | `Abi/Module.h` | The engine and a native module |
-| Memory contract | `Abi/Memory.h` | The core and whoever calls its allocators: the managed wrapper, native modules |
+| Module contract | `Modules/Abi.h` | The engine and a native module |
+| Memory contract | `Memory/Abi.h` | The core and whoever calls its allocators: the managed wrapper, native modules |
 
 `NativeCore.EnsureAvailable` checks the first one, `ModuleRegistry` the second. The C++/CLI wrapper has no flat contract
 to check: it is compiled against the headers of the core it calls.
@@ -190,7 +206,7 @@ to check: it is compiled against the headers of the core it calls.
 A native module is a shared library that exports one function:
 
 ```cpp
-#include "Abi/Module.h"
+#include "Modules/Abi.h"
 
 namespace
 {
@@ -225,7 +241,7 @@ The native core follows the handle and umbrella rules of the Kernel:
 ```cpp
 #include "include/Kernel/kernel.h"          // handle of the kernel
 #include "include/Core/core.h"              // handle of the core
-#include "include/Core/core_contracts.h"    // umbrella, for consumers
+#include "include/Core/core_native.h"    // umbrella, for consumers
 #include "include/Core/core_interop.h"      // umbrella that a /clr translation unit may include
 ```
 

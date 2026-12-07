@@ -50,7 +50,7 @@
     },
     "Runtime": {
       "type": "object",
-      "description": "The settings of the runtime, and free-form values for modules: they reach RuntimeConfiguration.Settings. The command line (--stellar:Name=Value) wins over them",
+      "description": "The settings of this project: the runtime settings below for a game, the [Option] settings of its OptionSet for a module (baked into its assembly). A game changes a setting of a module with \"<module id>:Name\". The command line (--stellar:Name=Value) wins over them",
       "properties": {
         "MainLoop": { "type": ["boolean", "string"], "default": true, "description": "Whether the main loop runs. false: the engine stops as soon as the application has started" },
         "TargetFrameRate": { "type": ["number", "string"], "default": 0, "description": "Frames per second the main loop aims at, 0 for as fast as possible" },

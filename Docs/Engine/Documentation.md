@@ -1,6 +1,6 @@
 # Writing the documentation
 
-- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Core#readme)
+- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme)
 
 The documentation of the engine is Markdown in the repositories, next to the code it describes. The docs site reads
 it; nothing about it is edited on the site.
@@ -50,6 +50,10 @@ powershell -File scripts/prometheus.ps1 -Print
 
 The format of `prometheus.json` belongs to the docs site, which documents every field.
 
+The home page of a bundle is its first page named `index`, in the order of `docs`. In the bundle of the engine the
+guide comes first, so `Docs/Engine/index.md` is the home page of the engine; without it the site would open
+`Docs/index.md`, the home page of the core.
+
 ## Links
 
 | To | Write | Example |
@@ -58,6 +62,25 @@ The format of `prometheus.json` belongs to the docs site, which documents every 
 | a page of the same repository, published by another project | a relative path too; `links` of `prometheus.json` says which project | from `Docs/Architecture/Sdk.md`: `[Modules](../Engine/Modules.md)` |
 | a page of another repository | `prometheus:<project>/<page>`, the page being its path in `Docs/` without `.md` | `[the guide](prometheus:stellar-engine/guide/Install)` |
 | a file that is not documentation (README, LICENSE) | its address on GitHub | `https://github.com/QuantumDevTeam/StellarEngine-Core#readme` |
+
+The README of the core is the one of `StellarEngine-Core`; the README of the engine is the one of the mirror,
+`https://github.com/QuantumDevTeam/StellarEngine-Mono#readme`. The guide links to the latter, the pages of the core to
+the former.
+
+## READMEs
+
+A README is written in `Docs/` like every other page, with links relative to where it lies; nothing about it is
+written at the root of a repository:
+
+| Source | Becomes | By |
+|---|---|---|
+| `Docs/README.md` | `README.md` of the core | `scripts/readme.ps1`, run by hand; its output is committed with the source |
+| `Docs/Engine/README.md` | `README.md` of the mirror, with the table of the components | `scripts/mirror.ps1`, at every snapshot |
+
+The copy gets its links rewritten for the root. A change of `Docs/README.md` goes with the `README.md` the script
+writes, in the same commit; `scripts/readme.ps1 -Check` tells whether they match. No workflow writes a README.
+Neither source is a page of the docs site: `scripts/prometheus.ps1` leaves them out, the home pages are the
+`index.md` files.
 
 Relative links work on GitHub as well as on the site. A `prometheus:` link works on the site only: use it between
 repositories, where nothing else can.

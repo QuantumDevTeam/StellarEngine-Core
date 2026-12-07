@@ -1,6 +1,6 @@
 # Questions
 
-- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Core#readme)
+- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme)
 
 Short answers to what comes up first. The pages they point at say it in full.
 

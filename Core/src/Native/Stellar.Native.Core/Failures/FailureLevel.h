@@ -6,8 +6,6 @@
 /// @brief Severity of a native failure.
 #pragma once
 
-#include <cstdint>
-
 namespace Stellar::Native::Core::Failures
 {
     /// @brief Severity of a native failure. Each level includes the bits of the levels below it.

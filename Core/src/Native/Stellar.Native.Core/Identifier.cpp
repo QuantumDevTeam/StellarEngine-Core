@@ -2,7 +2,6 @@
 #include "Identifier.h"
 
 #include <charconv>
-#include <cstring>
 #include <random>
 
 #ifdef _WIN32
@@ -74,10 +73,10 @@ namespace Stellar::Native::Core
     std::string Identifier::ToString() const
     {
         std::string text(kTextLength, '-');
-        constexpr char digits[] = "0123456789abcdef";
 
         for (std::size_t i = 0; i < _data.size(); ++i)
         {
+            constexpr char digits[] = "0123456789abcdef";
             text[kBytePosition[i]] = digits[_data[i] >> 4];
             text[kBytePosition[i] + 1] = digits[_data[i] & 0x0F];
         }

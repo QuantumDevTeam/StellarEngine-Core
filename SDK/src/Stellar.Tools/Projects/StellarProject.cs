@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+
 using Stellar.Tools.Configuration;
 using Stellar.Tools.Configuration.Project;
 using Stellar.Tools.Diagnostics;
@@ -52,7 +53,7 @@ public sealed class StellarProject
     /// <returns>The type name.</returns>
     public string ResolveEntryPoint(string assemblyName)
     {
-        var value = Configuration.StellarEntryPoint?.Trim();
+        string? value = Configuration.StellarEntryPoint?.Trim();
 
         return string.IsNullOrEmpty(value) || value == DefaultEntryPoint
             ? $"{assemblyName}.EntryPoint"
@@ -67,9 +68,9 @@ public sealed class StellarProject
     /// <exception cref="ToolException">Thrown if the file is missing or malformed.</exception>
     public static StellarProject Load(string configurationPath)
     {
-        var fullPath = Path.GetFullPath(configurationPath);
-        var fileName = Path.GetFileName(fullPath);
-        var name = fileName.EndsWith(ConfigurationExtension, System.StringComparison.OrdinalIgnoreCase)
+        string fullPath = Path.GetFullPath(configurationPath);
+        string fileName = Path.GetFileName(fullPath);
+        string name = fileName.EndsWith(ConfigurationExtension, System.StringComparison.OrdinalIgnoreCase)
             ? fileName.Substring(0, fileName.Length - ConfigurationExtension.Length)
             : Path.GetFileNameWithoutExtension(fileName);
 
@@ -85,7 +86,10 @@ public sealed class StellarProject
     /// <exception cref="ToolException">Thrown if there is no project or more than one.</exception>
     public static StellarProject Find(string directory)
     {
-        var candidates = System.IO.Directory.GetFiles(directory, "*" + ConfigurationExtension);
+        if (!System.IO.Directory.Exists(directory))
+            throw new ToolException($"No folder {Path.GetFullPath(directory)}");
+
+        string[] candidates = System.IO.Directory.GetFiles(directory, "*" + ConfigurationExtension);
 
         return candidates.Length switch
         {
