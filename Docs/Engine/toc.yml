@@ -1,5 +1,7 @@
 # Navigation of the guide of the whole engine, in the documentation of the engine (scripts/prometheus.ps1).
 # The pages live in the core, the only place they can, and are published with the orchestra, not with the core.
+- name: Home
+  href: index.md
 - name: Installing
   href: Install.md
 - name: Architecture
@@ -21,7 +23,7 @@
 - name: Project
   items:
     - name: README
-      href: https://github.com/QuantumDevTeam/StellarEngine-Core#readme
+      href: https://github.com/QuantumDevTeam/StellarEngine-Mono#readme
     - name: Contributing
       href: https://github.com/QuantumDevTeam/StellarEngine-Core/blob/master/CONTRIBUTING.md
     - name: Git policy

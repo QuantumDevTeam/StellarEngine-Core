@@ -1,6 +1,6 @@
 # Repository and installation layout
 
-- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Core#readme)
+- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme)
 
 ## One tree: the core is the root
 
@@ -155,7 +155,10 @@ StellarEngine-Mono is a mirror, never worked in. `scripts/mirror.ps1` takes the 
 every component repository and makes one commit of the mirror from them, on top of its own history; the message names
 the commit of each component. It works in its own bare repository, `<root>/.mirror` (ignored), with git plumbing only:
 the working folders are not touched, and uncommitted changes are not in a snapshot (it warns). Without `-Push` the
-snapshot stays local and the script prints the push command; `-Tag` marks a release of the orchestra.
+snapshot stays local and the script prints the push command; `-Tag` marks a release of the orchestra. Two files of
+the root are the mirror's own: `.orchestra`, what the snapshot is made of, and `README.md`, the README of the engine.
+The latter is `Docs/Engine/README.md` of the core, with the table of the components of the snapshot in place of
+its `<!-- orchestra -->` comment: on GitHub the core shows its own README, the mirror the one of the engine.
 
 ### Sites
 
@@ -165,7 +168,7 @@ it takes the steps from the site on every run. What a repository publishes is in
 
 | Project of the docs site | Built from | Content |
 |---|---|---|
-| the engine, `StellarEngineDocsProject` | the mirror | the guide (`Docs/Engine/` of the core: installing, architecture, modules, this page, the project), the core under `core/` with its API, each module and tool with a `Docs/toc.yml` under `modules/<Module>/` or `tools/<Tool>/` |
+| the engine, `StellarEngineDocsProject` | the mirror | the guide (`Docs/Engine/` of the core: installing, architecture, modules, this page, the project; its `index.md` is the home page of the engine), the core under `core/` with its API, each module and tool with a `Docs/toc.yml` under `modules/<Module>/` or `tools/<Tool>/` |
 | the core, `StellarDocsProject` | the core | `Docs/` without `Docs/Engine/`, the API reference of `Stellar.Kernel`, `Stellar.Core`, `Stellar.Runtime` and `Stellar.Tools` |
 | a module | its repository | its `Docs/`; `stellar modules new` creates them with `prometheus.json` and the workflow |
 

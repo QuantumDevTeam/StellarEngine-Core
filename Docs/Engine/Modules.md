@@ -1,6 +1,6 @@
 # Modules
 
-- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Core#readme)
+- [README.md](https://github.com/QuantumDevTeam/StellarEngine-Mono#readme)
 
 A module is a folder with a [`<Id>.stellar.module`](../Formats/ModuleDescriptor.md) file. Everything else follows from
 it: the installation finds it, the SDK builds it, the analyzers keep its architecture, the packages carry it. The rule
