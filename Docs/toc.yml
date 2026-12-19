@@ -26,6 +26,8 @@
       href: Formats/SolutionFile.md
     - name: Module descriptor
       href: Formats/ModuleDescriptor.md
+    - name: Tool descriptor
+      href: Formats/ToolDescriptor.md
     - name: Engine manifest
       href: Formats/EngineManifest.md
     - name: Resource container
