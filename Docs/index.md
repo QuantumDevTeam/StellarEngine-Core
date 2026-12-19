@@ -31,6 +31,7 @@ architecture, the modules, the orchestra) is on the [site of the engine](prometh
 
 - [Project file](Formats/ProjectFile.md)
 - [Module descriptor](Formats/ModuleDescriptor.md)
+- [Tool descriptor](Formats/ToolDescriptor.md)
 - [Engine manifest](Formats/EngineManifest.md)
 - [Resource container](Formats/ResourceContainer.md)
 

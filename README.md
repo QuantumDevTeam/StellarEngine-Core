@@ -134,6 +134,7 @@ Formats:
 
 - [`.stellar.project`](Docs/Formats/ProjectFile.md)
 - [`.stellar.module`](Docs/Formats/ModuleDescriptor.md)
+- [`.stellar.tool`](Docs/Formats/ToolDescriptor.md)
 - [`engine.manifest.json`](Docs/Formats/EngineManifest.md)
 - [`.sres` resource container](Docs/Formats/ResourceContainer.md)
 
