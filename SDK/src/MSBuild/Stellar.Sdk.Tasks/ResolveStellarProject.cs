@@ -3,8 +3,10 @@
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 
 using System.Linq;
+
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
+
 using Stellar.Tools.Build;
 using Stellar.Tools.Projects;
 
@@ -27,6 +29,10 @@ public sealed class ResolveStellarProject
     /// <summary>Gets the full name of the entry point class.</summary>
     [Output]
     public string EntryPoint { get; private set; } = string.Empty;
+
+    /// <summary>Gets the modules the file names in <c>Dependencies</c>.</summary>
+    [Output]
+    public string[] Dependencies { get; private set; } = [];
 
     /// <summary>Gets the assets copied to the output.</summary>
     [Output]
@@ -58,10 +64,11 @@ public sealed class ResolveStellarProject
     /// <inheritdoc/>
     protected override void Run()
     {
-        var project = StellarProject.Load(ConfigurationFile);
-        var files = ProjectFileResolver.Resolve(project);
+        StellarProject? project = StellarProject.Load(ConfigurationFile);
+        ResolvedProjectFiles files = ProjectFileResolver.Resolve(project);
 
         EntryPoint = project.ResolveEntryPoint(AssemblyName);
+        Dependencies = project.Dependencies.ToArray();
 
         ExternalAssets = files.ExternalAssets
             .Select(ToExternalItem)

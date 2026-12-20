@@ -43,6 +43,9 @@ Raised by the targets of the SDK before compiling. They follow the usual MSBuild
 | STLRB004 | Error | A required `.stellar.project` is missing |
 | STLRB005 | Error | A game does not reference `Stellar.Runtime`, which its launcher calls (`StellarImplicitRuntimeReference=false`) |
 | STLRB006 | Error | The apphost of .NET for the runtime identifier of a game is missing: its executable cannot be created |
+| STLRB007 | Error | `Dependencies` of the `.stellar.project` were read differently before the build and by the parser: another array of that name, or something else than plain names |
+| STLRB008 | Error | `Dependencies` in the `.stellar.project` of a module: they go to its `.stellar.module` |
+| STLRB009 | Error | A `StellarBuildAddon` with an unknown `Stage` |
 | STLRB101 | Warning | A `.stellar.module` above the project describes it, but the catalog does not know it: run `stellar modules sync` |
 | STLRB102 | Warning | The `.stellar.module` changed after the catalog was generated: run `stellar modules sync` |
 | STLRB103 | Warning | The kind set in the project does not match the level of the module |

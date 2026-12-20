@@ -53,6 +53,32 @@ public class ProjectFileResolverTests
     }
 
     [Fact]
+    public void Dependencies_AreTheNamesOfTheProjectSection_EachOnce()
+    {
+        using var directory = new TempDirectory();
+
+        StellarProject project = Project(directory, """
+            { "Project": { "Dependencies": [
+                "Stellar.JobSystem",
+                " Stellar.FileSystem ", "", "Stellar.JobSystem"
+            ] } }
+            """);
+
+        project.Dependencies.Should().Equal("Stellar.JobSystem", "Stellar.FileSystem");
+    }
+
+    [Theory]
+    [InlineData("{ }")]
+    [InlineData("""{ "Project": { } }""")]
+    [InlineData("""{ "Project": { "Dependencies": null } }""")]
+    public void Dependencies_AreEmpty_WhenTheFileNamesNone(string json)
+    {
+        using var directory = new TempDirectory();
+
+        Project(directory, json).Dependencies.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Resolve_NeverPicksBuildOutput()
     {
         using var directory = new TempDirectory();

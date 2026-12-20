@@ -25,7 +25,28 @@
     </ItemDefinitionGroup>
 
     <!--
-        A game declares its modules in a property, which no IDE shows as a file:
+        A game names its modules in its .stellar.project, as a module does in its .stellar.module:
+            "Project": { "Dependencies": ["Stellar.FileSystem", "Stellar.Audio"] }
+        Restore and the IDE take the references of the evaluation, before any task can run, and MSBuild reads no JSON:
+        the array is found in the text here. The task that parses the file (StellarResolveProject) then checks that both read the same. StellarProjectAutoDependencies=false: not read.
+    -->
+    <PropertyGroup>
+        <_StellarProjectFilePath>$(MSBuildProjectDirectory)/$(StellarProjectConfigurationFile)</_StellarProjectFilePath>
+        <_StellarReadsProjectDependencies Condition="'$(StellarSdkUsage)' != '' and '$(_StellarIsTests)' != 'true' and '$(StellarIsModule)' != 'true' and '$(StellarProjectAutoDependencies)' != 'false' and Exists('$(_StellarProjectFilePath)')">true</_StellarReadsProjectDependencies>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_StellarReadsProjectDependencies)' == 'true'">
+        <_StellarProjectText>$([System.IO.File]::ReadAllText('$(_StellarProjectFilePath)'))</_StellarProjectText>
+        <_StellarProjectArray>$([System.Text.RegularExpressions.Regex]::Match($(_StellarProjectText), '"Dependencies"\s*:\s*\[((?:[\s,]|"[^"]*")*)\]').Groups[1].Value)</_StellarProjectArray>
+        <_StellarProjectArray>$([System.Text.RegularExpressions.Regex]::Replace($(_StellarProjectArray), '[\s"]', ''))</_StellarProjectArray>
+        <!-- Unescape: a separator made by a function is escaped, and the list would be one name -->
+        <StellarProjectDependencies>$([MSBuild]::Unescape($(_StellarProjectArray.Replace(',', ';'))))</StellarProjectDependencies>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(StellarProjectDependencies)' != ''">
+        <StellarDependency Include="$(StellarProjectDependencies)"/>
+    </ItemGroup>
+
+    <!--
+        The same in the project file, for older projects, in a property, which no IDE shows as a file:
             <StellarDependencies>Stellar.FileSystem;Stellar.Audio</StellarDependencies>
         The items are made here, in the SDK, where the IDE does not look for files of the project.
     -->

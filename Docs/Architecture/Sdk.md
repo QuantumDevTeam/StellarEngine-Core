@@ -11,13 +11,14 @@ engine steps to the build. It does not define engine behavior.
 <Project Sdk="Stellar.Sdk">
     <PropertyGroup>
         <StellarSdkUsage>ExecutableModule</StellarSdkUsage>
-        <StellarDependencies>Stellar.FileSystem;Stellar.Logging</StellarDependencies>
     </PropertyGroup>
 </Project>
 ```
 
-The modules a project uses are a property, `StellarDependencies`: the SDK makes the dependencies from it in its own
-targets, and an IDE shows nothing of it as a file. A module may also be declared as a package,
+The modules a game uses are the array `Dependencies` of its [`.stellar.project`](../Formats/ProjectFile.md#dependencies),
+as those of a module are in its `.stellar.module`. The ways of the project file still work and add to it: the property
+`<StellarDependencies>Stellar.FileSystem;Stellar.Logging</StellarDependencies>`, of which an IDE shows nothing as a
+file, and a module declared as a package,
 `<PackageReference Include="Stellar.FileSystem"/>`, by hand or from the NuGet window of the IDE (the feed `StellarLocal`
 of `NuGet.config`): a package the catalog knows is a module, of the version of the installation, linked as the package or
 as the sources; its own `Version`, if any, does not count. `StellarDependency` items still work, module descriptors make
@@ -26,7 +27,7 @@ them, but Rider shows an item written in a project file as a file of the project
 The SDK version is pinned once, in `global.json`, not in every project:
 
 ```json
-{ "msbuild-sdks": { "Stellar.Sdk": "0.4.2" } }
+{ "msbuild-sdks": { "Stellar.Sdk": "0.4.4" } }
 ```
 
 The SDK itself comes from the local feed through `NuGet.config`. `stellar project new` and `stellar modules new`
@@ -112,15 +113,17 @@ The version of a package is always exact, as `[0.8.0]`.
 
 ## How references are resolved
 
-Everything happens at MSBuild evaluation time, with no task. Restore and the IDE see the real references.
+Everything happens at MSBuild evaluation time, with no task. Restore and the IDE see the real references. Only the
+check of `.stellar.project` against its parsed content waits for the build.
 
 1. The catalog is the set of `StellarModuleInfo` items: the modules of the core are built in, the rest comes
    from `manifests/.generated/stellar.modules.props`.
 2. That file is generated from the module descriptors and the manifest by `stellar modules sync`, because MSBuild
-   cannot read JSON at evaluation time. It also holds a property group per module, active only in the project of
-   that module: this is how a module project learns its level, version and dependencies.
-3. `StellarDependencies` and a `PackageReference` the catalog knows become `StellarDependency` items, which are joined
-   with the catalog and become references, by the `Link` of the module or by `StellarPrecompiled`.
+   cannot read JSON at evaluation time (one array of names in a known file is all the SDK finds in a text). It also
+   holds a property group per module, active only in the project of that module: this is how a module project learns
+   its level, version and dependencies.
+3. `Dependencies` of the `.stellar.project` of a game, `StellarDependencies` and a `PackageReference` the catalog knows
+   become `StellarDependency` items, which are joined with the catalog and become references, by the `Link` of the module or by `StellarPrecompiled`.
 4. A `StellarDependency` the catalog does not know is a build error.
 5. A module of the installation taken as a package without a package in `packages/` is a build error that says to run
    `stellar modules build --pack`, instead of a failed restore.
@@ -139,12 +142,48 @@ NuGet cache: the next restore of a game takes the new ones.
 | `StellarCompileResources` | `CompileStellarResources` | `Resources/**/*.sres` in the output | `StellarEnableResourceCompilation` |
 | `StellarGenerateRuntimeConfiguration` | `GenerateRuntimeConfiguration` | `{Project}.stellar.runtime.config.json` | `StellarEnableRuntimeConfiguration` |
 | `StellarGenerateLauncher` | `GenerateStellarLauncher` | The `Main` of an executable module | `StellarEnableLauncher` |
+| `StellarRunAddonsBeforeBuild`, `StellarRunAddonsAfterBuild` | `Exec` | Calls the [addons](#addons) of the project | `StellarEnableAddons` |
 
 Each target runs `$(<Target>DependsOn)` first. Steps of your own go into `config/Stellar.Sdk.targets` of the
 installation, or into the project, with `BeforeTargets`/`AfterTargets`.
 
 A task only translates between MSBuild and `Stellar.Tools`. Logic goes to Tools, where the CLI and the Editor can
 reach it too.
+
+## Addons
+
+A tool added with `stellar tool add` ([Tools](Tools.md)) may be called by the build of a project:
+
+```xml
+<ItemGroup>
+    <StellarBuildAddon Include="misl" Arguments="compile Shaders -o Assets/Shaders"/>
+    <StellarBuildAddon Include="packer" Stage="AfterBuild"/>
+</ItemGroup>
+```
+
+| `Stage` | When |
+|---|---|
+| `BeforeBuild` (the default) | Before `.stellar.project` is read: the assets and the resources an addon writes are taken by the same build |
+| `AfterBuild` | The output is ready |
+
+An addon is a process, `stellar tool <name> --no-build -- <arguments>`, in the folder of the project: MSBuild of Visual
+Studio is .NET Framework and cannot load a library of .NET. A tool added as a project must have been built before. The
+environment tells it about the build:
+
+| Variable | Value |
+|---|---|
+| `STELLAR_BUILD_STAGE` | `BeforeBuild` or `AfterBuild` |
+| `STELLAR_BUILD_PROJECT` | The project file |
+| `STELLAR_BUILD_CONFIGURATION` | `Debug`, `Release` |
+| `STELLAR_BUILD_OUTPUT`, `STELLAR_BUILD_INTERMEDIATE` | The folders of the output and of the intermediate files |
+
+An exit code other than 0 fails the build. A line `file(line,column): error CODE: text` of the output becomes an error of
+the build, at that place in the IDE. An addon runs at every build: it decides itself what is up to date.
+
+C# files an addon writes are compiled from the next build on: the list of sources is made before any step runs.
+
+Resource compilers are something else: libraries the resource step loads (`Resources.Compilers` of
+[`.stellar.project`](../Formats/ProjectFile.md), `tools/compilers/` of the installation).
 
 ## Why the files are split the way they are
 
@@ -167,6 +206,7 @@ project is in the `.targets` files, and the settings that `Microsoft.NET.Sdk` re
 | `Stellar.Sdk.Metadata.targets` | After the project | `[AssemblyMetadata]` of the assembly |
 | `Stellar.Sdk.Validation.targets` | After the project | Mistakes in the project file |
 | `Stellar.Sdk.Pipeline.targets` | After `Microsoft.NET.Sdk` | The engine build steps |
+| `Stellar.Sdk.Addons.targets` | After `Microsoft.NET.Sdk` | The tools of the user the build calls |
 | `config/Stellar.Sdk.targets` | Last | The build steps of the installation |
 
 Every target of the SDK is named `Stellar*`: a project must not define targets with that prefix, or it replaces

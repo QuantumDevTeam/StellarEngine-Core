@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -47,6 +49,17 @@ public sealed class StellarProject
     public ProjectConfigurationObject Configuration => File.Project ?? new ProjectConfigurationObject();
 
     /// <summary>
+    /// Gets the modules the project depends on, as the Project section names them: each once, without empty names.
+    /// </summary>
+    public IReadOnlyList<string> Dependencies =>
+    [
+        .. (Configuration.Dependencies ?? [])
+        .Where(id => !string.IsNullOrWhiteSpace(id))
+        .Select(id => id.Trim())
+        .Distinct(StringComparer.Ordinal)
+    ];
+
+    /// <summary>
     /// Resolves the full type name of the entry point.
     /// </summary>
     /// <param name="assemblyName">The name of the project assembly.</param>
@@ -70,7 +83,7 @@ public sealed class StellarProject
     {
         string fullPath = Path.GetFullPath(configurationPath);
         string fileName = Path.GetFileName(fullPath);
-        string name = fileName.EndsWith(ConfigurationExtension, System.StringComparison.OrdinalIgnoreCase)
+        string name = fileName.EndsWith(ConfigurationExtension, StringComparison.OrdinalIgnoreCase)
             ? fileName.Substring(0, fileName.Length - ConfigurationExtension.Length)
             : Path.GetFileNameWithoutExtension(fileName);
 

@@ -88,7 +88,7 @@ engine: a folder with a [`<Id>.stellar.module`](ModuleDescriptor.md) file, `"Lev
 ```text
 Demo/
 ├── Demo.stellar.solution
-├── Demo/                       the game: <StellarDependencies>Stellar.FileSystem;DemoLib</StellarDependencies>
+├── Demo/                       the game; Demo.stellar.project: "Dependencies": ["Stellar.FileSystem", "DemoLib"]
 └── DemoLib/
     ├── DemoLib.stellar.module  { "Id": "DemoLib", "Level": "EndPoint", "Dependencies": ["Stellar.FileSystem"] }
     └── DemoLib.csproj          the project: src/Managed/DemoLib/DemoLib.csproj works too
