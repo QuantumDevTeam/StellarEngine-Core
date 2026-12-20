@@ -45,6 +45,12 @@ public sealed class ModuleDescriptor
     public string? Description { get; set; }
 
     /// <summary>
+    /// Gets or sets the identifiers of the modules this one starts after, when they are there: the order only, nothing
+    /// is referenced, and a missing module is no error. They may be of the same level, never of a higher one.
+    /// </summary>
+    public string[] After { get; set; } = [];
+
+    /// <summary>
     /// Gets or sets the managed project, relative to the module folder.
     /// </summary>
     /// <remarks>

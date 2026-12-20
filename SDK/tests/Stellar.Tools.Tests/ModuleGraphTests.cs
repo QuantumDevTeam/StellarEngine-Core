@@ -16,7 +16,7 @@ public class ModuleGraphTests
     [Fact]
     public void Analyze_OrdersDependenciesFirst()
     {
-        var result = ModuleGraph.Analyze(
+        ModuleGraphResult result = ModuleGraph.Analyze(
         [
             Module("Graphic", ModuleLevel.HighLevel, "Logging", "Core"),
             Module("Logging", ModuleLevel.CoreModule, "Core"),
@@ -30,22 +30,88 @@ public class ModuleGraphTests
     [Fact]
     public void Analyze_IsDeterministic_RegardlessOfManifestOrder()
     {
-        var modules = new[]
+        ModuleDescriptor[] modules = new[]
             { Module("B", ModuleLevel.HighLevel), Module("A", ModuleLevel.HighLevel), Module("C", ModuleLevel.Core) };
 
-        var forward = ModuleGraph.Analyze(modules).LoadOrder.Select(module => module.Id);
-        var backward = ModuleGraph.Analyze(((IEnumerable<ModuleDescriptor>)modules).Reverse()).LoadOrder
+        IEnumerable<string> forward = ModuleGraph.Analyze(modules).LoadOrder.Select(module => module.Id);
+        IEnumerable<string> backward = ModuleGraph.Analyze(((IEnumerable<ModuleDescriptor>)modules).Reverse()).LoadOrder
             .Select(module => module.Id);
 
-        var expectation = forward as string[] ?? forward.ToArray();
+        string[] expectation = forward as string[] ?? forward.ToArray();
         expectation.Should().Equal("C", "A", "B");
         backward.Should().Equal(expectation);
+    }
+
+    private static ModuleDescriptor After(ModuleDescriptor module, params string[] after)
+    {
+        module.After = after;
+        return module;
+    }
+
+    [Fact]
+    public void Analyze_After_OrdersInsideALevel()
+    {
+        ModuleGraphResult result = ModuleGraph.Analyze(
+        [
+            After(Module("A", ModuleLevel.CoreModule), "B"),
+            Module("B", ModuleLevel.CoreModule)
+        ]);
+
+        result.Errors.Should().BeEmpty("After is no dependency: the same level is allowed");
+        result.LoadOrder.Select(module => module.Id).Should().Equal("B", "A");
+    }
+
+    [Fact]
+    public void Analyze_After_SkipsAMissingModule()
+    {
+        ModuleGraphResult result = ModuleGraph.Analyze([After(Module("A", ModuleLevel.CoreModule), "Missing")]);
+
+        result.Errors.Should().BeEmpty();
+        result.LoadOrder.Select(module => module.Id).Should().Equal("A");
+    }
+
+    [Fact]
+    public void Analyze_After_RejectsAHigherLevel()
+    {
+        ModuleGraphResult result = ModuleGraph.Analyze(
+        [
+            After(Module("A", ModuleLevel.CoreModule), "G"),
+            Module("G", ModuleLevel.HighLevel)
+        ]);
+
+        result.Errors.Should().ContainSingle("the runtime starts level by level: A would never wait for G")
+            .Which.Should().Contain("A").And.Contain("G");
+    }
+
+    [Fact]
+    public void Analyze_After_CountsOnce_WhatIsADependencyToo()
+    {
+        ModuleGraphResult result = ModuleGraph.Analyze(
+        [
+            After(Module("A", ModuleLevel.HighLevel, "B"), "B", "B"),
+            Module("B", ModuleLevel.CoreModule)
+        ]);
+
+        result.Errors.Should().BeEmpty();
+        result.LoadOrder.Select(module => module.Id).Should().Equal("B", "A");
+    }
+
+    [Fact]
+    public void Analyze_After_ReportsCycle()
+    {
+        ModuleGraphResult result = ModuleGraph.Analyze(
+        [
+            After(Module("A", ModuleLevel.CoreModule), "B"),
+            After(Module("B", ModuleLevel.CoreModule), "A")
+        ]);
+
+        result.Errors.Should().ContainSingle().Which.Should().Contain("cycle");
     }
 
     [Fact]
     public void Analyze_RejectsUnknownDependency()
     {
-        var result = ModuleGraph.Analyze([Module("A", ModuleLevel.HighLevel, "Missing")]);
+        ModuleGraphResult result = ModuleGraph.Analyze([Module("A", ModuleLevel.HighLevel, "Missing")]);
 
         result.IsValid.Should().BeFalse();
         result.Errors.Should().ContainSingle().Which.Should().Contain("Missing");
@@ -55,7 +121,7 @@ public class ModuleGraphTests
     [Fact]
     public void Analyze_RejectsDuplicate()
     {
-        var result = ModuleGraph.Analyze([Module("A", ModuleLevel.Core), Module("A", ModuleLevel.Core)]);
+        ModuleGraphResult result = ModuleGraph.Analyze([Module("A", ModuleLevel.Core), Module("A", ModuleLevel.Core)]);
 
         result.Errors.Should().ContainSingle().Which.Should().Contain("twice");
     }
@@ -65,7 +131,7 @@ public class ModuleGraphTests
     [InlineData(ModuleLevel.CoreModule, ModuleLevel.CoreModule)]
     public void Analyze_RejectsDependencyOnSameOrHigherLevel(ModuleLevel level, ModuleLevel dependencyLevel)
     {
-        var result = ModuleGraph.Analyze([Module("A", level, "B"), Module("B", dependencyLevel)]);
+        ModuleGraphResult result = ModuleGraph.Analyze([Module("A", level, "B"), Module("B", dependencyLevel)]);
 
         result.IsValid.Should().BeFalse();
     }
@@ -73,7 +139,7 @@ public class ModuleGraphTests
     [Fact]
     public void Analyze_AllowsRuntimeToReachUp()
     {
-        var result = ModuleGraph.Analyze(
+        ModuleGraphResult result = ModuleGraph.Analyze(
         [
             Module("Runtime", ModuleLevel.Runtime, "Graphic"),
             Module("Graphic", ModuleLevel.HighLevel)
@@ -85,7 +151,7 @@ public class ModuleGraphTests
     [Fact]
     public void Analyze_ReportsCycle()
     {
-        var result = ModuleGraph.Analyze(
+        ModuleGraphResult result = ModuleGraph.Analyze(
         [
             Module("A", ModuleLevel.Runtime, "B"),
             Module("B", ModuleLevel.Runtime, "A")
@@ -101,7 +167,7 @@ public class ManifestTests
     public void Store_RoundTripsManifest()
     {
         using var directory = new TempDirectory();
-        var path = Path.Combine(directory.Path, "manifests", "engine.manifest.json");
+        string path = Path.Combine(directory.Path, "manifests", "engine.manifest.json");
 
         EngineManifestStore.Save(path, new EngineManifest
         {
@@ -109,7 +175,7 @@ public class ManifestTests
             Modules = [new ModuleOverride { Id = "Stellar.Graphic", Level = ModuleLevel.HighLevel, Enabled = false }]
         });
 
-        var loaded = EngineManifestStore.Load(path);
+        EngineManifest loaded = EngineManifestStore.Load(path);
 
         loaded.OrchesterVersion.Should().Be("1.2.3");
         loaded.Discovery.Directories.Should().Equal("modules");
@@ -121,9 +187,9 @@ public class ManifestTests
     public void Load_RejectsUnknownFormatVersion()
     {
         using var directory = new TempDirectory();
-        var path = directory.Write("manifest.json", """{ "SchemaVersion": 99 }""");
+        string path = directory.Write("manifest.json", """{ "SchemaVersion": 99 }""");
 
-        var action = () => EngineManifestStore.Load(path);
+        Func<EngineManifest> action = () => EngineManifestStore.Load(path);
 
         action.Should().Throw<Diagnostics.ToolException>().WithMessage("*99*");
     }
@@ -132,9 +198,9 @@ public class ManifestTests
     public void Load_ReportsMalformedJson()
     {
         using var directory = new TempDirectory();
-        var path = directory.Write("manifest.json", "{ not json");
+        string path = directory.Write("manifest.json", "{ not json");
 
-        var action = () => EngineManifestStore.Load(path);
+        Func<EngineManifest> action = () => EngineManifestStore.Load(path);
 
         action.Should().Throw<Diagnostics.ToolException>().WithMessage($"*{Path.GetFileName(path)}*");
     }

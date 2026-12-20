@@ -38,7 +38,7 @@ public static class ModuleResolver
     /// <summary>
     /// The modules of the core. They are not modules of an installation and cannot be declared as such.
     /// </summary>
-    public static readonly string[] CoreModules = { "Stellar.Kernel", "Stellar.Core" };
+    public static readonly string[] CoreModules = ["Stellar.Kernel", "Stellar.Core"];
 
     /// <summary>
     /// Resolves the modules of an installation.
@@ -218,7 +218,8 @@ public static class ModuleResolver
             NativeProjects = source.NativeProjects,
             TestProjects = source.TestProjects,
             Repository = source.Repository,
-            Dependencies = source.Dependencies ?? Array.Empty<string>()
+            Dependencies = source.Dependencies,
+            After = source.After
         };
     }
 }

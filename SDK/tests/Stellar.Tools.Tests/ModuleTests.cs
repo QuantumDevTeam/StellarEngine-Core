@@ -122,6 +122,19 @@ public class ModuleResolverTests
     }
 
     [Fact]
+    public void Resolve_KeepsAfter()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Create(directory);
+        FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A", """ "After": ["Stellar.B", "Stellar.C"] """);
+
+        ModuleResolution resolution = ModuleResolver.Resolve(installation, new EngineManifest());
+
+        resolution.Errors.Should().BeEmpty("a module it starts after may be missing");
+        resolution.Modules.Single().Descriptor.After.Should().Equal("Stellar.B", "Stellar.C");
+    }
+
+    [Fact]
     public void Resolve_TheManifestWinsOverTheDescriptor()
     {
         using var directory = new TempDirectory();
@@ -577,11 +590,11 @@ public class ModuleBuildPlannerTests
     {
         var runner = new RecordingRunner(-1);
         int callsWhenPacked = 0;
-        BuildStep[] steps = new[]
-        {
-            new BuildStep("A", "pack", "dotnet", ["pack"], true),
-            new BuildStep("A", "test", "dotnet", ["test"])
-        };
+        BuildStep[] steps =
+        [
+            new("A", "pack", "dotnet", ["pack"], true),
+            new("A", "test", "dotnet", ["test"])
+        ];
 
         new ModuleBuilder(runner, NullToolLogger.Instance, () => callsWhenPacked = runner.Calls).Run(steps, ".");
 
@@ -608,12 +621,12 @@ public class ModuleBuildPlannerTests
     public void Builder_StopsAtTheFirstFailure()
     {
         var runner = new RecordingRunner(1);
-        BuildStep[] steps = new[]
-        {
-            new BuildStep("A", "one", "dotnet", ["build"]),
-            new BuildStep("A", "two", "dotnet", ["build"]),
-            new BuildStep("B", "three", "dotnet", ["build"])
-        };
+        BuildStep[] steps =
+        [
+            new("A", "one", "dotnet", ["build"]),
+            new("A", "two", "dotnet", ["build"]),
+            new("B", "three", "dotnet", ["build"])
+        ];
 
         Action action = () => new ModuleBuilder(runner, NullToolLogger.Instance).Run(steps, ".");
 
