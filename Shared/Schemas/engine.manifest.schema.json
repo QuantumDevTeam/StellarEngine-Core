@@ -53,7 +53,8 @@
         "Description": { "type": "string" },
         "Project": { "type": "string" },
         "NativeProjects": { "type": "array", "items": { "type": "string" } },
-        "Dependencies": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+        "Dependencies": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "After": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
       },
       "additionalProperties": false
     }

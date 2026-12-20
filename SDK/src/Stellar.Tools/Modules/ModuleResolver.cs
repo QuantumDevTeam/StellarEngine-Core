@@ -195,6 +195,7 @@ public static class ModuleResolver
         descriptor.Project = entry.Project ?? descriptor.Project;
         descriptor.NativeProjects = entry.NativeProjects ?? descriptor.NativeProjects;
         descriptor.Dependencies = entry.Dependencies ?? descriptor.Dependencies;
+        descriptor.After = entry.After ?? descriptor.After;
         return descriptor;
     }
 

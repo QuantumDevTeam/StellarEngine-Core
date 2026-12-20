@@ -122,6 +122,21 @@ public class ModuleResolverTests
     }
 
     [Fact]
+    public void TheCatalog_NamesAfter_AndTheManifestMayReplaceIt()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Create(directory);
+        FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A", """ "After": ["Stellar.B"] """);
+
+        ModuleCatalogGenerator.Render(ModuleResolver.Resolve(installation, new EngineManifest()).Modules)
+            .Should().Contain("After=\"Stellar.B\"");
+
+        var manifest = new EngineManifest { Modules = [new ModuleOverride { Id = "Stellar.A", After = [] }] };
+        ModuleCatalogGenerator.Render(ModuleResolver.Resolve(installation, manifest).Modules)
+            .Should().NotContain("After=");
+    }
+
+    [Fact]
     public void Resolve_KeepsAfter()
     {
         using var directory = new TempDirectory();

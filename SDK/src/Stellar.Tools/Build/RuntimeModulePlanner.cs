@@ -4,6 +4,7 @@ using System.Linq;
 
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Modules;
+using Stellar.Tools.Modules;
 
 namespace Stellar.Tools.Build;
 
@@ -14,50 +15,47 @@ namespace Stellar.Tools.Build;
 /// <param name="Level">The level.</param>
 /// <param name="Version">The version.</param>
 /// <param name="Dependencies">The modules it depends on directly.</param>
-public sealed record CatalogModule(string Id, ModuleLevel Level, string? Version, IReadOnlyList<string> Dependencies);
+public sealed record CatalogModule(string Id, ModuleLevel Level, string? Version, IReadOnlyList<string> Dependencies)
+{
+    /// <summary>
+    /// Gets the modules it starts after, when the application has them. They are not brought in by it.
+    /// </summary>
+    public IReadOnlyList<string> After { get; init; } = [];
+}
 
 /// <summary>
 /// Decides which modules an application loads, and in which order: everything it depends on, directly or not, every
-/// module after the ones it depends on, lower levels first.
+/// module after the ones it depends on or starts after, lower levels first (<see cref="ModuleGraph"/>).
 /// </summary>
 public static class RuntimeModulePlanner
 {
     private static IReadOnlyList<RuntimeModuleData> Order(Dictionary<string, CatalogModule> modules)
     {
-        Dictionary<string, int> remaining = modules.Values.ToDictionary(
+        Dictionary<string, ModuleDescriptor> descriptors = modules.Values.ToDictionary(
             module => module.Id,
-            module => module.Dependencies.Count(modules.ContainsKey),
+            module => new ModuleDescriptor
+            {
+                Id = module.Id,
+                Version = module.Version,
+                Level = module.Level,
+                Dependencies = module.Dependencies.Where(modules.ContainsKey).ToArray(),
+                After = module.After.ToArray()
+            },
             StringComparer.Ordinal);
 
-        List<RuntimeModuleData> ordered = new();
+        ModuleGraphResult result = ModuleGraph.Sort(descriptors);
+        if (!result.IsValid)
+            throw new InvalidOperationException(string.Join("; ", result.Errors));
 
-        while (remaining.Count > 0)
-        {
-            CatalogModule next = remaining
-                                     .Where(pair => pair.Value == 0)
-                                     .Select(pair => modules[pair.Key])
-                                     .OrderBy(module => module.Level)
-                                     .ThenBy(module => module.Id, StringComparer.Ordinal)
-                                     .FirstOrDefault()
-                                 ?? throw new InvalidOperationException(
-                                     $"The modules depend on each other in a cycle: {string.Join(", ", remaining.Keys.OrderBy(id => id, StringComparer.Ordinal))}");
-
-            remaining.Remove(next.Id);
-
-            foreach (string other in remaining.Keys.ToList())
-                if (modules[other].Dependencies.Contains(next.Id))
-                    remaining[other]--;
-
-            ordered.Add(new RuntimeModuleData
+        return result.LoadOrder
+            .Select(module => new RuntimeModuleData
             {
-                Id = next.Id,
-                Version = next.Version,
-                Level = next.Level,
-                Dependencies = next.Dependencies.Where(modules.ContainsKey).ToArray()
-            });
-        }
-
-        return ordered;
+                Id = module.Id,
+                Version = module.Version,
+                Level = module.Level,
+                Dependencies = module.Dependencies
+            })
+            .ToArray();
     }
 
     /// <summary>

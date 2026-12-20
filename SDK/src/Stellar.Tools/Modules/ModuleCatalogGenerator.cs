@@ -47,6 +47,9 @@ public static class ModuleCatalogGenerator
                 new XAttribute("Source", module.Source.ToString()),
                 new XAttribute("Dependencies", string.Join(";", module.Descriptor.Dependencies)));
 
+            if (module.Descriptor.After.Length > 0)
+                item.Add(new XAttribute("After", string.Join(";", module.Descriptor.After)));
+
             if (module.ProjectPath is { } path)
                 item.Add(new XAttribute("ProjectPath", path));
 

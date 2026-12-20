@@ -101,7 +101,8 @@ public sealed class ModuleLockFile
             Directory = module.Directory,
             Project = module.ProjectPath,
             NativeProjects = module.NativeProjectPaths,
-            Dependencies = module.Descriptor.Dependencies
+            Dependencies = module.Descriptor.Dependencies,
+            After = module.Descriptor.After
         }).ToArray();
     }
 
@@ -137,5 +138,8 @@ public sealed class ModuleLockFile
 
         /// <summary>Gets the dependencies.</summary>
         public string[] Dependencies { get; init; } = new string[0];
+
+        /// <summary>Gets the modules it starts after, when they are there.</summary>
+        public string[] After { get; init; } = [];
     }
 }

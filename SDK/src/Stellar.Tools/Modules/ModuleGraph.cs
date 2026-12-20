@@ -73,7 +73,12 @@ public static class ModuleGraph
         return Sort(byId);
     }
 
-    private static ModuleGraphResult Sort(Dictionary<string, ModuleDescriptor> byId)
+    /// <summary>
+    /// Orders modules: each after the ones it depends on and the ones of <c>After</c>, then by level, then by name.
+    /// The only place that decides it, for the installation and for an application. Names that are not in the set are
+    /// left out, the rules are not checked.
+    /// </summary>
+    internal static ModuleGraphResult Sort(Dictionary<string, ModuleDescriptor> byId)
     {
         Dictionary<string, int> pendingDependencies =
             byId.Values.ToDictionary(module => module.Id, module => StartsAfter(module, byId).Count());

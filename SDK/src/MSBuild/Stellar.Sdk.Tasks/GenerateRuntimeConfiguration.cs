@@ -53,12 +53,20 @@ public sealed class GenerateRuntimeConfiguration
 
     /// <summary>
     /// Gets or sets the modules of the installation: <c>@(StellarModuleInfo)</c>, with the metadata <c>Level</c>,
-    /// <c>Version</c> and <c>Dependencies</c>.
+    /// <c>Version</c>, <c>Dependencies</c> and <c>After</c>.
     /// </summary>
     public ITaskItem[] Modules { get; set; } = Array.Empty<ITaskItem>();
 
     /// <summary>Gets or sets the modules the project depends on directly: <c>@(StellarDependency)</c>.</summary>
     public ITaskItem[] Dependencies { get; set; } = Array.Empty<ITaskItem>();
+
+    private static string[] Names(ITaskItem item, string metadata)
+    {
+        return item.GetMetadata(metadata)
+            .Split([';'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(name => name.Trim())
+            .ToArray();
+    }
 
     private IReadOnlyList<RuntimeModuleData> PlanModules()
     {
@@ -68,10 +76,10 @@ public sealed class GenerateRuntimeConfiguration
                 ? level
                 : ModuleLevel.HighLevel,
             item.GetMetadata("Version").Trim('[', ']'),
-            item.GetMetadata("Dependencies")
-                .Split([';'], StringSplitOptions.RemoveEmptyEntries)
-                .Select(dependency => dependency.Trim())
-                .ToArray()));
+            Names(item, "Dependencies"))
+        {
+            After = Names(item, "After") // the order only
+        });
 
         IReadOnlyList<RuntimeModuleData> plan = RuntimeModulePlanner.Plan(catalog,
             Dependencies.Select(item => item.ItemSpec), out IReadOnlyList<string> unknown);

@@ -284,6 +284,20 @@ public class RuntimeModulePlannerTests
     }
 
     [Fact]
+    public void Plan_StartsAModuleAfterTheOnesItNames_WhenTheApplicationHasThem()
+    {
+        CatalogModule jobs = Module("Stellar.Jobs", ModuleLevel.CoreModule) with { After = ["Stellar.Logging"] };
+        CatalogModule[] catalog = [.. Catalog, jobs];
+
+        RuntimeModulePlanner.Plan(catalog, ["Stellar.Jobs", "Stellar.Logging"], out _)
+            .Select(module => module.Id).Should().Equal("Stellar.Logging", "Stellar.Jobs");
+
+        RuntimeModulePlanner.Plan(catalog, ["Stellar.Jobs"], out IReadOnlyList<string> unknown)
+            .Select(module => module.Id).Should().Equal(["Stellar.Jobs"], "After brings no module in");
+        unknown.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Plan_ReportsUnknownModules()
     {
         RuntimeModulePlanner.Plan(Catalog, ["Stellar.Graphic", "Stellar.Missing"], out IReadOnlyList<string> unknown);

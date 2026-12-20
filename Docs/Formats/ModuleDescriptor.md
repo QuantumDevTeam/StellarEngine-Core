@@ -13,7 +13,8 @@ is `Shared/Schemas/stellar.module.schema.json`, published on the site of the cor
   "Version": "0.8.0",
   "Level": "CoreModule",
   "Description": "Logging for the engine and its modules",
-  "Dependencies": ["Stellar.FileSystem"]
+  "Dependencies": [],
+  "After": ["Stellar.FileSystem"]
 }
 ```
 
@@ -30,9 +31,24 @@ Only `Id` is required. A module needs exactly as much description as it differs 
 | `TestProjects` | every `.csproj` and `.vcxproj` under `tests` | The test projects |
 | `Repository` | | Where the sources come from. It becomes the package project URL |
 | `Dependencies` | `[]` | The modules this one depends on. `Stellar.Kernel` and `Stellar.Core` are implicit |
+| `After` | `[]` | The modules this one starts after, when they are there, see [below](#dependencies-and-after) |
 
 Paths are relative to the module folder. An entry of the [manifest](EngineManifest.md) may replace any field for one
 installation.
+
+## `Dependencies` and `After`
+
+| | `Dependencies` | `After` |
+|---|---|---|
+| Says | It does not work without them | It starts after them, if they are there |
+| A reference in the build | yes | no |
+| Brought into a game with it | yes | no |
+| A missing one | an error | skipped |
+| Levels | strictly lower | the same or lower |
+
+Modules of one level never depend on each other, they meet through the services of the Kernel. `After` gives them an
+order all the same: the job system starts after the logging system, so it has a logger to tell its problems to, and
+works without one.
 
 ## The folder of a module
 
