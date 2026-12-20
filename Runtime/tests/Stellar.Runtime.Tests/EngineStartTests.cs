@@ -1,9 +1,13 @@
 using System.Collections.Concurrent;
+using System.Reflection;
 
+using Stellar.Kernel;
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.EntryPoint;
+using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Modules;
+using Stellar.Kernel.Services;
 using Stellar.Runtime.Diagnostics;
 using Stellar.Runtime.Hosting;
 using Stellar.Runtime.Lifecycle;
@@ -34,15 +38,77 @@ public sealed class EngineStartTests
         return new LoadedModule(data, entryPoint.Assembly, entryPoint);
     }
 
-    private static async Task Start(params LoadedModule[] modules)
+    private static async Task Start(IServiceCatalog? services, params LoadedModule[] modules)
     {
         using var dispatcher = new MainThreadDispatcher();
         using var control = new EngineControl();
         var launch = new RuntimeLaunch("Tests", ["--stellar:ModuleInitializationParallelism=4"]);
-        var context = new RuntimeContext(launch, new RuntimeLog(fallback: new StringWriter()), dispatcher, control);
+        var context = new RuntimeContext(launch, new RuntimeLog(fallback: new StringWriter()), dispatcher, control)
+        {
+            Services = services
+        };
         foreach (LoadedModule module in modules) context.Modules.Add(module);
 
         await new EngineStartStage().StartAsync(context);
+    }
+
+    private static Task Start(params LoadedModule[] modules)
+    {
+        return Start(null, modules);
+    }
+
+    private static IServiceCatalog With(IJobSystem system)
+    {
+        IServiceCatalog services = DispatchProxy.Create<IServiceCatalog, ModuleStarterTests.Services>();
+        services.Set(system);
+        return services;
+    }
+
+    [Fact]
+    public async Task WithAJobSystem_EveryModuleIsAJob_AndKeepsTheOrder()
+    {
+        (IJobSystem system, FakeJobSystem fake) = FakeJobSystem.Create();
+
+        await Start(With(system), Module(typeof(Slow)), Module(typeof(Quick), nameof(Slow), "Nobody"));
+
+        fake.Scheduled.Should().Be(2);
+        Events.Should().Equal("Slow started", "Quick started");
+    }
+
+    [Fact]
+    public async Task WithAJobSystem_ModulesThatNameNobody_StartSideBySide()
+    {
+        (IJobSystem system, FakeJobSystem fake) = FakeJobSystem.Create();
+
+        await Start(With(system), Module(typeof(Left)), Module(typeof(Right)));
+
+        fake.Scheduled.Should().Be(2);
+        Events.Should().BeEquivalentTo("Left met", "Right met");
+    }
+
+    [Fact]
+    public async Task WithAJobSystem_AFailureIsTold_AndWhoWaitsForItDoesNotStart()
+    {
+        (IJobSystem system, FakeJobSystem fake) = FakeJobSystem.Create();
+        Func<Task> start = () =>
+            Start(With(system), Module(typeof(Broken)), Module(typeof(Quick), nameof(Broken)));
+
+        await start.Should().ThrowAsync<ModuleLoadException>().WithMessage("*Broken*returned 1*");
+        fake.Scheduled.Should().Be(2);
+        Events.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AStartCancelledByTheJobSystem_NamesTheModule()
+    {
+        var job = new ModuleStartJob(null!, Module(typeof(Quick)), []);
+
+        job.OnEnded(new JobState(Identifier.New(), JobStatus.Completed));
+        job.Ready.IsCompleted.Should().BeFalse("another job ended");
+
+        job.OnEnded(new JobState(job.UID, JobStatus.Cancelled, JobCancelReasons.Reset));
+        Func<Task> ready = () => job.Ready;
+        await ready.Should().ThrowAsync<ModuleLoadException>().WithMessage("The module Quick did not start*Reset*");
     }
 
     [Fact]

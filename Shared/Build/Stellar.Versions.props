@@ -12,7 +12,7 @@
         <!-- Components of this repository -->
         <StellarKernelVersion>0.11.1</StellarKernelVersion>
         <StellarCoreVersion>0.10.1</StellarCoreVersion>
-        <StellarRuntimeVersion>0.11.0</StellarRuntimeVersion>
+        <StellarRuntimeVersion>0.11.1</StellarRuntimeVersion>
         <StellarToolsVersion>0.3.5</StellarToolsVersion>
         <StellarSdkVersion>0.4.4</StellarSdkVersion>
         <StellarCliVersion>0.2.6</StellarCliVersion>
