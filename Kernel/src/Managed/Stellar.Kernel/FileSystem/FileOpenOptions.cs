@@ -35,7 +35,8 @@ public enum FileOpenFlags
 public readonly record struct FileOpenOptions(
     FileMode Mode,
     FileAccess Access,
-    FileOpenFlags Flags = FileOpenFlags.None)
+    FileOpenFlags Flags = FileOpenFlags.None
+)
 {
     /// <summary>
     /// Gets whether these options change the file.

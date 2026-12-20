@@ -12,6 +12,8 @@ using Stellar.Runtime.Loop;
 using Stellar.Runtime.Threading;
 using Stellar.Runtime.Timing;
 
+using ITimer = Stellar.Kernel.Timing.ITimer;
+
 namespace Stellar.Runtime.Tests;
 
 public sealed class MainLoopTests : IDisposable
@@ -44,7 +46,7 @@ public sealed class MainLoopTests : IDisposable
 
     private void Frames(params double[] times)
     {
-        foreach (var time in times)
+        foreach (double time in times)
         {
             _source.Now = time;
             Loop.RunFrame(time);
@@ -60,23 +62,30 @@ public sealed class MainLoopTests : IDisposable
 
         using (Profiler.Attach(engine, session))
         using (EngineScope.Enter(engine))
+        {
             Frames(0, 0.5);
+        }
 
-        var events = session.Events;
-        var loop = ProfilerMarkers.Register("Loop.Main");
-        var update = ProfilerMarkers.Register("Loop.Update");
-        var participant = ProfilerMarkers.Register(typeof(Participant).FullName!);
+        IReadOnlyList<ProfilerEvent> events = session.Events;
+        int loop = ProfilerMarkers.Register("Loop.Main");
+        int update = ProfilerMarkers.Register("Loop.Update");
+        int participant = ProfilerMarkers.Register(typeof(Participant).FullName!);
 
-        events.Where(e => e.Kind == ProfilerEventKind.Frame).Select(e => (e.Marker, e.Value)).Should().Equal((loop, 0L), (loop, 1L));
-        events.Count(e => e.Kind == ProfilerEventKind.Begin).Should().Be(events.Count(e => e.Kind == ProfilerEventKind.End));
+        events.Where(e => e.Kind == ProfilerEventKind.Frame).Select(e => (e.Marker, e.Value)).Should()
+            .Equal((loop, 0L), (loop, 1L));
+        events.Count(e => e.Kind == ProfilerEventKind.Begin).Should()
+            .Be(events.Count(e => e.Kind == ProfilerEventKind.End));
         events.Should().Contain(e => e.Marker == update && e.Kind == ProfilerEventKind.Begin);
         events.Should().Contain(e => e.Marker == participant && e.Kind == ProfilerEventKind.Begin);
         events.Should().Contain(e => ProfilerMarkers.NameOf(e.Marker) == "Memory.AllocatedInFrame");
 
         // Not recorded any more: nothing is written
-        var count = events.Count;
+        int count = events.Count;
         using (EngineScope.Enter(engine))
+        {
             Frames(1);
+        }
+
         session.Events.Should().HaveCount(count);
     }
 
@@ -110,7 +119,7 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void AParticipantOfNoPhase_IsRejected()
     {
-        var action = () => Loop.Add(new NotAParticipant());
+        Action action = () => Loop.Add(new NotAParticipant());
 
         action.Should().Throw<ArgumentException>().WithMessage("*no phase*");
     }
@@ -153,7 +162,7 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void APausedLoop_SkipsThePhases_ButRunsPostedWork()
     {
-        var ran = 0;
+        int ran = 0;
         Loop.Add(new Participant("a", _calls));
         Loop.Pause();
         _dispatcher.Post(() => ran++);
@@ -168,7 +177,7 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void APausedClock_StopsItsParticipants_AndNobodyElse()
     {
-        var simulation = _time.CreateClock("Simulation", scale: 0.5);
+        IClock simulation = _time.CreateClock("Simulation", scale: 0.5);
         Loop.Add(new Participant("world", _calls, Phases.Update), simulation);
         Loop.Add(new Participant("hud", _calls, Phases.Update));
 
@@ -190,7 +199,7 @@ public sealed class MainLoopTests : IDisposable
     public void FixedSteps_FollowTheClock_AndAreCapped()
     {
         _time.EngineClock.FixedStep = 0.125;
-        var steps = new List<double>();
+        List<double> steps = new();
         Loop.Add(new Participant("physics", _calls, Phases.Fixed) { OnFixed = delta => steps.Add(delta) });
 
         Frames(0);
@@ -207,11 +216,11 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void Timers_RunWhenTheirClockIsDue_AndAPausedClockHoldsThem()
     {
-        var simulation = _time.CreateClock("Simulation");
-        var once = 0;
-        var repeated = 0;
+        IClock simulation = _time.CreateClock("Simulation");
+        int once = 0;
+        int repeated = 0;
         Loop.Schedule(1, () => once++);
-        var timer = Loop.Schedule(1, () => repeated++, simulation, 1);
+        ITimer timer = Loop.Schedule(1, () => repeated++, simulation, 1);
 
         Frames(0, 0.5);
         once.Should().Be(0);
@@ -238,7 +247,7 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void AnAttachedLoop_RunsAFrameAtTheEndOfEachFrameOfItsHost()
     {
-        var tools = _loops.Create(new MainLoopOptions { Name = "Tools", MaxDeltaTime = 0 });
+        IMainLoop tools = _loops.Create(new MainLoopOptions { Name = "Tools", MaxDeltaTime = 0 });
         tools.Add(new Participant("tool", _calls, Phases.Update));
         Loop.Add(new Participant("main", _calls, Phases.Update));
 
@@ -256,10 +265,10 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void ADedicatedLoop_RunsOnItsOwnThread_UntilTheLoopsStop()
     {
-        var threads = new HashSet<int>();
+        HashSet<int> threads = new();
         var loops = new MainLoops(new MainLoopOptions { Name = "Main" }, new TimeSystem(), _dispatcher, _catcher,
             _control);
-        var worker = loops.Create(new MainLoopOptions
+        IMainLoop worker = loops.Create(new MainLoopOptions
             { Name = "Streaming", Threading = MainLoopThreading.Dedicated, TargetFrameRate = 200 });
         worker.Add(new Participant("stream", [], Phases.Update)
         {
@@ -305,7 +314,7 @@ public sealed class MainLoopTests : IDisposable
         var loops = new MainLoops(new MainLoopOptions { Name = "Main", TargetFrameRate = 50 }, new TimeSystem(),
             _dispatcher, _catcher, _control);
         loops.PrimaryLoop.MaxFrames = 5;
-        var posted = 0;
+        int posted = 0;
         loops.PrimaryLoop.Add(new Participant("a", _calls, Phases.Update)
         {
             OnUpdate = frame =>
@@ -326,10 +335,10 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public async Task Dispatcher_InvokeAsync_FromAnotherThread_RunsOnTheMainThread()
     {
-        var mainThread = Environment.CurrentManagedThreadId;
-        var ranOn = 0;
+        int mainThread = Environment.CurrentManagedThreadId;
+        int ranOn = 0;
 
-        var invoked = Task.Run(() => _dispatcher.InvokeAsync(() => ranOn = Environment.CurrentManagedThreadId));
+        Task invoked = Task.Run(() => _dispatcher.InvokeAsync(() => ranOn = Environment.CurrentManagedThreadId));
 
         while (!invoked.IsCompleted)
         {
@@ -344,9 +353,9 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void Pump_BringsAwaitBackToTheMainThread()
     {
-        var mainThread = Environment.CurrentManagedThreadId;
+        int mainThread = Environment.CurrentManagedThreadId;
 
-        var after = MainThreadPump.Run(_dispatcher, _catcher, CatchLevel.MainLoop, async () =>
+        int after = MainThreadPump.Run(_dispatcher, _catcher, CatchLevel.MainLoop, async () =>
         {
             await Task.Delay(10);
             await Task.Run(() => { });
@@ -388,7 +397,8 @@ public sealed class MainLoopTests : IDisposable
 
         public IReadOnlyList<IMetaQuant> Metas => [];
 
-        public TMeta? FindMeta<TMeta>() where TMeta : class, IMetaQuant
+        public TMeta? FindMeta<TMeta>()
+            where TMeta : class, IMetaQuant
         {
             return null;
         }
@@ -407,7 +417,8 @@ public sealed class MainLoopTests : IDisposable
 
         public IReadOnlyList<IMetaQuant> Metas => [];
 
-        public TMeta? FindMeta<TMeta>() where TMeta : class, IMetaQuant
+        public TMeta? FindMeta<TMeta>()
+            where TMeta : class, IMetaQuant
         {
             return null;
         }
@@ -470,13 +481,19 @@ public sealed class MainLoopTests : IDisposable
         {
             get
             {
-                lock (_events) return _events.ToArray();
+                lock (_events)
+                {
+                    return _events.ToArray();
+                }
             }
         }
 
         public void Write(in ProfilerEvent profilerEvent)
         {
-            lock (_events) _events.Add(profilerEvent);
+            lock (_events)
+            {
+                _events.Add(profilerEvent);
+            }
         }
     }
 
@@ -493,6 +510,6 @@ public sealed class MainLoopTests : IDisposable
 
         public Stellar.Kernel.Threading.IMainThreadDispatcher Dispatcher => throw new NotSupportedException();
 
-        public Stellar.Kernel.Services.IServiceCatalog? Services => null;
+        public Kernel.Services.IServiceCatalog? Services => null;
     }
 }

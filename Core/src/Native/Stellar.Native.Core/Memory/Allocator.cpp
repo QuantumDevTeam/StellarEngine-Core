@@ -109,7 +109,7 @@ namespace Stellar::Native::Core::Memory
 
     Ptr<Allocator> Allocator::Create() noexcept
     {
-        return new (std::nothrow) Allocator();
+        return new(std::nothrow) Allocator();
     }
 
     void Allocator::Acquire() noexcept
@@ -195,9 +195,7 @@ namespace Stellar::Native::Core::Memory
 
         auto peak = Atomic(_peakBytes);
         int64_t seen = peak.load(std::memory_order_relaxed);
-        while (now > seen && !peak.compare_exchange_weak(seen, now, std::memory_order_relaxed))
-        {
-        }
+        while (now > seen && !peak.compare_exchange_weak(seen, now, std::memory_order_relaxed)) {}
     }
 
     Link<const StellarMemoryApi> Allocator::Api() noexcept

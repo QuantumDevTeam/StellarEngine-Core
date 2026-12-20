@@ -48,7 +48,7 @@ public abstract class Quant<TMeta>
         if (_meta is TMeta2 primary) return primary;
         if (Volatile.Read(ref _metas) is not { } metas) return null;
 
-        for (var i = 1; i < metas.Length; i++)
+        for (int i = 1; i < metas.Length; i++)
             if (metas[i] is TMeta2 typed)
                 return typed;
 
@@ -66,7 +66,7 @@ public abstract class Quant<TMeta>
 
         while (true)
         {
-            var current = AllMetas();
+            IMetaQuant[] current = AllMetas();
             if (Array.IndexOf(current, meta) >= 0) return false;
             if (Interlocked.CompareExchange(ref _metas, [.. current, meta], current) == current) return true;
         }
@@ -85,8 +85,8 @@ public abstract class Quant<TMeta>
 
         while (true)
         {
-            var current = AllMetas();
-            var index = Array.IndexOf(current, meta);
+            IMetaQuant[] current = AllMetas();
+            int index = Array.IndexOf(current, meta);
             if (index < 0) return false;
 
             IMetaQuant[] next = [.. current.AsSpan(0, index), .. current.AsSpan(index + 1)];

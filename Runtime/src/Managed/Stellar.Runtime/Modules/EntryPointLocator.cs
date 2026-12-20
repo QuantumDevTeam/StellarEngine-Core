@@ -1,4 +1,5 @@
 using System.Reflection;
+
 using Stellar.Kernel.EntryPoint;
 
 namespace Stellar.Runtime.Modules;
@@ -20,12 +21,12 @@ public static class EntryPointLocator
     /// </exception>
     public static Type? Find(Assembly assembly, string? typeName = null)
     {
-        var moduleName = assembly.GetName().Name;
+        string? moduleName = assembly.GetName().Name;
 
         if (!string.IsNullOrEmpty(typeName))
         {
-            var type = assembly.GetType(typeName, false)
-                       ?? throw new ModuleLoadException($"{moduleName} has no class {typeName}");
+            Type type = assembly.GetType(typeName, false)
+                        ?? throw new ModuleLoadException($"{moduleName} has no class {typeName}");
 
             return IsEntryPoint(type)
                 ? type
@@ -33,7 +34,7 @@ public static class EntryPointLocator
                     $"{typeName} is not an entry point: it must derive from {nameof(StellarEntryPoint)}");
         }
 
-        var marked = LoadableTypes(assembly)
+        List<Type> marked = LoadableTypes(assembly)
             .Where(type => type.IsDefined(typeof(StellarEntryPointAttribute), false) && IsEntryPoint(type))
             .ToList();
 

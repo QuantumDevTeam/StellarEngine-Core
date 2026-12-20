@@ -3,9 +3,14 @@
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+
 using Microsoft.Build.Framework;
+
+using Stellar.Kernel.Configuration;
+using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Modules;
 using Stellar.Tools.Build;
 using Stellar.Tools.Environment;
@@ -55,20 +60,23 @@ public sealed class GenerateRuntimeConfiguration
     /// <summary>Gets or sets the modules the project depends on directly: <c>@(StellarDependency)</c>.</summary>
     public ITaskItem[] Dependencies { get; set; } = Array.Empty<ITaskItem>();
 
-    private System.Collections.Generic.IReadOnlyList<Kernel.Configuration.Modules.RuntimeModuleData> PlanModules()
+    private IReadOnlyList<RuntimeModuleData> PlanModules()
     {
-        var catalog = Modules.Select(item => new CatalogModule(
+        IEnumerable<CatalogModule> catalog = Modules.Select(item => new CatalogModule(
             item.ItemSpec,
-            Enum.TryParse<ModuleLevel>(item.GetMetadata("Level"), out var level) ? level : ModuleLevel.HighLevel,
+            Enum.TryParse<ModuleLevel>(item.GetMetadata("Level"), out ModuleLevel level)
+                ? level
+                : ModuleLevel.HighLevel,
             item.GetMetadata("Version").Trim('[', ']'),
             item.GetMetadata("Dependencies")
                 .Split([';'], StringSplitOptions.RemoveEmptyEntries)
                 .Select(dependency => dependency.Trim())
                 .ToArray()));
 
-        var plan = RuntimeModulePlanner.Plan(catalog, Dependencies.Select(item => item.ItemSpec), out var unknown);
+        IReadOnlyList<RuntimeModuleData> plan = RuntimeModulePlanner.Plan(catalog,
+            Dependencies.Select(item => item.ItemSpec), out IReadOnlyList<string> unknown);
 
-        foreach (var module in unknown)
+        foreach (string module in unknown)
             Log.LogWarning($"The module {module} is not in the catalog: the runtime will not load it");
 
         return plan;
@@ -77,9 +85,10 @@ public sealed class GenerateRuntimeConfiguration
     /// <inheritdoc/>
     protected override void Run()
     {
-        var project = StellarProject.Load(ConfigurationFile);
+        StellarProject project = StellarProject.Load(ConfigurationFile);
 
-        var configuration = RuntimeConfigurationBuilder.Build(project, ProjectFileResolver.Resolve(project),
+        RuntimeConfiguration configuration = RuntimeConfigurationBuilder.Build(project,
+            ProjectFileResolver.Resolve(project),
             new RuntimeConfigurationInput
             {
                 AssemblyName = AssemblyName,

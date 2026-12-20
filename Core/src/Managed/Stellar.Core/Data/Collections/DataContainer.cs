@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
+
 using Stellar.Core.Data.Registry;
 using Stellar.Core.Quantization;
 using Stellar.Kernel.Data.Collections;
@@ -92,7 +93,7 @@ public abstract class DataContainer<TKey, TValue>
     /// <inheritdoc/>
     public TValue Get(TKey key)
     {
-        return Items.TryGet(key, out var value)
+        return Items.TryGet(key, out TValue? value)
             ? value
             : throw new KeyNotFoundException($"{key} is not in {GetType().Name} {UID}");
     }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.Timing;

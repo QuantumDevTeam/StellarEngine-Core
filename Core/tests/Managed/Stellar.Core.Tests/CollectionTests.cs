@@ -11,8 +11,8 @@ public class ConcurrentListTests
     [Fact]
     public void AList_KeepsOrder_AndTellsEveryChange()
     {
-        var list = new ConcurrentList<string>(["a", "c"]);
-        var changes = new List<CollectionChange<string>>();
+        ConcurrentList<string> list = new(["a", "c"]);
+        List<CollectionChange<string>> changes = new();
         list.Changed += changes.Add;
 
         list.Insert(1, "b");
@@ -29,23 +29,23 @@ public class ConcurrentListTests
     [Fact]
     public void Slices_CountFromTheEnd_AsInPython()
     {
-        var list = new ConcurrentList<int>([0, 1, 2, 3, 4]);
+        ConcurrentList<int> list = new([0, 1, 2, 3, 4]);
 
         list.Slice(-2).Should().Equal(3, 4);
         list.Slice(1, -1).Should().Equal(1, 2, 3);
         list.Slice(4, 2).Should().BeEmpty();
-        list.TryPop(out var last).Should().BeTrue();
+        list.TryPop(out int last).Should().BeTrue();
         last.Should().Be(4);
     }
 
     [Fact]
     public void AnEnumeration_SeesTheListAsItWas()
     {
-        var list = new ConcurrentList<int>([1, 2, 3]);
-        var span = list.AsSpan();
-        var seen = new List<int>();
+        ConcurrentList<int> list = new([1, 2, 3]);
+        ReadOnlySpan<int> span = list.AsSpan();
+        List<int> seen = new();
 
-        foreach (var item in list)
+        foreach (int item in list)
         {
             seen.Add(item);
             list.Add(item * 10);
@@ -59,7 +59,7 @@ public class ConcurrentListTests
     [Fact]
     public void ConcurrentWriters_LoseNothing()
     {
-        var list = new ConcurrentList<int>();
+        ConcurrentList<int> list = new();
 
         Parallel.For(0, 1000, list.Add);
 
@@ -73,8 +73,8 @@ public class ConcurrentSetTests
     [Fact]
     public void ASet_HoldsEachItemOnce()
     {
-        var set = new ConcurrentSet<string>(comparer: StringComparer.OrdinalIgnoreCase);
-        var changes = new List<CollectionChange<string>>();
+        ConcurrentSet<string> set = new(comparer: StringComparer.OrdinalIgnoreCase);
+        List<CollectionChange<string>> changes = new();
         set.Changed += changes.Add;
 
         set.Add("Player").Should().BeTrue();
@@ -88,7 +88,7 @@ public class ConcurrentSetTests
     [Fact]
     public void SetOperations_MakeNewSets()
     {
-        var set = new ConcurrentSet<int>([1, 2, 3]);
+        ConcurrentSet<int> set = new([1, 2, 3]);
 
         set.Union([3, 4]).Should().BeEquivalentTo([1, 2, 3, 4]);
         set.Intersect([2, 3, 9]).Should().BeEquivalentTo([2, 3]);
@@ -100,9 +100,9 @@ public class ConcurrentSetTests
     [Fact]
     public void TheSnapshot_IsSharedUntilTheSetChanges()
     {
-        var set = new ConcurrentSet<int>([1, 2]);
+        ConcurrentSet<int> set = new([1, 2]);
 
-        var first = set.Snapshot;
+        IReadOnlyList<int> first = set.Snapshot;
         set.Snapshot.Should().BeSameAs(first);
 
         set.Add(3);
@@ -115,18 +115,19 @@ public class ConcurrentMapTests
     [Fact]
     public void AMap_TellsWhatWasReplaced()
     {
-        var map = new ConcurrentMap<string, int>();
-        var changes = new List<MapChange<string, int>>();
+        ConcurrentMap<string, int> map = new();
+        List<MapChange<string, int>> changes = new();
         map.Changed += changes.Add;
 
         map.Set("hp", 10);
         map.Set("hp", 7);
         map.GetOrAdd("mp", _ => 5).Should().Be(5);
         map.GetOrAdd("mp", _ => 99).Should().Be(5);
-        map.TryRemove("hp", out var removed).Should().BeTrue();
+        map.TryRemove("hp", out int removed).Should().BeTrue();
 
         removed.Should().Be(7);
-        changes.Select(c => c.Kind).Should().Equal(ChangeKind.Added, ChangeKind.Replaced, ChangeKind.Added, ChangeKind.Removed);
+        changes.Select(c => c.Kind).Should()
+            .Equal(ChangeKind.Added, ChangeKind.Replaced, ChangeKind.Added, ChangeKind.Removed);
         changes[1].OldValue.Should().Be(10);
         map.Invoking(m => m.Get("hp")).Should().Throw<KeyNotFoundException>();
     }
@@ -134,7 +135,7 @@ public class ConcurrentMapTests
     [Fact]
     public void ConcurrentWriters_LoseNothing()
     {
-        var map = new ConcurrentMap<int, int>();
+        ConcurrentMap<int, int> map = new();
 
         Parallel.For(0, 2000, i =>
         {
@@ -149,12 +150,12 @@ public class ConcurrentMapTests
     [Fact]
     public void KeysAndValues_AreSharedUntilTheMapChanges()
     {
-        var map = new ConcurrentMap<string, int>();
+        ConcurrentMap<string, int> map = new();
         map.Set("a", 1);
         map.Set("b", 2);
 
-        var keys = map.Keys;
-        var values = map.Values;
+        IReadOnlyCollection<string> keys = map.Keys;
+        IReadOnlyCollection<int> values = map.Values;
         map.Keys.Should().BeSameAs(keys);
         map.Values.Should().BeSameAs(values);
         keys.Should().BeEquivalentTo(["a", "b"]);
@@ -168,13 +169,13 @@ public class ConcurrentMapTests
     [Fact]
     public void AKeyThatCannotBeHeld_HasNoValue()
     {
-        var plain = new ConcurrentMap<string, int>();
+        ConcurrentMap<string, int> plain = new();
         plain.ContainsKey(null!).Should().BeFalse();
 
         var names = new LowerCaseMap();
         names.Set("Hero", 1);
 
-        names.TryGet("HERO", out var value).Should().BeTrue();
+        names.TryGet("HERO", out int value).Should().BeTrue();
         value.Should().Be(1);
         names.ContainsKey("").Should().BeFalse();
         names.Invoking(map => map.Set("", 2)).Should().Throw<ArgumentException>();
@@ -185,7 +186,9 @@ public class ConcurrentMapTests
     {
         protected override string NormalizeKey(string key)
         {
-            return string.IsNullOrEmpty(key) ? throw new ArgumentException("No name", nameof(key)) : key.ToLowerInvariant();
+            return string.IsNullOrEmpty(key)
+                ? throw new ArgumentException("No name", nameof(key))
+                : key.ToLowerInvariant();
         }
     }
 }
@@ -202,7 +205,7 @@ public class DataContainerTests
     [Fact]
     public void AContainer_IsRegistered_AndDisposeTakesItOut()
     {
-        var table = new Table<Actor>();
+        Table<Actor> table = new();
 
         CoreEngine.Current.Registry.DataContainers.Get<Table<Actor>>(table.UID).Should().BeSameAs(table);
 
@@ -214,7 +217,7 @@ public class DataContainerTests
     [Fact]
     public void ATable_HoldsObjectsByIdentifier_AndFindsThemAsWhatTheyAre()
     {
-        using var table = new Table<Actor>();
+        using Table<Actor> table = new();
         var player = new Player();
         var actor = new Actor();
 
@@ -234,7 +237,7 @@ public class DataContainerTests
     public void ASealedTable_NeverChanges()
     {
         var player = new Player();
-        using var table = new Table<Actor>([player]);
+        using Table<Actor> table = new([player]);
 
         table.Seal();
 
@@ -248,9 +251,9 @@ public class DataContainerTests
     [Fact]
     public void ARoster_FindsThroughItsBranches_AndNeverHoldsItself()
     {
-        using var players = new Roster<Actor>();
-        var team = players.NewBranch();
-        var squad = team.NewBranch();
+        using Roster<Actor> players = new();
+        Roster<Actor> team = players.NewBranch();
+        Roster<Actor> squad = team.NewBranch();
         var player = new Player();
         squad.Add(player);
 
@@ -271,7 +274,7 @@ public class DataContainerTests
     [Fact]
     public void TheWayFromARosterToAPlayer_GoesThroughTheRegistry()
     {
-        using var roster = new Roster<Actor>();
+        using Roster<Actor> roster = new();
         var player = new Player();
         roster.Add(player);
 
@@ -283,7 +286,7 @@ public class DataContainerTests
     [Fact]
     public void ADataTable_HoldsRowsByName()
     {
-        using var units = new DataTable<UnitStats>([new("archer", new UnitStats(10, 3))]);
+        using DataTable<UnitStats> units = new([new KeyValuePair<string, UnitStats>("archer", new UnitStats(10, 3))]);
 
         units.Add("knight", new UnitStats(30, 1)).Should().BeTrue();
         units.Get("archer").Speed.Should().Be(3);

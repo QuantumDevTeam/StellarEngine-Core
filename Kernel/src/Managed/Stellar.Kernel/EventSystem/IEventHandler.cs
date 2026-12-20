@@ -1,4 +1,5 @@
 using System;
+
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.EventSystem;
@@ -34,7 +35,7 @@ public interface IEventHandler
         where TEvent : struct, IEvent
         where TContext : IEventContext<TEvent>, allows ref struct
     {
-        foreach (var @event in events)
+        foreach (TEvent @event in events)
         {
             context.Event = @event;
             Handle<TContext, TEvent>(in context);

@@ -30,7 +30,8 @@ public sealed class ConcurrentSet<T>
         _items = new ConcurrentDictionary<T, byte>(Comparer);
         _snapshot = new SnapshotCache<T>(() => _items.Keys.ToArray());
         if (items is not null)
-            foreach (var item in items) _items.TryAdd(item, 0);
+            foreach (T item in items)
+                _items.TryAdd(item, 0);
     }
 
     /// <summary>
@@ -73,8 +74,8 @@ public sealed class ConcurrentSet<T>
     public int AddRange(IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        var added = 0;
-        foreach (var item in items)
+        int added = 0;
+        foreach (T item in items)
             if (Add(item))
                 added++;
         return added;
@@ -135,7 +136,7 @@ public sealed class ConcurrentSet<T>
     public ConcurrentSet<T> Intersect(IEnumerable<T> other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        var others = other.ToHashSet(Comparer);
+        HashSet<T> others = other.ToHashSet(Comparer);
         return new ConcurrentSet<T>(Snapshot.Where(others.Contains), Comparer);
     }
 
@@ -147,7 +148,7 @@ public sealed class ConcurrentSet<T>
     public ConcurrentSet<T> Except(IEnumerable<T> other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        var others = other.ToHashSet(Comparer);
+        HashSet<T> others = other.ToHashSet(Comparer);
         return new ConcurrentSet<T>(Snapshot.Where(item => !others.Contains(item)), Comparer);
     }
 

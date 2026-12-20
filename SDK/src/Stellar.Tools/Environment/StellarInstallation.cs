@@ -125,7 +125,7 @@ public sealed class StellarInstallation
     /// <returns>The installation, or <c>null</c> if there is none.</returns>
     public static StellarInstallation? TryLocate(string? startDirectory = null, InstallationRegistry? registry = null)
     {
-        var fromVariable = System.Environment.GetEnvironmentVariable(EnvironmentVariable);
+        string? fromVariable = System.Environment.GetEnvironmentVariable(EnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(fromVariable))
             return new StellarInstallation(fromVariable!);
 

@@ -1,5 +1,6 @@
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Lifecycle;
+using Stellar.Kernel.Timing;
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Lifecycle;
 using Stellar.Runtime.Threading;
@@ -35,8 +36,10 @@ public sealed class MainLoops
     /// <param name="dispatcher">The dispatcher of the main thread.</param>
     /// <param name="catcher">Catches what the participants of every loop throw.</param>
     /// <param name="control">The control of the engine.</param>
-    public MainLoops(MainLoopOptions primary, TimeSystem time, MainThreadDispatcher dispatcher, Catcher catcher,
-        EngineControl control)
+    public MainLoops(
+        MainLoopOptions primary, TimeSystem time, MainThreadDispatcher dispatcher, Catcher catcher,
+        EngineControl control
+    )
     {
         _time = time;
         _catcher = catcher;
@@ -79,12 +82,12 @@ public sealed class MainLoops
             if (_loops.Exists(loop => loop.Name == options.Name))
                 throw new ArgumentException($"There is a loop named {options.Name} already", nameof(options));
 
-            var clock = options.Clock ?? _time.CreateClock(options.Name);
+            IClock clock = options.Clock ?? _time.CreateClock(options.Name);
             MainLoop loop;
 
             if (options.Threading == MainLoopThreading.Attached)
             {
-                var host = options.Host as MainLoop ?? PrimaryLoop;
+                MainLoop host = options.Host as MainLoop ?? PrimaryLoop;
                 if (!_loops.Contains(host))
                     throw new ArgumentException("The host loop belongs to another engine", nameof(options));
 
@@ -134,7 +137,7 @@ public sealed class MainLoops
                 return false;
 
             removed.RequestStop();
-            foreach (var host in _loops) host.Detach(removed);
+            foreach (MainLoop host in _loops) host.Detach(removed);
 
             _threads.Remove(removed, out thread);
             if (_ownClocks.Remove(removed)) _time.Remove(removed.Clock);
@@ -153,9 +156,9 @@ public sealed class MainLoops
         {
             _started = true;
 
-            foreach (var loop in _loops.Where(loop => !ReferenceEquals(loop, PrimaryLoop) &&
-                                                      loop.Options.Threading == MainLoopThreading.Dedicated &&
-                                                      !_threads.ContainsKey(loop)))
+            foreach (MainLoop loop in _loops.Where(loop => !ReferenceEquals(loop, PrimaryLoop) &&
+                                                           loop.Options.Threading == MainLoopThreading.Dedicated &&
+                                                           !_threads.ContainsKey(loop)))
                 StartThread(loop);
         }
     }
@@ -170,15 +173,15 @@ public sealed class MainLoops
         lock (_gate)
         {
             _stopped = true;
-            foreach (var loop in _loops)
+            foreach (MainLoop loop in _loops)
                 if (!loop.IsPrimary)
                     loop.RequestStop();
             threads = _threads.Values.ToList();
             _threads.Clear();
         }
 
-        foreach (var thread in threads) thread.Join();
-        foreach (var loop in Loops.OfType<MainLoop>()) loop.MarkStopped();
+        foreach (Thread thread in threads) thread.Join();
+        foreach (MainLoop loop in Loops.OfType<MainLoop>()) loop.MarkStopped();
     }
 
     private void StartThread(MainLoop loop)
@@ -199,7 +202,7 @@ public sealed class MainLoops
         dispatcher.Bind();
         SynchronizationContext.SetSynchronizationContext(new MainThreadSynchronizationContext(dispatcher));
 
-        var failure = _catcher.Guard(loop.Run, $"the loop {loop.Name}");
+        Failure? failure = _catcher.Guard(loop.Run, $"the loop {loop.Name}");
         if (failure is not null) _control.RequestStop(failure);
     }
 }

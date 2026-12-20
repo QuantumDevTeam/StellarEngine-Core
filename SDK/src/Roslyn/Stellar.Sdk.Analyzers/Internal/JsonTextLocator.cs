@@ -16,14 +16,14 @@ internal static class JsonTextLocator
     /// </summary>
     public static Location FindValueLocation(SourceText sourceText, string filePath, string jsonKey)
     {
-        var content = sourceText.ToString();
-        var searchKey = $"\"{jsonKey}\"";
+        string content = sourceText.ToString();
+        string searchKey = $"\"{jsonKey}\"";
 
-        var keyIndex = content.IndexOf(searchKey, System.StringComparison.Ordinal);
+        int keyIndex = content.IndexOf(searchKey, System.StringComparison.Ordinal);
         if (keyIndex < 0) return Location.None;
 
         // Skip past the key token itself
-        var pos = keyIndex + searchKey.Length;
+        int pos = keyIndex + searchKey.Length;
 
         // Skip whitespace and the colon separator
         pos = SkipWhitespace(content, pos);
@@ -40,7 +40,7 @@ internal static class JsonTextLocator
         {
             // String value — include the quotes so the whole token is underlined.
             valueStart = pos;
-            var closingQuote = FindClosingQuote(content, pos + 1);
+            int closingQuote = FindClosingQuote(content, pos + 1);
             if (closingQuote < 0) return Location.None;
             valueEnd = closingQuote + 1; // exclusive
         }
@@ -60,8 +60,8 @@ internal static class JsonTextLocator
 
         if (valueEnd <= valueStart) return Location.None;
 
-        var span = TextSpan.FromBounds(valueStart, valueEnd);
-        var lineSpan = sourceText.Lines.GetLinePositionSpan(span);
+        TextSpan span = TextSpan.FromBounds(valueStart, valueEnd);
+        LinePositionSpan lineSpan = sourceText.Lines.GetLinePositionSpan(span);
 
         return Location.Create(filePath, span, lineSpan);
     }

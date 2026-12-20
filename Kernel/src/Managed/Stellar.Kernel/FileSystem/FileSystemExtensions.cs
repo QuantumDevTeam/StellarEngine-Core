@@ -39,15 +39,18 @@ public static class FileSystemExtensions
     }
 
     /// <inheritdoc cref="IDomain.Exists"/>
-    public static bool Exists(this IFileSystem fileSystem, FilePath path) =>
-        !path.IsEmpty && fileSystem.Domains.TryGet(path.Domain, out var domain) && domain.Exists(path.Value);
+    public static bool Exists(this IFileSystem fileSystem, FilePath path)
+    {
+        return !path.IsEmpty && fileSystem.Domains.TryGet(path.Domain, out IDomain? domain) &&
+               domain.Exists(path.Value);
+    }
 
     /// <inheritdoc cref="IDomain.TryGetEntry"/>
     public static bool TryGetEntry(this IFileSystem fileSystem, FilePath path, out FileEntry entry)
     {
         entry = default;
         return !path.IsEmpty
-               && fileSystem.Domains.TryGet(path.Domain, out var domain)
+               && fileSystem.Domains.TryGet(path.Domain, out IDomain? domain)
                && domain.TryGetEntry(path.Value, out entry);
     }
 
@@ -58,19 +61,27 @@ public static class FileSystemExtensions
     /// <param name="path">The path.</param>
     /// <returns>The entry.</returns>
     /// <exception cref="FileNotFoundException">Thrown if there is nothing at <paramref name="path"/>.</exception>
-    public static FileEntry GetEntry(this IFileSystem fileSystem, FilePath path) =>
-        fileSystem.GetDomain(path).TryGetEntry(path.Value, out var entry)
+    public static FileEntry GetEntry(this IFileSystem fileSystem, FilePath path)
+    {
+        return fileSystem.GetDomain(path).TryGetEntry(path.Value, out FileEntry entry)
             ? entry
             : throw new FileNotFoundException($"Nothing at '{path}'", path.ToString());
+    }
 
     /// <inheritdoc cref="IDomain.Enumerate"/>
-    public static IEnumerable<FileEntry> Enumerate(this IFileSystem fileSystem, FilePath directory,
-        string pattern = "*", bool recursive = false) =>
-        fileSystem.GetDomain(directory).Enumerate(directory.Value, pattern, recursive);
+    public static IEnumerable<FileEntry> Enumerate(
+        this IFileSystem fileSystem, FilePath directory,
+        string pattern = "*", bool recursive = false
+    )
+    {
+        return fileSystem.GetDomain(directory).Enumerate(directory.Value, pattern, recursive);
+    }
 
     /// <inheritdoc cref="IDomain.Open"/>
-    public static Stream Open(this IFileSystem fileSystem, FilePath path, FileOpenOptions options) =>
-        fileSystem.GetDomain(path).Open(path.Value, options);
+    public static Stream Open(this IFileSystem fileSystem, FilePath path, FileOpenOptions options)
+    {
+        return fileSystem.GetDomain(path).Open(path.Value, options);
+    }
 
     /// <summary>
     /// Opens a file that exists for reading.
@@ -78,34 +89,46 @@ public static class FileSystemExtensions
     /// <param name="fileSystem">The file system.</param>
     /// <param name="path">The path.</param>
     /// <returns>The stream; the caller closes it.</returns>
-    public static Stream OpenRead(this IFileSystem fileSystem, FilePath path) =>
-        fileSystem.GetDomain(path).Open(path.Value, FileOpenOptions.Read);
+    public static Stream OpenRead(this IFileSystem fileSystem, FilePath path)
+    {
+        return fileSystem.GetDomain(path).Open(path.Value, FileOpenOptions.Read);
+    }
 
     /// <inheritdoc cref="IDomain.OpenAsync"/>
-    public static ValueTask<Stream> OpenAsync(this IFileSystem fileSystem, FilePath path, FileOpenOptions options,
-        CancellationToken cancellationToken = default) =>
-        fileSystem.GetDomain(path).OpenAsync(path.Value, options, cancellationToken);
+    public static ValueTask<Stream> OpenAsync(
+        this IFileSystem fileSystem, FilePath path, FileOpenOptions options,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return fileSystem.GetDomain(path).OpenAsync(path.Value, options, cancellationToken);
+    }
 
     /// <inheritdoc cref="IDomain.OpenRandomAccess"/>
-    public static IRandomAccessFile OpenRandomAccess(this IFileSystem fileSystem, FilePath path) =>
-        fileSystem.GetDomain(path).OpenRandomAccess(path.Value);
+    public static IRandomAccessFile OpenRandomAccess(this IFileSystem fileSystem, FilePath path)
+    {
+        return fileSystem.GetDomain(path).OpenRandomAccess(path.Value);
+    }
 
     /// <inheritdoc cref="IDomain.TryGetMemory"/>
     public static bool TryGetMemory(this IFileSystem fileSystem, FilePath path, out ReadOnlyMemory<byte> data)
     {
         data = default;
         return !path.IsEmpty
-               && fileSystem.Domains.TryGet(path.Domain, out var domain)
+               && fileSystem.Domains.TryGet(path.Domain, out IDomain? domain)
                && domain.TryGetMemory(path.Value, out data);
     }
 
     /// <inheritdoc cref="IDomain.CreateDirectory"/>
-    public static void CreateDirectory(this IFileSystem fileSystem, FilePath path) =>
+    public static void CreateDirectory(this IFileSystem fileSystem, FilePath path)
+    {
         fileSystem.GetDomain(path).CreateDirectory(path.Value);
+    }
 
     /// <inheritdoc cref="IDomain.Delete"/>
-    public static bool Delete(this IFileSystem fileSystem, FilePath path, bool recursive = false) =>
-        fileSystem.GetDomain(path).Delete(path.Value, recursive);
+    public static bool Delete(this IFileSystem fileSystem, FilePath path, bool recursive = false)
+    {
+        return fileSystem.GetDomain(path).Delete(path.Value, recursive);
+    }
 
     /// <summary>
     /// Moves or renames a file or a directory inside its domain.
@@ -118,12 +141,17 @@ public static class FileSystemExtensions
     public static void Move(this IFileSystem fileSystem, FilePath source, FilePath destination, bool overwrite = false)
     {
         if (source.Domain != destination.Domain)
-            throw new ArgumentException($"'{source}' and '{destination}' are in different domains", nameof(destination));
+            throw new ArgumentException($"'{source}' and '{destination}' are in different domains",
+                nameof(destination));
         fileSystem.GetDomain(source).Move(source.Value, destination.Value, overwrite);
     }
 
     /// <inheritdoc cref="IDomain.Watch"/>
-    public static IDisposable Watch(this IFileSystem fileSystem, FilePath directory, bool recursive,
-        Action<FileChange> handler) =>
-        fileSystem.GetDomain(directory).Watch(directory.Value, recursive, handler);
+    public static IDisposable Watch(
+        this IFileSystem fileSystem, FilePath directory, bool recursive,
+        Action<FileChange> handler
+    )
+    {
+        return fileSystem.GetDomain(directory).Watch(directory.Value, recursive, handler);
+    }
 }

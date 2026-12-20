@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+
 using Stellar.Core.Global;
 using Stellar.Core.Native;
 
@@ -99,7 +100,7 @@ public sealed unsafe class NativeList<T>
     {
         get
         {
-            var header = Header;
+            NativeListHeader* header = Header;
             NativeListStorage.CheckIndex(header, index);
             return ref ((T*)header->Data)[index];
         }
@@ -120,8 +121,8 @@ public sealed unsafe class NativeList<T>
     /// <param name="item">The element.</param>
     public void Add(in T item)
     {
-        var header = Header;
-        var count = header->Count;
+        NativeListHeader* header = Header;
+        int count = header->Count;
         if (count < header->Capacity)
         {
             ((T*)header->Data)[count] = item;
@@ -178,7 +179,7 @@ public sealed unsafe class NativeList<T>
     /// <returns><c>true</c> if it had one.</returns>
     public bool TryPop(out T item)
     {
-        var header = Header;
+        NativeListHeader* header = Header;
         if (header->Count == 0)
         {
             item = default;
@@ -243,12 +244,14 @@ public sealed unsafe class NativeList<T>
     /// <inheritdoc/>
     public override string ToString()
     {
-        return _header == null ? $"NativeList<{typeof(T).Name}> (disposed)" : $"NativeList<{typeof(T).Name}> ({_header->Count})";
+        return _header == null
+            ? $"NativeList<{typeof(T).Name}> (disposed)"
+            : $"NativeList<{typeof(T).Name}> ({_header->Count})";
     }
 
     private void Free()
     {
-        var header = _header;
+        NativeListHeader* header = _header;
         if (header == null) return;
 
         _header = null;

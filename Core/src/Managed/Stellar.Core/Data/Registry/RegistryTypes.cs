@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+
 using Stellar.Kernel.Data.Registry;
 using Stellar.Kernel.Quantization;
 
@@ -26,11 +27,13 @@ public static class RegistryTypes
         ArgumentNullException.ThrowIfNull(type);
         return Marked.GetOrAdd(type, static type =>
         {
-            var classes = new List<Type>();
-            for (var current = type; current is not null; current = current.BaseType)
-                if (IsMarked(current)) classes.Add(current);
+            List<Type> classes = new();
+            for (Type? current = type; current is not null; current = current.BaseType)
+                if (IsMarked(current))
+                    classes.Add(current);
 
-            var contracts = type.GetInterfaces().Where(IsMarked).OrderBy(contract => contract.FullName, StringComparer.Ordinal);
+            IOrderedEnumerable<Type> contracts = type.GetInterfaces().Where(IsMarked)
+                .OrderBy(contract => contract.FullName, StringComparer.Ordinal);
             return [.. classes, .. contracts];
         });
     }
@@ -43,14 +46,16 @@ public static class RegistryTypes
     public static void Validate(Type type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        if (!typeof(IRegistrableQuantumObject).IsAssignableFrom(type) || type.IsValueType || type.ContainsGenericParameters)
-            throw new ArgumentException($"{type.Name} cannot have a registry: it must be a class or a contract of IRegistrableQuantumObject",
+        if (!typeof(IRegistrableQuantumObject).IsAssignableFrom(type) || type.IsValueType ||
+            type.ContainsGenericParameters)
+            throw new ArgumentException(
+                $"{type.Name} cannot have a registry: it must be a class or a contract of IRegistrableQuantumObject",
                 nameof(type));
     }
 
     private static bool IsMarked(Type type)
     {
-        var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
-        return definition.GetCustomAttribute<StellarRegistryAttribute>(inherit: false) is not null;
+        Type definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+        return definition.GetCustomAttribute<StellarRegistryAttribute>(false) is not null;
     }
 }

@@ -11,7 +11,8 @@ public class RepositoryTests
     private static string Root()
     {
         // The tests run from artifacts/bin/... of the checkout
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null;
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory is not null;
              directory = directory.Parent)
             if (File.Exists(Path.Combine(directory.FullName, "Stellar.Sdk.InRepo.props")))
                 return directory.FullName;
@@ -24,14 +25,15 @@ public class RepositoryTests
     {
         // An IDE that loads StellarEngine.sln resolves Stellar.Sdk with the global.json of the solution folder,
         // the root: without this version the modules and games in it do not load
-        var root = Root();
-        var versions = File.ReadAllText(Path.Combine(root, "Shared", "Build", "Stellar.Versions.props"));
-        var sdkVersion = Regex.Match(versions, "<StellarSdkVersion>([^<]+)</StellarSdkVersion>").Groups[1].Value;
+        string root = Root();
+        string versions = File.ReadAllText(Path.Combine(root, "Shared", "Build", "Stellar.Versions.props"));
+        string sdkVersion = Regex.Match(versions, "<StellarSdkVersion>([^<]+)</StellarSdkVersion>").Groups[1].Value;
 
-        using var globalJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "global.json")));
-        var pinned = globalJson.RootElement.GetProperty("msbuild-sdks").GetProperty("Stellar.Sdk").GetString();
+        using JsonDocument globalJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "global.json")));
+        string? pinned = globalJson.RootElement.GetProperty("msbuild-sdks").GetProperty("Stellar.Sdk").GetString();
 
         sdkVersion.Should().NotBeEmpty();
-        pinned.Should().Be(sdkVersion, "global.json must follow StellarSdkVersion of Shared/Build/Stellar.Versions.props");
+        pinned.Should().Be(sdkVersion,
+            "global.json must follow StellarSdkVersion of Shared/Build/Stellar.Versions.props");
     }
 }

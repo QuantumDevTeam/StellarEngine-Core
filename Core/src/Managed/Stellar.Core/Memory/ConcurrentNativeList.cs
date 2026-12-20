@@ -73,7 +73,9 @@ public sealed unsafe class ConcurrentNativeList<T>
     public nint Pointer => (nint)Header;
 
     private NativeListHeader* Header =>
-        Volatile.Read(ref _header) is var header and not 0 ? (NativeListHeader*)header : throw new ObjectDisposedException(GetType().Name);
+        Volatile.Read(ref _header) is var header and not 0
+            ? (NativeListHeader*)header
+            : throw new ObjectDisposedException(GetType().Name);
 
     /// <summary>
     /// Holds the lock for reading: the elements do not change while the scope is held.
@@ -81,7 +83,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <returns>The scope; dispose it.</returns>
     public ReadScope Read()
     {
-        var header = Header;
+        NativeListHeader* header = Header;
         NativeListLock.EnterRead(header);
         return new ReadScope(header);
     }
@@ -92,7 +94,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <returns>The scope; dispose it.</returns>
     public WriteScope Write()
     {
-        var header = Header;
+        NativeListHeader* header = Header;
         NativeListLock.EnterWrite(header);
         return new WriteScope(this, header);
     }
@@ -103,7 +105,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <param name="item">The element.</param>
     public void Add(in T item)
     {
-        using var scope = Write();
+        using WriteScope scope = Write();
         scope.Add(in item);
     }
 
@@ -113,7 +115,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <param name="items">The elements, in order.</param>
     public void AddRange(ReadOnlySpan<T> items)
     {
-        using var scope = Write();
+        using WriteScope scope = Write();
         scope.AddRange(items);
     }
 
@@ -125,7 +127,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <returns><c>true</c> if the list had that index.</returns>
     public bool TryGet(int index, out T item)
     {
-        using var scope = Read();
+        using ReadScope scope = Read();
         if ((uint)index < (uint)scope.Count)
         {
             item = scope.Items[index];
@@ -144,7 +146,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <returns><c>true</c> if the list had that index.</returns>
     public bool TrySet(int index, in T item)
     {
-        using var scope = Write();
+        using WriteScope scope = Write();
         if ((uint)index >= (uint)scope.Count) return false;
 
         scope.Items[index] = item;
@@ -159,7 +161,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <returns><c>true</c> if the list had that index.</returns>
     public bool TryRemoveAtSwapBack(int index, out T removed)
     {
-        using var scope = Write();
+        using WriteScope scope = Write();
         if ((uint)index < (uint)scope.Count)
         {
             removed = scope.RemoveAtSwapBack(index);
@@ -177,7 +179,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <returns><c>true</c> if it had one.</returns>
     public bool TryPop(out T item)
     {
-        using var scope = Write();
+        using WriteScope scope = Write();
         if (scope.Count > 0)
         {
             item = scope.RemoveAtSwapBack(scope.Count - 1);
@@ -193,7 +195,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// </summary>
     public void Clear()
     {
-        using var scope = Write();
+        using WriteScope scope = Write();
         scope.Clear();
     }
 
@@ -203,7 +205,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <returns>A new array.</returns>
     public T[] ToArray()
     {
-        using var scope = Read();
+        using ReadScope scope = Read();
         return scope.Items.ToArray();
     }
 
@@ -213,7 +215,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// </summary>
     public void Dispose()
     {
-        var header = Volatile.Read(ref _header);
+        IntPtr header = Volatile.Read(ref _header);
         if (header == 0) return;
 
         NativeListLock.EnterWrite((NativeListHeader*)header);
@@ -224,7 +226,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     /// <inheritdoc/>
     public override string ToString()
     {
-        var header = Volatile.Read(ref _header);
+        IntPtr header = Volatile.Read(ref _header);
         return header == 0
             ? $"ConcurrentNativeList<{typeof(T).Name}> (disposed)"
             : $"ConcurrentNativeList<{typeof(T).Name}> ({Volatile.Read(ref ((NativeListHeader*)header)->Count)})";
@@ -232,7 +234,7 @@ public sealed unsafe class ConcurrentNativeList<T>
 
     private void Free()
     {
-        var header = Interlocked.Exchange(ref _header, 0);
+        IntPtr header = Interlocked.Exchange(ref _header, 0);
         if (header != 0) NativeListStorage.Destroy(Allocator, (NativeListHeader*)header);
     }
 

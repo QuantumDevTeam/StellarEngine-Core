@@ -64,7 +64,7 @@ public readonly struct ContentType
     {
         if (mediaType is null) throw new ArgumentNullException(nameof(mediaType));
 
-        var slash = mediaType.IndexOf('/');
+        int slash = mediaType.IndexOf('/');
         if (slash <= 0
             || slash == mediaType.Length - 1
             || mediaType.IndexOf('/', slash + 1) >= 0
@@ -89,33 +89,49 @@ public readonly struct ContentType
     #region Utility functions
 
     /// <inheritdoc/>
-    public bool Equals(ContentType other) =>
-        string.Equals(_mediaType, other._mediaType, StringComparison.Ordinal)
-        && Kind == other.Kind
-        && string.Equals(Charset, other.Charset, StringComparison.Ordinal);
+    public bool Equals(ContentType other)
+    {
+        return string.Equals(_mediaType, other._mediaType, StringComparison.Ordinal)
+               && Kind == other.Kind
+               && string.Equals(Charset, other.Charset, StringComparison.Ordinal);
+    }
 
     /// <inheritdoc/>
-    public override bool Equals(object? obj) =>
-        obj is ContentType other && Equals(other);
+    public override bool Equals(object? obj)
+    {
+        return obj is ContentType other && Equals(other);
+    }
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(_mediaType, Kind, Charset);
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(_mediaType, Kind, Charset);
+    }
 
     /// <summary>
     /// Writes the content type as a media type with its charset, such as <c>text/plain; charset=utf-8</c>.
     /// </summary>
     /// <returns>The text of the content type.</returns>
-    public override string ToString() => Charset is null ? MediaType : $"{MediaType}; charset={Charset}";
+    public override string ToString()
+    {
+        return Charset is null ? MediaType : $"{MediaType}; charset={Charset}";
+    }
 
     #endregion
 
     #region Operators
 
     /// <summary>Compares two content types by value.</summary>
-    public static bool operator ==(ContentType left, ContentType right) => left.Equals(right);
+    public static bool operator ==(ContentType left, ContentType right)
+    {
+        return left.Equals(right);
+    }
 
     /// <summary>Compares two content types by value.</summary>
-    public static bool operator !=(ContentType left, ContentType right) => !left.Equals(right);
+    public static bool operator !=(ContentType left, ContentType right)
+    {
+        return !left.Equals(right);
+    }
 
     #endregion
 }

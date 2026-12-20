@@ -20,7 +20,7 @@ public readonly record struct FourCC
         if (text.Length is 0 or > 4 || text.Any(symbol => symbol > 127))
             throw new ArgumentException("A FourCC is one to four ASCII characters", nameof(text));
 
-        var padded = text.PadRight(4);
+        string padded = text.PadRight(4);
         Value = (uint)(padded[0] | (padded[1] << 8) | (padded[2] << 16) | (padded[3] << 24));
     }
 
@@ -100,12 +100,12 @@ public static class ResourceContainer
         writer.Write(resource.Type.Value);
         writer.Write((uint)resource.Chunks.Count);
 
-        var offset = Align(HeaderSize + TableEntrySize * resource.Chunks.Count);
-        var offsets = new long[resource.Chunks.Count];
+        long offset = Align(HeaderSize + TableEntrySize * resource.Chunks.Count);
+        long[] offsets = new long[resource.Chunks.Count];
 
-        for (var index = 0; index < resource.Chunks.Count; index++)
+        for (int index = 0; index < resource.Chunks.Count; index++)
         {
-            var chunk = resource.Chunks[index];
+            ResourceChunk chunk = resource.Chunks[index];
 
             offsets[index] = offset;
             writer.Write(chunk.Tag.Value);
@@ -116,9 +116,9 @@ public static class ResourceContainer
             offset = Align(offset + chunk.Data.LongLength);
         }
 
-        var written = HeaderSize + TableEntrySize * resource.Chunks.Count;
+        long written = HeaderSize + TableEntrySize * resource.Chunks.Count;
 
-        for (var index = 0; index < resource.Chunks.Count; index++)
+        for (int index = 0; index < resource.Chunks.Count; index++)
         {
             writer.Write(new byte[offsets[index] - written]);
             writer.Write(resource.Chunks[index].Data);
@@ -139,30 +139,30 @@ public static class ResourceContainer
         if (reader.ReadUInt32() != Magic.Value)
             throw new InvalidDataException("Not a Stellar resource container");
 
-        var version = reader.ReadUInt16();
+        ushort version = reader.ReadUInt16();
         if (version != FormatVersion)
             throw new InvalidDataException($"Unsupported container version {version}");
 
         reader.ReadUInt16();
 
         var type = new FourCC(reader.ReadUInt32());
-        var count = reader.ReadUInt32();
+        uint count = reader.ReadUInt32();
 
-        var length = (ulong)stream.Length;
+        ulong length = (ulong)stream.Length;
 
         if (HeaderSize + (ulong)count * TableEntrySize > length)
             throw new InvalidDataException("The chunk table is outside the container");
 
-        var table = new List<(FourCC Tag, ulong Offset, ulong Size)>();
-        for (var index = 0u; index < count; index++)
+        List<(FourCC Tag, ulong Offset, ulong Size)> table = new();
+        for (uint index = 0u; index < count; index++)
         {
             var tag = new FourCC(reader.ReadUInt32());
             reader.ReadUInt32();
             table.Add((tag, reader.ReadUInt64(), reader.ReadUInt64()));
         }
 
-        var chunks = new List<ResourceChunk>(table.Count);
-        foreach (var (tag, offset, size) in table)
+        List<ResourceChunk> chunks = new(table.Count);
+        foreach ((FourCC tag, ulong offset, ulong size) in table)
         {
             // Compared this way round so that a forged offset or size cannot overflow past the check
             if (size > length || offset > length - size || size > int.MaxValue)

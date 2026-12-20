@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Data.Catalog;
 using Stellar.Kernel.EntryPoint;
@@ -39,13 +40,18 @@ public sealed class HostEntryPoint(RuntimeConfiguration configuration)
     // Writes failures down; only a critical one stops the engine, so a bad frame lets the loop go on
     private sealed class Recorder : IFailureSystem
     {
-        public ICatalog<FailureLevel, FailureReaction> Reactions { get; } = new SimpleCatalog<FailureLevel, FailureReaction>();
+        public ICatalog<FailureLevel, FailureReaction> Reactions { get; } =
+            new SimpleCatalog<FailureLevel, FailureReaction>();
 
         public ICatalog<(FailureKind Kind, FailureLevel Level), FailureReaction> KindReactions { get; } =
             new SimpleCatalog<(FailureKind Kind, FailureLevel Level), FailureReaction>();
 
-        public FailureReaction ReactionTo(Failure failure) =>
-            failure.Level == FailureLevel.CriticalError ? FailureReactions.Default(failure.Level) : FailureReaction.None;
+        public FailureReaction ReactionTo(Failure failure)
+        {
+            return failure.Level == FailureLevel.CriticalError
+                ? FailureReactions.Default(failure.Level)
+                : FailureReaction.None;
+        }
 
         public FailureReaction Report(Failure failure)
         {
@@ -54,7 +60,10 @@ public sealed class HostEntryPoint(RuntimeConfiguration configuration)
             return failure.Reaction!.Value;
         }
 
-        public IDisposable AddHandler(IFailureHandler handler, FailureFilter filter = default) => throw new NotSupportedException();
+        public IDisposable AddHandler(IFailureHandler handler, FailureFilter filter = default)
+        {
+            throw new NotSupportedException();
+        }
     }
 
     // The Kernel only: catalogs of its own, as Stellar.Core would have
@@ -65,27 +74,96 @@ public sealed class HostEntryPoint(RuntimeConfiguration configuration)
     {
         private readonly Dictionary<TKey, TValue> _items = new();
 
-        public int Count { get { lock (_items) return _items.Count; } }
+        public int Count
+        {
+            get
+            {
+                lock (_items)
+                {
+                    return _items.Count;
+                }
+            }
+        }
 
-        public IReadOnlyCollection<TKey> Keys { get { lock (_items) return _items.Keys.ToArray(); } }
+        public IReadOnlyCollection<TKey> Keys
+        {
+            get
+            {
+                lock (_items)
+                {
+                    return _items.Keys.ToArray();
+                }
+            }
+        }
 
-        public IReadOnlyCollection<TValue> Values { get { lock (_items) return _items.Values.ToArray(); } }
+        public IReadOnlyCollection<TValue> Values
+        {
+            get
+            {
+                lock (_items)
+                {
+                    return _items.Values.ToArray();
+                }
+            }
+        }
 
-        public bool Contains(TKey key) { lock (_items) return _items.ContainsKey(key); }
+        public bool Contains(TKey key)
+        {
+            lock (_items)
+            {
+                return _items.ContainsKey(key);
+            }
+        }
 
-        public bool TryGet(TKey key, [MaybeNullWhen(false)] out TValue value) { lock (_items) return _items.TryGetValue(key, out value); }
+        public bool TryGet(TKey key, [MaybeNullWhen(false)] out TValue value)
+        {
+            lock (_items)
+            {
+                return _items.TryGetValue(key, out value);
+            }
+        }
 
-        public TValue Get(TKey key) => TryGet(key, out var value) ? value : throw new KeyNotFoundException(key.ToString());
+        public TValue Get(TKey key)
+        {
+            return TryGet(key, out TValue? value) ? value : throw new KeyNotFoundException(key.ToString());
+        }
 
-        public void Set(TKey key, TValue value) { lock (_items) _items[key] = value; }
+        public void Set(TKey key, TValue value)
+        {
+            lock (_items)
+            {
+                _items[key] = value;
+            }
+        }
 
-        public bool TryAdd(TKey key, TValue value) { lock (_items) return _items.TryAdd(key, value); }
+        public bool TryAdd(TKey key, TValue value)
+        {
+            lock (_items)
+            {
+                return _items.TryAdd(key, value);
+            }
+        }
 
-        public bool Remove(TKey key) { lock (_items) return _items.Remove(key); }
+        public bool Remove(TKey key)
+        {
+            lock (_items)
+            {
+                return _items.Remove(key);
+            }
+        }
 
-        public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator() { lock (_items) return _items.ToList().GetEnumerator(); }
+        public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator()
+        {
+            lock (_items)
+            {
+                return _items.ToList().GetEnumerator();
+            }
+        }
 
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
     }
 }
 

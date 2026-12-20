@@ -1,5 +1,7 @@
 using System.ComponentModel;
+
 using Spectre.Console.Cli;
+
 using Stellar.Tools.Environment;
 using Stellar.Tools.Installation;
 

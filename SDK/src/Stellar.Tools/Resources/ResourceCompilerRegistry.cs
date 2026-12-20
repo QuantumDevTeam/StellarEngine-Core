@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Tools.Resources;
@@ -46,7 +47,7 @@ public sealed class ResourceCompilerRegistry
     /// <exception cref="ToolException">Thrown if no compiler handles the file.</exception>
     public IResourceCompiler Find(string path)
     {
-        var extension = Path.GetExtension(path).ToLowerInvariant();
+        string extension = Path.GetExtension(path).ToLowerInvariant();
 
         return _compilers.FirstOrDefault(compiler => compiler.CanCompile(extension))
                ?? throw new ToolException($"No resource compiler handles {path}");
@@ -71,12 +72,12 @@ public sealed class ResourceCompilerRegistry
                 exception);
         }
 
-        var types = assembly.GetExportedTypes()
+        IEnumerable<Type> types = assembly.GetExportedTypes()
             .Where(type => typeof(IResourceCompiler).IsAssignableFrom(type)
                            && type is { IsAbstract: false, IsInterface: false }
                            && type.GetConstructor(Type.EmptyTypes) is not null);
 
-        foreach (var type in types)
+        foreach (Type type in types)
         {
             Add((IResourceCompiler)Activator.CreateInstance(type)!);
             logger.Verbose($"Resource compiler {type.FullName} loaded from {assemblyPath}");
@@ -92,7 +93,7 @@ public sealed class ResourceCompilerRegistry
     {
         if (!Directory.Exists(directory)) return;
 
-        foreach (var assembly in Directory.GetFiles(directory, "*.dll"))
+        foreach (string assembly in Directory.GetFiles(directory, "*.dll"))
             AddFrom(assembly, logger);
     }
 }

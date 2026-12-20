@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Quantization;
 

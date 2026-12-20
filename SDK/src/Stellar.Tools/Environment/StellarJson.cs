@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Tools.Environment;
@@ -78,7 +80,7 @@ public static class FileWriter
         if (File.Exists(path) && string.Equals(File.ReadAllText(path), content, StringComparison.Ordinal))
             return false;
 
-        var directory = Path.GetDirectoryName(path);
+        string? directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
 

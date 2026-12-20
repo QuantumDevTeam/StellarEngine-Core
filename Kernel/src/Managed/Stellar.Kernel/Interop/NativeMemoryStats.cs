@@ -11,4 +11,9 @@ namespace Stellar.Kernel.Interop;
 /// <param name="TotalAllocations">Blocks given since the allocator was made.</param>
 /// <param name="PeakBytes">The most bytes held at once.</param>
 [StructLayout(LayoutKind.Sequential)]
-public readonly record struct NativeMemoryStats(ulong AllocatedBytes, ulong LiveAllocations, ulong TotalAllocations, ulong PeakBytes);
+public readonly record struct NativeMemoryStats(
+    ulong AllocatedBytes,
+    ulong LiveAllocations,
+    ulong TotalAllocations,
+    ulong PeakBytes
+);

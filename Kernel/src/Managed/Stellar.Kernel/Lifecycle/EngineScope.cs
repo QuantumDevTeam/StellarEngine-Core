@@ -66,7 +66,7 @@ public static class EngineScope
     /// </exception>
     public static IEngineInstance? Resolve()
     {
-        var engine = CurrentEngine.Value;
+        IEngineInstance? engine = CurrentEngine.Value;
         if (engine is null && Detached == DetachedPolicy.Throw)
             throw new InvalidOperationException(
                 "This code runs outside any engine: enter the scope of its engine (EngineScope.Enter) where it starts");
@@ -80,7 +80,7 @@ public static class EngineScope
     /// <returns>The scope: disposing it brings back the engine that was current before.</returns>
     public static Scope Enter(IEngineInstance? engine)
     {
-        var previous = CurrentEngine.Value;
+        IEngineInstance? previous = CurrentEngine.Value;
         CurrentEngine.Value = engine;
         return new Scope(previous);
     }

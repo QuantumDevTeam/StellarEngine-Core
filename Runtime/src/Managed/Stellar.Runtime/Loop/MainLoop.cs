@@ -5,11 +5,14 @@ using Stellar.Kernel.Profiling;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Threading;
 using Stellar.Kernel.Timing;
+
 using ITimer = Stellar.Kernel.Timing.ITimer;
+
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Lifecycle;
 using Stellar.Runtime.Threading;
 using Stellar.Runtime.Timing;
+
 using Timer = Stellar.Runtime.Timing.Timer;
 
 namespace Stellar.Runtime.Loop;
@@ -71,8 +74,10 @@ public sealed class MainLoop
     /// <param name="catcher">Catches what the participants throw.</param>
     /// <param name="control">The control of the engine: every loop stops with it.</param>
     /// <param name="isPrimary">Whether stopping this loop stops the engine.</param>
-    public MainLoop(MainLoopOptions options, IClock clock, ITimeSource source, MainThreadDispatcher dispatcher,
-        bool ownsDispatcher, Catcher catcher, EngineControl control, bool isPrimary = false)
+    public MainLoop(
+        MainLoopOptions options, IClock clock, ITimeSource source, MainThreadDispatcher dispatcher,
+        bool ownsDispatcher, Catcher catcher, EngineControl control, bool isPrimary = false
+    )
     {
         Options = options;
         Clock = clock;
@@ -145,7 +150,7 @@ public sealed class MainLoop
         ArgumentNullException.ThrowIfNull(callback);
         if (delay < 0 || double.IsNaN(delay)) throw new ArgumentOutOfRangeException(nameof(delay));
 
-        var timerClock = clock ?? Clock;
+        IClock timerClock = clock ?? Clock;
         var timer = new Timer(timerClock, Sample(timerClock, _source.Now) + delay, period, callback);
 
         lock (_gate)
@@ -190,8 +195,8 @@ public sealed class MainLoop
         if (!_dispatcher.IsMainThread)
             throw new InvalidOperationException($"The loop {Name} runs on the thread of its dispatcher");
 
-        var frameDuration = Options.TargetFrameRate > 0 ? 1 / Options.TargetFrameRate : 0;
-        var nextFrame = _source.Now;
+        double frameDuration = Options.TargetFrameRate > 0 ? 1 / Options.TargetFrameRate : 0;
+        double nextFrame = _source.Now;
 
         while (!IsStopRequested)
         {
@@ -216,41 +221,45 @@ public sealed class MainLoop
     /// <param name="now">The moment of the frame, as the time source says it.</param>
     public void RunFrame(double now)
     {
-        var realDelta = double.IsNaN(_previousNow) ? 0 : Math.Max(0, now - _previousNow);
+        double realDelta = double.IsNaN(_previousNow) ? 0 : Math.Max(0, now - _previousNow);
         _previousNow = now;
 
-        var reportedDelta = Options.MaxDeltaTime > 0 ? Math.Min(realDelta, Options.MaxDeltaTime) : realDelta;
-        var shrink = realDelta > 0 ? reportedDelta / realDelta : 1;
+        double reportedDelta = Options.MaxDeltaTime > 0 ? Math.Min(realDelta, Options.MaxDeltaTime) : realDelta;
+        double shrink = realDelta > 0 ? reportedDelta / realDelta : 1;
 
         // Read once a frame: null while nobody records, and then nothing below costs more than a check
-        var profiler = Profiler.Current;
-        var allocated = 0L;
+        IProfilerSession? profiler = Profiler.Current;
+        long allocated = 0L;
         if (profiler is not null)
         {
             profiler.Write(ProfilerEvent.Now(_frameMarker.Id, ProfilerEventKind.Frame, (long)_frameIndex));
             allocated = GC.GetAllocatedBytesForCurrentThread();
         }
 
-        using var frameScope = _frameMarker.Auto(profiler);
+        using ProfilerScope frameScope = _frameMarker.Auto(profiler);
 
         if (_ownsDispatcher)
             using (PostedMarker.Auto(profiler))
+            {
                 if (_dispatcher.Drain(_catcher, CatchLevel.MainLoop))
                     _control.RequestStop(StopReason.CriticalError);
+            }
 
         _participants.Apply();
         SampleClocks(now, shrink);
 
         using (TimersMarker.Auto(profiler))
+        {
             RunTimers();
+        }
 
         SetState(_paused ? EngineState.Paused : EngineState.Running);
 
         if (!_paused)
         {
             // Read once: only this thread changes it, and Interlocked.Read is not free
-            var frameIndex = _frameIndex;
-            foreach (var phase in Phases)
+            ulong frameIndex = _frameIndex;
+            foreach (FramePhase phase in Phases)
             {
                 if (IsStopRequested) break;
                 RunPhase(phase, reportedDelta, frameIndex, profiler);
@@ -263,7 +272,7 @@ public sealed class MainLoop
             CollectionsCounter.Set(profiler, GC.CollectionCount(0));
         }
 
-        foreach (var attached in Volatile.Read(ref _attached))
+        foreach (MainLoop attached in Volatile.Read(ref _attached))
             if (!attached.IsStopRequested)
                 attached.RunFrame(now);
 
@@ -312,31 +321,31 @@ public sealed class MainLoop
 
     private void SampleClocks(double now, double shrink)
     {
-        foreach (var frame in _clocks.Values) frame.Used = false;
+        foreach (ClockFrame frame in _clocks.Values) frame.Used = false;
 
         // A participant keeps the frame of its clock: no lookup while the loop follows the clock
-        foreach (var participant in _participants.Items)
+        foreach (Participant participant in _participants.Items)
         {
-            var frame = participant.Frame;
+            ClockFrame? frame = participant.Frame;
             if (frame is null || frame.Forgotten) participant.Frame = frame = FrameOf(participant.Clock);
             Use(participant.Clock, frame);
         }
 
         lock (_gate)
         {
-            foreach (var timer in _timers)
+            foreach (Timer timer in _timers)
                 Use(timer.Clock, FrameOf(timer.Clock));
         }
 
         // Clocks nobody follows any more are forgotten: their accumulated steps with them
-        foreach (var (clock, frame) in _clocks)
+        foreach ((IClock clock, ClockFrame frame) in _clocks)
             if (!frame.Used)
                 _unused.Add(clock);
 
         if (_unused.Count > 0)
         {
-            foreach (var clock in _unused)
-                if (_clocks.Remove(clock, out var frame))
+            foreach (IClock clock in _unused)
+                if (_clocks.Remove(clock, out ClockFrame? frame))
                     frame.Forgotten = true;
 
             _unused.Clear();
@@ -346,7 +355,7 @@ public sealed class MainLoop
 
         ClockFrame FrameOf(IClock clock)
         {
-            if (_clocks.TryGetValue(clock, out var frame)) return frame;
+            if (_clocks.TryGetValue(clock, out ClockFrame? frame)) return frame;
 
             frame = new ClockFrame { Time = Sample(clock, now) };
             _clocks[clock] = frame;
@@ -358,12 +367,12 @@ public sealed class MainLoop
             if (frame.Used) return;
             frame.Used = true;
 
-            var time = Sample(clock, now);
+            double time = Sample(clock, now);
             frame.Delta = Math.Max(0, time - frame.Time) * shrink;
             frame.Time = time;
             frame.Running = clock.IsRunning;
 
-            var step = clock.EffectiveFixedStep;
+            double step = clock.EffectiveFixedStep;
             frame.FixedStep = step;
 
             if (step > 0 && frame.Running)
@@ -390,19 +399,20 @@ public sealed class MainLoop
             if (_timers.Count == 0) return;
 
             _timers.RemoveAll(static timer => !timer.IsActive);
-            foreach (var timer in _timers)
+            foreach (Timer timer in _timers)
                 if (_clocks[timer.Clock].Time >= timer.DueTime)
                     _due.Add(timer);
         }
 
         try
         {
-            foreach (var timer in _due)
+            foreach (Timer timer in _due)
             {
                 if (!timer.IsActive) continue;
 
-                var time = _clocks[timer.Clock].Time;
-                var failure = _catcher.Guard(timer.Callback, $"a timer on {timer.Clock.Name}", FailureKind.Engine, this);
+                double time = _clocks[timer.Clock].Time;
+                Failure? failure = _catcher.Guard(timer.Callback, $"a timer on {timer.Clock.Name}", FailureKind.Engine,
+                    this);
                 timer.Ran(time);
 
                 if (RuntimeCatchers.MustStop(CatchLevel.MainLoop, failure)) _control.RequestStop(failure!);
@@ -417,12 +427,12 @@ public sealed class MainLoop
     // Only the participants with code for the phase: their contracts are known to be there
     private void RunPhase(FramePhase phase, double unscaledDelta, ulong frameIndex, IProfilerSession? profiler)
     {
-        using var phaseScope = PhaseMarkers[(int)phase].Auto(profiler);
-        var detailed = profiler is { Detail: ProfilerDetail.Participants } ? profiler : null;
+        using ProfilerScope phaseScope = PhaseMarkers[(int)phase].Auto(profiler);
+        IProfilerSession? detailed = profiler is { Detail: ProfilerDetail.Participants } ? profiler : null;
 
-        foreach (var participant in _participants.In(phase))
+        foreach (Participant participant in _participants.In(phase))
         {
-            var frame = participant.Frame!;
+            ClockFrame frame = participant.Frame!;
             if (!frame.Running) continue;
 
             detailed?.Write(ProfilerEvent.Now(participant.Marker, ProfilerEventKind.Begin));
@@ -433,16 +443,17 @@ public sealed class MainLoop
                 {
                     case FramePhase.PreUpdate:
                     {
-                        var context = Context(phase, frameIndex, participant, frame, frame.Delta, unscaledDelta);
+                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
+                            unscaledDelta);
                         participant.Updatable!.PreUpdate(in context);
                         break;
                     }
                     case FramePhase.FixedUpdate:
                     {
-                        var step = frame.FixedStep > 0 ? frame.FixedStep : frame.Delta;
-                        for (var index = 0; index < frame.FixedSteps; index++)
+                        double step = frame.FixedStep > 0 ? frame.FixedStep : frame.Delta;
+                        for (int index = 0; index < frame.FixedSteps; index++)
                         {
-                            var context = Context(phase, frameIndex, participant, frame, step, unscaledDelta);
+                            FrameContext context = Context(phase, frameIndex, participant, frame, step, unscaledDelta);
                             participant.FixedUpdatable!.FixedUpdate(in context);
                         }
 
@@ -450,31 +461,36 @@ public sealed class MainLoop
                     }
                     case FramePhase.Update:
                     {
-                        var context = Context(phase, frameIndex, participant, frame, frame.Delta, unscaledDelta);
+                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
+                            unscaledDelta);
                         participant.Updatable!.Update(in context);
                         break;
                     }
                     case FramePhase.PostUpdate:
                     {
-                        var context = Context(phase, frameIndex, participant, frame, frame.Delta, unscaledDelta);
+                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
+                            unscaledDelta);
                         participant.Updatable!.PostUpdate(in context);
                         break;
                     }
                     case FramePhase.PreRender:
                     {
-                        var context = Context(phase, frameIndex, participant, frame, frame.Delta, unscaledDelta);
+                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
+                            unscaledDelta);
                         participant.Renderable!.PreRender(in context);
                         break;
                     }
                     case FramePhase.Render:
                     {
-                        var context = Context(phase, frameIndex, participant, frame, frame.Delta, unscaledDelta);
+                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
+                            unscaledDelta);
                         participant.Renderable!.Render(in context);
                         break;
                     }
                     case FramePhase.PostRender:
                     {
-                        var context = Context(phase, frameIndex, participant, frame, frame.Delta, unscaledDelta);
+                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
+                            unscaledDelta);
                         participant.Renderable!.PostRender(in context);
                         break;
                     }
@@ -482,7 +498,8 @@ public sealed class MainLoop
             }
             catch (Exception exception)
             {
-                var failure = _catcher.Report(exception, $"{phase} of {participant.Quant.GetType().FullName} in {Name}",
+                Failure? failure = _catcher.Report(exception,
+                    $"{phase} of {participant.Quant.GetType().FullName} in {Name}",
                     sender: this, phase: phase);
 
                 if (RuntimeCatchers.MustStop(CatchLevel.MainLoop, failure)) _control.RequestStop(failure!);
@@ -492,8 +509,10 @@ public sealed class MainLoop
         }
     }
 
-    private FrameContext Context(FramePhase phase, ulong frameIndex, Participant participant, ClockFrame frame,
-        double delta, double unscaledDelta)
+    private FrameContext Context(
+        FramePhase phase, ulong frameIndex, Participant participant, ClockFrame frame,
+        double delta, double unscaledDelta
+    )
     {
         return new FrameContext(this, phase, frameIndex, participant.Clock, frame.Time, delta, unscaledDelta);
     }
@@ -502,7 +521,7 @@ public sealed class MainLoop
     {
         while (!IsStopRequested)
         {
-            var remaining = nextFrame - _source.Now;
+            double remaining = nextFrame - _source.Now;
             if (remaining <= 0) break;
 
             if (_dispatcher.WaitForWork(TimeSpan.FromSeconds(remaining)) && _ownsDispatcher &&
@@ -511,7 +530,7 @@ public sealed class MainLoop
         }
 
         // Behind by more than a frame: do not run the missed frames back to back
-        var now = _source.Now;
+        double now = _source.Now;
         return nextFrame < now - frameDuration ? now : nextFrame;
     }
 

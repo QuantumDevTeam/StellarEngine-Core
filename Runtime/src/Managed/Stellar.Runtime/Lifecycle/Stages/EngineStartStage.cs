@@ -1,5 +1,6 @@
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Modules;
+using Stellar.Runtime.Configuration;
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Loop;
 using Stellar.Runtime.Modules;
@@ -27,7 +28,7 @@ public sealed class EngineStartStage
     /// <inheritdoc/>
     public async ValueTask StartAsync(RuntimeContext context)
     {
-        var settings = context.Settings;
+        RuntimeSettings settings = context.Settings;
         context.Time.EngineClock.FixedStep = settings.FixedTimeStep;
 
         context.Loops ??= new MainLoops(new MainLoopOptions { Name = "Main" }, context.Time, context.Dispatcher,
@@ -43,17 +44,18 @@ public sealed class EngineStartStage
         context.Engine ??= new EngineInstance(context.Launch.ApplicationName, context.Control, context.Time,
             context.Loops, context.Dispatcher, () => context.Services);
 
-        var parallelism = context.Settings.ModuleInitializationParallelism;
+        int parallelism = context.Settings.ModuleInitializationParallelism;
 
-        foreach (var level in context.Modules.GroupBy(module => module.Data.Level).OrderBy(group => group.Key))
+        foreach (IGrouping<ModuleLevel, LoadedModule> level in context.Modules.GroupBy(module => module.Data.Level)
+                     .OrderBy(group => group.Key))
         {
             if (context.Control.IsStopRequested) return;
 
-            var modules = level.ToList();
+            List<LoadedModule> modules = level.ToList();
 
             if (parallelism == 1 || modules.Count == 1 || level.Key <= ModuleLevel.Core)
             {
-                foreach (var module in modules) ModuleStarter.Start(context, module);
+                foreach (LoadedModule module in modules) ModuleStarter.Start(context, module);
                 continue;
             }
 
@@ -78,7 +80,7 @@ public sealed class EngineStartStage
     /// <inheritdoc/>
     public ValueTask StopAsync(RuntimeContext context)
     {
-        foreach (var module in context.Started.Where(module => !module.IsApplication).Reverse())
+        foreach (LoadedModule module in context.Started.Where(module => !module.IsApplication).Reverse())
             ModuleStarter.Stop(context, module);
 
         context.Loops?.Stop();

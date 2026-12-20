@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -29,17 +30,19 @@ public static class LauncherDependencyFile
     /// <param name="launcher">The launcher.</param>
     /// <param name="assemblies">What the launcher depends on.</param>
     /// <returns>The JSON text.</returns>
-    public static string Render(string targetFrameworkMoniker, LauncherAssembly launcher,
-        IReadOnlyCollection<LauncherAssembly> assemblies)
+    public static string Render(
+        string targetFrameworkMoniker, LauncherAssembly launcher,
+        IReadOnlyCollection<LauncherAssembly> assemblies
+    )
     {
         var target = new JObject();
         var libraries = new JObject();
 
         var dependencies = new JObject();
-        foreach (var assembly in assemblies) dependencies[assembly.Name] = assembly.Version;
+        foreach (LauncherAssembly assembly in assemblies) dependencies[assembly.Name] = assembly.Version;
 
         Add(launcher, dependencies);
-        foreach (var assembly in assemblies) Add(assembly, null);
+        foreach (LauncherAssembly assembly in assemblies) Add(assembly, null);
 
         var document = new JObject
         {
@@ -53,7 +56,7 @@ public static class LauncherDependencyFile
 
         void Add(LauncherAssembly assembly, JObject? assemblyDependencies)
         {
-            var key = $"{assembly.Name}/{assembly.Version}";
+            string key = $"{assembly.Name}/{assembly.Version}";
             var entry = new JObject();
 
             if (assemblyDependencies is { Count: > 0 })

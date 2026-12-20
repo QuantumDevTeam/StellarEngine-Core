@@ -40,7 +40,10 @@ public readonly struct Label
     /// </summary>
     /// <param name="name">The name, not empty.</param>
     /// <returns>The label.</returns>
-    public static Label New(string name) => new(Identifier.New(), name);
+    public static Label New(string name)
+    {
+        return new Label(Identifier.New(), name);
+    }
 
     /// <summary>
     /// Gets the identifier of the label.
@@ -58,23 +61,41 @@ public readonly struct Label
     public bool IsEmpty => _name is null;
 
     /// <inheritdoc/>
-    public bool Equals(Label other) => UID == other.UID && string.Equals(_name, other._name, StringComparison.Ordinal);
+    public bool Equals(Label other)
+    {
+        return UID == other.UID && string.Equals(_name, other._name, StringComparison.Ordinal);
+    }
 
     /// <inheritdoc/>
-    public override bool Equals(object? obj) => obj is Label other && Equals(other);
+    public override bool Equals(object? obj)
+    {
+        return obj is Label other && Equals(other);
+    }
 
     /// <inheritdoc/>
-    public override int GetHashCode() => UID.GetHashCode() ^ StringComparer.Ordinal.GetHashCode(Name);
+    public override int GetHashCode()
+    {
+        return UID.GetHashCode() ^ StringComparer.Ordinal.GetHashCode(Name);
+    }
 
     /// <summary>
     /// Writes the label as its name and identifier.
     /// </summary>
     /// <returns>The text of the label.</returns>
-    public override string ToString() => IsEmpty ? string.Empty : $"{Name}#{UID}";
+    public override string ToString()
+    {
+        return IsEmpty ? string.Empty : $"{Name}#{UID}";
+    }
 
     /// <summary>Compares two labels.</summary>
-    public static bool operator ==(Label left, Label right) => left.Equals(right);
+    public static bool operator ==(Label left, Label right)
+    {
+        return left.Equals(right);
+    }
 
     /// <summary>Compares two labels.</summary>
-    public static bool operator !=(Label left, Label right) => !left.Equals(right);
+    public static bool operator !=(Label left, Label right)
+    {
+        return !left.Equals(right);
+    }
 }

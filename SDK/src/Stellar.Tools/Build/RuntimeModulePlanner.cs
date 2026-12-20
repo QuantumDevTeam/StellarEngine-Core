@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Modules;
 
@@ -23,27 +24,27 @@ public static class RuntimeModulePlanner
 {
     private static IReadOnlyList<RuntimeModuleData> Order(Dictionary<string, CatalogModule> modules)
     {
-        var remaining = modules.Values.ToDictionary(
+        Dictionary<string, int> remaining = modules.Values.ToDictionary(
             module => module.Id,
             module => module.Dependencies.Count(modules.ContainsKey),
             StringComparer.Ordinal);
 
-        var ordered = new List<RuntimeModuleData>();
+        List<RuntimeModuleData> ordered = new();
 
         while (remaining.Count > 0)
         {
-            var next = remaining
-                           .Where(pair => pair.Value == 0)
-                           .Select(pair => modules[pair.Key])
-                           .OrderBy(module => module.Level)
-                           .ThenBy(module => module.Id, StringComparer.Ordinal)
-                           .FirstOrDefault()
-                       ?? throw new InvalidOperationException(
-                           $"The modules depend on each other in a cycle: {string.Join(", ", remaining.Keys.OrderBy(id => id, StringComparer.Ordinal))}");
+            CatalogModule next = remaining
+                                     .Where(pair => pair.Value == 0)
+                                     .Select(pair => modules[pair.Key])
+                                     .OrderBy(module => module.Level)
+                                     .ThenBy(module => module.Id, StringComparer.Ordinal)
+                                     .FirstOrDefault()
+                                 ?? throw new InvalidOperationException(
+                                     $"The modules depend on each other in a cycle: {string.Join(", ", remaining.Keys.OrderBy(id => id, StringComparer.Ordinal))}");
 
             remaining.Remove(next.Id);
 
-            foreach (var other in remaining.Keys.ToList())
+            foreach (string other in remaining.Keys.ToList())
                 if (modules[other].Dependencies.Contains(next.Id))
                     remaining[other]--;
 
@@ -67,29 +68,31 @@ public static class RuntimeModulePlanner
     /// <param name="unknown">The modules named somewhere that the catalog does not have.</param>
     /// <returns>The modules in load order.</returns>
     /// <exception cref="InvalidOperationException">Thrown if the modules depend on each other in a cycle.</exception>
-    public static IReadOnlyList<RuntimeModuleData> Plan(IEnumerable<CatalogModule> catalog, IEnumerable<string> roots,
-        out IReadOnlyList<string> unknown)
+    public static IReadOnlyList<RuntimeModuleData> Plan(
+        IEnumerable<CatalogModule> catalog, IEnumerable<string> roots,
+        out IReadOnlyList<string> unknown
+    )
     {
-        var known = new Dictionary<string, CatalogModule>(StringComparer.Ordinal);
-        foreach (var module in catalog) known[module.Id] = module;
+        Dictionary<string, CatalogModule> known = new(StringComparer.Ordinal);
+        foreach (CatalogModule module in catalog) known[module.Id] = module;
 
-        var missing = new SortedSet<string>(StringComparer.Ordinal);
-        var needed = new Dictionary<string, CatalogModule>(StringComparer.Ordinal);
-        var pending = new Stack<string>(roots.Distinct(StringComparer.Ordinal));
+        SortedSet<string> missing = new(StringComparer.Ordinal);
+        Dictionary<string, CatalogModule> needed = new(StringComparer.Ordinal);
+        Stack<string> pending = new(roots.Distinct(StringComparer.Ordinal));
 
         while (pending.Count > 0)
         {
-            var id = pending.Pop();
+            string id = pending.Pop();
             if (needed.ContainsKey(id)) continue;
 
-            if (!known.TryGetValue(id, out var module))
+            if (!known.TryGetValue(id, out CatalogModule? module))
             {
                 missing.Add(id);
                 continue;
             }
 
             needed[id] = module;
-            foreach (var dependency in module.Dependencies) pending.Push(dependency);
+            foreach (string dependency in module.Dependencies) pending.Push(dependency);
         }
 
         unknown = missing.ToList();

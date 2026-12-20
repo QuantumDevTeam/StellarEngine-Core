@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading;
+
 using Stellar.Kernel.Lifecycle;
 
 namespace Stellar.Kernel.Profiling;
@@ -49,8 +50,9 @@ public static class Profiler
         {
             if (Volatile.Read(ref _attached) == 0) return null;
 
-            var engine = EngineScope.Current;
-            if (_lastVersion == Volatile.Read(ref _version) && ReferenceEquals(engine, _lastEngine)) return _lastSession;
+            IEngineInstance? engine = EngineScope.Current;
+            if (_lastVersion == Volatile.Read(ref _version) && ReferenceEquals(engine, _lastEngine))
+                return _lastSession;
 
             return Refresh(engine);
         }
@@ -64,7 +66,7 @@ public static class Profiler
     public static IProfilerSession? SessionOf(IEngineInstance? engine)
     {
         if (engine is null) return Volatile.Read(ref _detached);
-        return Sessions.TryGetValue(engine, out var session) ? session : null;
+        return Sessions.TryGetValue(engine, out IProfilerSession? session) ? session : null;
     }
 
     /// <summary>
@@ -95,8 +97,8 @@ public static class Profiler
 
     private static IProfilerSession? Refresh(IEngineInstance? engine)
     {
-        var version = Volatile.Read(ref _version);
-        var session = SessionOf(engine);
+        int version = Volatile.Read(ref _version);
+        IProfilerSession? session = SessionOf(engine);
 
         _lastEngine = engine;
         _lastSession = session;

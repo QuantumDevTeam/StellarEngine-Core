@@ -1,4 +1,5 @@
 using System.Diagnostics;
+
 using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Timing;

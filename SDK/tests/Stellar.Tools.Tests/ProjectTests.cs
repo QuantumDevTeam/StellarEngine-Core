@@ -58,11 +58,11 @@ public class ProjectFileResolverTests
         using var directory = new TempDirectory();
 
         StellarProject project = Project(directory, """
-            { "Project": { "Dependencies": [
-                "Stellar.JobSystem",
-                " Stellar.FileSystem ", "", "Stellar.JobSystem"
-            ] } }
-            """);
+                                                    { "Project": { "Dependencies": [
+                                                        "Stellar.JobSystem",
+                                                        " Stellar.FileSystem ", "", "Stellar.JobSystem"
+                                                    ] } }
+                                                    """);
 
         project.Dependencies.Should().Equal("Stellar.JobSystem", "Stellar.FileSystem");
     }
@@ -240,10 +240,10 @@ public class RuntimeConfigurationTests
             new LauncherAssembly("Game.Launcher", "1.0.0"),
             [new LauncherAssembly("Stellar.Runtime", "0.7.0"), new LauncherAssembly("Stellar.Kernel", "0.7.0")]);
 
-        JObject document = Newtonsoft.Json.Linq.JObject.Parse(json);
+        JObject document = JObject.Parse(json);
         document["runtimeTarget"]!["name"]!.ToString().Should().Be(".NETCoreApp,Version=v9.0");
 
-        var target = (Newtonsoft.Json.Linq.JObject)document["targets"]![".NETCoreApp,Version=v9.0"]!;
+        var target = (JObject)document["targets"]![".NETCoreApp,Version=v9.0"]!;
         target.Properties().Select(property => property.Name).Should()
             .BeEquivalentTo("Game.Launcher/1.0.0", "Stellar.Runtime/0.7.0", "Stellar.Kernel/0.7.0");
         target["Game.Launcher/1.0.0"]!["dependencies"]!["Stellar.Runtime"]!.ToString().Should().Be("0.7.0");

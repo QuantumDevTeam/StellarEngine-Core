@@ -14,10 +14,10 @@ public static class AssemblyInspector
     /// <returns><c>true</c> if it is not IL only.</returns>
     public static bool IsMixedMode(string path)
     {
-        using var stream = File.OpenRead(path);
+        using FileStream stream = File.OpenRead(path);
         using var reader = new PEReader(stream);
 
-        var header = reader.PEHeaders.CorHeader;
+        CorHeader? header = reader.PEHeaders.CorHeader;
         return header is not null && (header.Flags & CorFlags.ILOnly) == 0;
     }
 }

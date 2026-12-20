@@ -24,7 +24,7 @@ public class CatalogTests
     [Fact]
     public void Values_AreFoundByKey()
     {
-        var catalog = new Catalog<string, int>();
+        Catalog<string, int> catalog = new();
 
         catalog.TryAdd("one", 1).Should().BeTrue();
         catalog.TryAdd("one", 2).Should().BeFalse();
@@ -55,11 +55,11 @@ public class CatalogTests
     [Fact]
     public void ACatalog_IsASnapshotWhenListed()
     {
-        var catalog = new Catalog<int, string> { };
+        Catalog<int, string> catalog = new() { };
         catalog.Set(1, "a");
         catalog.Set(2, "b");
 
-        foreach (var (key, _) in catalog) catalog.Remove(key);
+        foreach ((int key, string _) in catalog) catalog.Remove(key);
 
         catalog.Should().BeEmpty();
     }

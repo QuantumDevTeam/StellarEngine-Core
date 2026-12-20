@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+
 using Stellar.Kernel;
 
 namespace Stellar.Core.Tests;
@@ -20,17 +22,17 @@ public class IdentifierTests
     [Fact]
     public void NewIdentifiers_AreVersion4Uuids_DifferentOnEveryThread()
     {
-        var made = new System.Collections.Concurrent.ConcurrentBag<Identifier>();
+        ConcurrentBag<Identifier> made = new();
 
         Parallel.For(0, 8, _ =>
         {
-            for (var i = 0; i < 5000; i++) made.Add(Identifier.New());
+            for (int i = 0; i < 5000; i++) made.Add(Identifier.New());
         });
 
         made.Distinct().Should().HaveCount(40_000);
         made.Should().AllSatisfy(id =>
         {
-            var text = id.ToString();
+            string text = id.ToString();
             text[14].Should().Be('4');
             "89ab".Should().Contain(text[19].ToString());
         });
@@ -40,7 +42,7 @@ public class IdentifierTests
     public void TheTextForm_GoesBackAndForth()
     {
         var id = Identifier.New();
-        var text = id.ToString();
+        string text = id.ToString();
 
         text.Should().HaveLength(36).And.Be(text.ToLowerInvariant());
         Identifier.Parse(text).Should().Be(id);
@@ -56,7 +58,7 @@ public class IdentifierTests
     [InlineData("00112233445566778899aabbccddeeff")]
     public void TryParse_RefusesOtherForms(string? text)
     {
-        Identifier.TryParse(text, out var id).Should().BeFalse();
+        Identifier.TryParse(text, out Identifier id).Should().BeFalse();
         id.Should().Be(Identifier.Empty);
     }
 

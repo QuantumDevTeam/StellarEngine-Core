@@ -21,7 +21,7 @@ public static class ProfilerMarkers
     private static readonly object Gate = new();
 
     // Replaced on change, never mutated: readers need no lock
-    private static Entry[] _entries = [new Entry(string.Empty, ProfilerCategory.Other)];
+    private static Entry[] _entries = [new(string.Empty, ProfilerCategory.Other)];
 
     /// <summary>
     /// Gets how many numbers are given, with 0.
@@ -42,14 +42,14 @@ public static class ProfilerMarkers
     public static int Register(string name, ProfilerCategory category = default)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A marker has a name", nameof(name));
-        if (Numbers.TryGetValue(name, out var known)) return known;
+        if (Numbers.TryGetValue(name, out int known)) return known;
 
         int number;
         lock (Gate)
         {
             if (Numbers.TryGetValue(name, out known)) return known;
 
-            var entries = _entries;
+            Entry[] entries = _entries;
             number = entries.Length;
             Volatile.Write(ref _entries, [.. entries, new Entry(name, category)]);
             Numbers[name] = number;
@@ -81,15 +81,15 @@ public static class ProfilerMarkers
     /// </summary>
     public static IReadOnlyList<(int Number, string Name, ProfilerCategory Category)> All()
     {
-        var entries = Volatile.Read(ref _entries);
-        var all = new (int, string, ProfilerCategory)[entries.Length - 1];
-        for (var i = 1; i < entries.Length; i++) all[i - 1] = (i, entries[i].Name, entries[i].Category);
+        Entry[] entries = Volatile.Read(ref _entries);
+        (int, string, ProfilerCategory)[] all = new (int, string, ProfilerCategory)[entries.Length - 1];
+        for (int i = 1; i < entries.Length; i++) all[i - 1] = (i, entries[i].Name, entries[i].Category);
         return all;
     }
 
     private static Entry At(int number)
     {
-        var entries = Volatile.Read(ref _entries);
+        Entry[] entries = Volatile.Read(ref _entries);
         return (uint)number < (uint)entries.Length
             ? entries[number]
             : throw new ArgumentOutOfRangeException(nameof(number), number, "No marker has this number");

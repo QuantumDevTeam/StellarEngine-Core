@@ -1,4 +1,5 @@
 using System.Collections;
+
 using Stellar.Core.Data.Collections;
 using Stellar.Kernel.Data.Registry;
 using Stellar.Kernel.Quantization;
@@ -30,7 +31,7 @@ public sealed class Registrations(IRegistrableQuantumObject owner)
         ArgumentNullException.ThrowIfNull(registry);
         while (true)
         {
-            var current = Volatile.Read(ref _registries);
+            IRegistry[] current = Volatile.Read(ref _registries);
             if (Array.IndexOf(current, registry) >= 0) return;
             if (Interlocked.CompareExchange(ref _registries, [.. current, registry], current) == current) return;
         }
@@ -42,8 +43,8 @@ public sealed class Registrations(IRegistrableQuantumObject owner)
         ArgumentNullException.ThrowIfNull(registry);
         while (true)
         {
-            var current = Volatile.Read(ref _registries);
-            var index = Array.IndexOf(current, registry);
+            IRegistry[] current = Volatile.Read(ref _registries);
+            int index = Array.IndexOf(current, registry);
             if (index < 0) return;
 
             IRegistry[] next = current.Length == 1 ? [] : [.. current.AsSpan(0, index), .. current.AsSpan(index + 1)];
@@ -55,7 +56,7 @@ public sealed class Registrations(IRegistrableQuantumObject owner)
     public void UnregisterAll()
     {
         // Each registry tells back, which takes it off this list
-        foreach (var registry in Volatile.Read(ref _registries)) registry.Unregister(owner.UID);
+        foreach (IRegistry registry in Volatile.Read(ref _registries)) registry.Unregister(owner.UID);
     }
 
     /// <inheritdoc/>

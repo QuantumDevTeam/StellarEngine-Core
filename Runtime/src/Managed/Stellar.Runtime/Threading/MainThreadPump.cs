@@ -22,12 +22,12 @@ public static class MainThreadPump
     /// <returns>The result of the work.</returns>
     public static T Run<T>(MainThreadDispatcher dispatcher, Catcher catcher, CatchLevel level, Func<Task<T>> work)
     {
-        var previous = SynchronizationContext.Current;
+        SynchronizationContext? previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new MainThreadSynchronizationContext(dispatcher));
 
         try
         {
-            var task = work();
+            Task<T> task = work();
 
             while (!task.IsCompleted)
             {

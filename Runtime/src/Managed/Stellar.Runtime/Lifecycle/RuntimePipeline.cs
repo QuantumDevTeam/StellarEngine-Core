@@ -23,12 +23,12 @@ public sealed class RuntimePipeline(IReadOnlyList<IRuntimeStage> stages)
     /// <returns>The stage that failed to start, or <c>null</c> if none did.</returns>
     public async Task<IRuntimeStage?> RunAsync(RuntimeContext context)
     {
-        var entered = new Stack<IRuntimeStage>();
+        Stack<IRuntimeStage> entered = new();
         IRuntimeStage? failed = null;
 
         context.Control.SetState(EngineState.Initializing);
 
-        foreach (var stage in Stages)
+        foreach (IRuntimeStage stage in Stages)
         {
             if (context.Control.IsStopRequested) break;
 
@@ -38,8 +38,10 @@ public sealed class RuntimePipeline(IReadOnlyList<IRuntimeStage> stages)
             // A stage is a span on the timeline of a profiler: the stage of the main loop spans the whole run
             Failure? failure;
             using (new ProfilerMarker($"Runtime.{stage.Name}", ProfilerCategory.Modules).Auto())
+            {
                 failure = await context.Catchers[stage.CatchLevel].GuardAsync(
                     () => stage.StartAsync(context), $"the stage {stage.Name}");
+            }
 
             if (failure is null) continue;
 
@@ -50,7 +52,7 @@ public sealed class RuntimePipeline(IReadOnlyList<IRuntimeStage> stages)
 
         context.Control.SetState(EngineState.Stopping);
 
-        while (entered.TryPop(out var stage))
+        while (entered.TryPop(out IRuntimeStage? stage))
         {
             context.Log.Step($"Stop: {stage.Name}");
             await context.Catchers.Engine.GuardAsync(() => stage.StopAsync(context), $"the stop of {stage.Name}");

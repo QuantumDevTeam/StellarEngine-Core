@@ -31,9 +31,9 @@ public readonly struct FailureKind
         if (name is null) throw new ArgumentNullException(nameof(name));
         if (name.Length == 0) throw new ArgumentException("A kind of failure has a name", nameof(name));
 
-        for (var i = 0; i < name.Length; i++)
+        for (int i = 0; i < name.Length; i++)
         {
-            var c = name[i];
+            char c = name[i];
             if (c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9') continue;
             if (i > 0 && c is '.' or '_' or '-') continue;
             throw new ArgumentException(

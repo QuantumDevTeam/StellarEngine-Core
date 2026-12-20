@@ -90,7 +90,7 @@ public sealed class Clock
         {
             lock (_system.Gate)
             {
-                for (var clock = this; clock is not null; clock = clock.ParentClock)
+                for (Clock? clock = this; clock is not null; clock = clock.ParentClock)
                     if (clock._paused)
                         return false;
 
@@ -115,7 +115,7 @@ public sealed class Clock
     {
         get
         {
-            for (var clock = this; clock is not null; clock = clock.ParentClock)
+            for (Clock? clock = this; clock is not null; clock = clock.ParentClock)
                 if (clock._fixedStep > 0)
                     return clock._fixedStep;
 
@@ -189,6 +189,6 @@ public sealed class Clock
         _anchorTime += (now - _anchorReal) * RateUnlocked;
         _anchorReal = now;
 
-        foreach (var child in _children) child.Anchor(now);
+        foreach (Clock child in _children) child.Anchor(now);
     }
 }

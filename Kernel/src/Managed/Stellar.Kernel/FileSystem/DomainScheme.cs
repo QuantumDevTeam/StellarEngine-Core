@@ -52,26 +52,44 @@ public readonly struct DomainScheme
     #region Utility functions
 
     /// <inheritdoc/>
-    public bool Equals(DomainScheme other) => string.Equals(Name, other.Name, StringComparison.Ordinal);
+    public bool Equals(DomainScheme other)
+    {
+        return string.Equals(Name, other.Name, StringComparison.Ordinal);
+    }
 
     /// <inheritdoc/>
-    public override bool Equals(object? obj) => obj is DomainScheme other && Equals(other);
+    public override bool Equals(object? obj)
+    {
+        return obj is DomainScheme other && Equals(other);
+    }
 
     /// <inheritdoc/>
-    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Name);
+    public override int GetHashCode()
+    {
+        return StringComparer.Ordinal.GetHashCode(Name);
+    }
 
     /// <inheritdoc/>
-    public override string ToString() => Name;
+    public override string ToString()
+    {
+        return Name;
+    }
 
     #endregion
 
     #region Operators
 
     /// <summary>Compares two schemes by name.</summary>
-    public static bool operator ==(DomainScheme left, DomainScheme right) => left.Equals(right);
+    public static bool operator ==(DomainScheme left, DomainScheme right)
+    {
+        return left.Equals(right);
+    }
 
     /// <summary>Compares two schemes by name.</summary>
-    public static bool operator !=(DomainScheme left, DomainScheme right) => !left.Equals(right);
+    public static bool operator !=(DomainScheme left, DomainScheme right)
+    {
+        return !left.Equals(right);
+    }
 
     #endregion
 }

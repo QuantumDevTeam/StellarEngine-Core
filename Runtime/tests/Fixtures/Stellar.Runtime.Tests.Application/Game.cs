@@ -1,4 +1,5 @@
 using System.Runtime.Loader;
+
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.Lifecycle;

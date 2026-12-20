@@ -1,4 +1,5 @@
 using Stellar.Kernel.Timing;
+
 using ITimer = Stellar.Kernel.Timing.ITimer;
 
 namespace Stellar.Runtime.Timing;

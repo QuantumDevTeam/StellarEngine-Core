@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Quantization;
 
@@ -60,8 +61,10 @@ public sealed class Failure
     /// <param name="exception">The exception behind it, if any.</param>
     /// <param name="sender">The object it happened in, if known.</param>
     /// <param name="phase">The phase of the frame it happened in, if any.</param>
-    public Failure(FailureKind kind, FailureLevel level, string message, Exception? exception = null,
-        IQuantumObject? sender = null, FramePhase? phase = null)
+    public Failure(
+        FailureKind kind, FailureLevel level, string message, Exception? exception = null,
+        IQuantumObject? sender = null, FramePhase? phase = null
+    )
     {
         Kind = kind;
         Level = level;
@@ -81,13 +84,15 @@ public sealed class Failure
     /// <param name="operation">What was being done, put before the message; <c>null</c> for nothing.</param>
     /// <param name="phase">The phase of the frame, if any.</param>
     /// <returns>The failure.</returns>
-    public static Failure From(Exception exception, FailureKind kind, FailureLevel level, IQuantumObject? sender = null,
-        string? operation = null, FramePhase? phase = null)
+    public static Failure From(
+        Exception exception, FailureKind kind, FailureLevel level, IQuantumObject? sender = null,
+        string? operation = null, FramePhase? phase = null
+    )
     {
         if (exception is null) throw new ArgumentNullException(nameof(exception));
         if (exception is FailureException engine) return engine.Failure;
 
-        var message = string.IsNullOrEmpty(operation) ? exception.Message : $"{operation}: {exception.Message}";
+        string message = string.IsNullOrEmpty(operation) ? exception.Message : $"{operation}: {exception.Message}";
         return new Failure(kind, level, message, exception, sender, phase);
     }
 

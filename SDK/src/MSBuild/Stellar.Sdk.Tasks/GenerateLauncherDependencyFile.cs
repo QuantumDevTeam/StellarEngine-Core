@@ -3,8 +3,11 @@
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
+
 using Microsoft.Build.Framework;
+
 using Stellar.Tools.Build;
 using Stellar.Tools.Environment;
 
@@ -39,7 +42,7 @@ public sealed class GenerateLauncherDependencyFile
     /// <inheritdoc/>
     protected override void Run()
     {
-        var assemblies = Assemblies
+        List<LauncherAssembly> assemblies = Assemblies
             .Select(item => new LauncherAssembly(
                 item.GetMetadata("Filename"),
                 string.IsNullOrEmpty(item.GetMetadata("Version")) ? "1.0.0" : item.GetMetadata("Version")))

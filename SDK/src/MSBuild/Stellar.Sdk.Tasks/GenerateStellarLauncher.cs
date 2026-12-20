@@ -3,6 +3,7 @@
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 
 using Microsoft.Build.Framework;
+
 using Stellar.Tools.Build;
 using Stellar.Tools.Environment;
 

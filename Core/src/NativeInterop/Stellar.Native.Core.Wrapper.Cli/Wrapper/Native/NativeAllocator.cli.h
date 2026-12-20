@@ -61,7 +61,7 @@ namespace Stellar::Core::Native
         /// <summary>Frees a block this allocator gave, with the size it has. 0 does nothing.</summary>
         void Free(IntPtr memory, UIntPtr size);
 
-        virtual String^ ToString() override;
+        String^ ToString() override;
     };
 #pragma warning(pop)
 }

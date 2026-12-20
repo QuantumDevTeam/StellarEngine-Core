@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+
 using Stellar.Kernel.Modules;
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
@@ -21,7 +22,7 @@ public static class ModuleDescriptorFile
     public static ModuleDescriptor Read(string path)
     {
         var descriptor = StellarJson.Read<ModuleDescriptor>(path);
-        var expected = Path.GetFileName(path);
+        string expected = Path.GetFileName(path);
 
         // The file name is the identifier: a folder of modules can be listed without opening any file
         if (string.IsNullOrWhiteSpace(descriptor.Id))
@@ -45,7 +46,8 @@ public static class ModuleDescriptorFile
         if (!Directory.Exists(directory))
             return null;
 
-        var files = Directory.GetFiles(directory, "*" + ModuleDescriptor.FileExtension, SearchOption.TopDirectoryOnly);
+        string[] files =
+            Directory.GetFiles(directory, "*" + ModuleDescriptor.FileExtension, SearchOption.TopDirectoryOnly);
 
         return files.Length switch
         {
@@ -64,7 +66,7 @@ public static class ModuleDescriptorFile
     /// <returns>The file written.</returns>
     public static string Write(string directory, ModuleDescriptor descriptor)
     {
-        var path = Path.Combine(directory, ModuleConventions.DescriptorFileName(descriptor.Id));
+        string path = Path.Combine(directory, ModuleConventions.DescriptorFileName(descriptor.Id));
         StellarJson.Write(path, descriptor);
         return path;
     }

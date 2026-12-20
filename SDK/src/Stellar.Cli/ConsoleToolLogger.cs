@@ -1,4 +1,5 @@
 using Spectre.Console;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Cli;

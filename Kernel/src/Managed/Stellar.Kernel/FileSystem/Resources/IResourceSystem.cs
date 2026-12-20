@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.FileSystem.Resources;
@@ -59,7 +60,9 @@ public interface IResourceSystem
     /// <returns>The lease; the caller disposes it.</returns>
     /// <exception cref="System.IO.FileNotFoundException">Thrown if there is no such file.</exception>
     /// <exception cref="DomainNotFoundException">Thrown if the domain is not mounted.</exception>
-    ValueTask<IResource> AcquireAsync(FilePath path, ResourcePolicy policy = ResourcePolicy.Cache, CancellationToken cancellationToken = default);
+    ValueTask<IResource> AcquireAsync(
+        FilePath path, ResourcePolicy policy = ResourcePolicy.Cache, CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Gets whether the data of a file is held now, leased or cached.

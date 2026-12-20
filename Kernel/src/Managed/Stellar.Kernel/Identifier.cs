@@ -47,7 +47,10 @@ public readonly struct Identifier
     /// version 4 UUID.
     /// </summary>
     /// <returns>The identifier.</returns>
-    public static Identifier New() => new(IdentifierSource.Next());
+    public static Identifier New()
+    {
+        return new Identifier(IdentifierSource.Next());
+    }
 
     /// <summary>
     /// Reads an identifier from its text form.
@@ -55,8 +58,12 @@ public readonly struct Identifier
     /// <param name="text">The 36 characters of an identifier, in any case.</param>
     /// <returns>The identifier.</returns>
     /// <exception cref="FormatException">Thrown if <paramref name="text"/> is not an identifier.</exception>
-    public static Identifier Parse(string text) =>
-        TryParse(text, out var identifier) ? identifier : throw new FormatException($"'{text}' is not an identifier");
+    public static Identifier Parse(string text)
+    {
+        return TryParse(text, out Identifier identifier)
+            ? identifier
+            : throw new FormatException($"'{text}' is not an identifier");
+    }
 
     /// <summary>
     /// Reads an identifier from its text form.
@@ -67,7 +74,7 @@ public readonly struct Identifier
     public static bool TryParse(string? text, out Identifier identifier)
     {
         identifier = default;
-        if (text is null || text.Length != 36 || !Guid.TryParseExact(text, "D", out var value)) return false;
+        if (text is null || text.Length != 36 || !Guid.TryParseExact(text, "D", out Guid value)) return false;
 
         identifier = new Identifier(value);
         return true;
@@ -82,7 +89,8 @@ public readonly struct Identifier
     public static Identifier FromBytes(byte[] bytes)
     {
         if (bytes is null) throw new ArgumentNullException(nameof(bytes));
-        if (bytes.Length != Size) throw new ArgumentException($"An identifier is {Size} bytes, not {bytes.Length}", nameof(bytes));
+        if (bytes.Length != Size)
+            throw new ArgumentException($"An identifier is {Size} bytes, not {bytes.Length}", nameof(bytes));
         return new Identifier(new Guid(bytes));
     }
 
@@ -90,7 +98,10 @@ public readonly struct Identifier
     /// Gets the 16 bytes of the identifier, in the order of the native core.
     /// </summary>
     /// <returns>A new array of 16 bytes.</returns>
-    public byte[] ToBytes() => _value.ToByteArray();
+    public byte[] ToBytes()
+    {
+        return _value.ToByteArray();
+    }
 
 #if NET
     /// <summary>
@@ -99,40 +110,66 @@ public readonly struct Identifier
     /// <param name="bytes">The bytes.</param>
     /// <returns>The identifier.</returns>
     /// <exception cref="ArgumentException">Thrown if there are not 16 bytes.</exception>
-    public static Identifier FromBytes(ReadOnlySpan<byte> bytes) =>
-        bytes.Length == Size
+    public static Identifier FromBytes(ReadOnlySpan<byte> bytes)
+    {
+        return bytes.Length == Size
             ? new Identifier(new Guid(bytes))
             : throw new ArgumentException($"An identifier is {Size} bytes, not {bytes.Length}", nameof(bytes));
+    }
 
     /// <summary>
     /// Writes the 16 bytes of the identifier, in the order of the native core.
     /// </summary>
     /// <param name="destination">Where to write them.</param>
     /// <returns><c>true</c> if <paramref name="destination"/> has room for 16 bytes.</returns>
-    public bool TryWriteBytes(Span<byte> destination) => _value.TryWriteBytes(destination);
+    public bool TryWriteBytes(Span<byte> destination)
+    {
+        return _value.TryWriteBytes(destination);
+    }
 #endif
 
     /// <inheritdoc/>
-    public bool Equals(Identifier other) => _value == other._value;
+    public bool Equals(Identifier other)
+    {
+        return _value == other._value;
+    }
 
     /// <inheritdoc/>
-    public override bool Equals(object? obj) => obj is Identifier other && Equals(other);
+    public override bool Equals(object? obj)
+    {
+        return obj is Identifier other && Equals(other);
+    }
 
     /// <inheritdoc/>
-    public override int GetHashCode() => _value.GetHashCode();
+    public override int GetHashCode()
+    {
+        return _value.GetHashCode();
+    }
 
     /// <inheritdoc/>
-    public int CompareTo(Identifier other) => _value.CompareTo(other._value);
+    public int CompareTo(Identifier other)
+    {
+        return _value.CompareTo(other._value);
+    }
 
     /// <summary>
     /// Writes the identifier in its text form, which <see cref="Parse"/> reads back.
     /// </summary>
     /// <returns>The 36 characters of the identifier, in lower case.</returns>
-    public override string ToString() => _value.ToString("D");
+    public override string ToString()
+    {
+        return _value.ToString("D");
+    }
 
     /// <summary>Compares two identifiers.</summary>
-    public static bool operator ==(Identifier left, Identifier right) => left.Equals(right);
+    public static bool operator ==(Identifier left, Identifier right)
+    {
+        return left.Equals(right);
+    }
 
     /// <summary>Compares two identifiers.</summary>
-    public static bool operator !=(Identifier left, Identifier right) => !left.Equals(right);
+    public static bool operator !=(Identifier left, Identifier right)
+    {
+        return !left.Equals(right);
+    }
 }

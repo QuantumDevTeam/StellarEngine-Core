@@ -48,7 +48,7 @@ public static class LauncherGenerator
     /// <returns>The C# source code.</returns>
     public static string Generate(LauncherInfo info)
     {
-        var attributes = new List<(string Name, string Value)>
+        List<(string Name, string Value)> attributes = new()
         {
             ("AssemblyTitle", info.Title),
             ("AssemblyCompany", info.Company),
@@ -64,7 +64,7 @@ public static class LauncherGenerator
         builder.AppendLine("//------------------------------------------------------------------------------");
         builder.AppendLine();
 
-        foreach (var (name, value) in attributes.Where(attribute => !string.IsNullOrEmpty(attribute.Value)))
+        foreach ((string name, string value) in attributes.Where(attribute => !string.IsNullOrEmpty(attribute.Value)))
             builder.AppendLine($"[assembly: global::System.Reflection.{name}(\"{Escape(value)}\")]");
 
         builder.AppendLine();

@@ -38,7 +38,7 @@ public sealed class EntryPoint(RuntimeConfiguration runtimeConfiguration)
         // The engine of the context wins: it is the one the runtime runs this entry point for
         if (context.Engine is { } instance) _engine ??= CoreEngine.For(instance);
 
-        var core = Core;
+        CoreEngine core = Core;
 
         // The logger and the control of the engine may come after: they are looked up when a failure needs them
         _failures = new FailureSystem(() => core.Services.Find<ILogger>(), () => core.Services.Find<IEngineControl>());
@@ -57,7 +57,7 @@ public sealed class EntryPoint(RuntimeConfiguration runtimeConfiguration)
     {
         if (_failures is null) return;
 
-        var core = Core;
+        CoreEngine core = Core;
         core.Services.Remove<IFailureSystem>();
         _failures = null;
 

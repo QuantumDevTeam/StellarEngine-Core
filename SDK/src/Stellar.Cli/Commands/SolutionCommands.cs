@@ -1,6 +1,8 @@
 using System.ComponentModel;
+
 using Spectre.Console;
 using Spectre.Console.Cli;
+
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
 using Stellar.Tools.Solutions;
@@ -27,17 +29,20 @@ public sealed class SyncSolutionCommand
 {
     public override int Execute(CommandContext context, SyncSolutionSettings settings)
     {
-        var directory = settings.Directory ?? Environment.CurrentDirectory;
-        var solution = StellarSolution.Find(directory)
-                       ?? throw new ToolException($"No {StellarSolution.Extension} in {directory} or above it");
+        string directory = settings.Directory ?? Environment.CurrentDirectory;
+        StellarSolution solution = StellarSolution.Find(directory)
+                                   ?? throw new ToolException(
+                                       $"No {StellarSolution.Extension} in {directory} or above it");
 
-        var home = StellarInstallation.Locate();
+        StellarInstallation home = StellarInstallation.Locate();
 
         // First: the references of the projects are read with this catalog
         SolutionModules.Sync(solution, home, ConsoleToolLogger.Instance);
-        var path = solution.Sync(new SolutionGenerator(home.Root, new MSBuildProjectReferenceReader(), ConsoleToolLogger.Instance));
+        string path = solution.Sync(new SolutionGenerator(home.Root, new MSBuildProjectReferenceReader(),
+            ConsoleToolLogger.Instance));
 
-        AnsiConsole.MarkupLine($"[green]Solution written:[/] {path.EscapeMarkup()} [grey](engine: {(solution.File.Engine ?? "Packages").EscapeMarkup()})[/]");
+        AnsiConsole.MarkupLine(
+            $"[green]Solution written:[/] {path.EscapeMarkup()} [grey](engine: {(solution.File.Engine ?? "Packages").EscapeMarkup()})[/]");
         return 0;
     }
 }

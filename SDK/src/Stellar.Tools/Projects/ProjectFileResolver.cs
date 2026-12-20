@@ -2,7 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+
 using GlobExpressions;
+
+using Stellar.Tools.Configuration.Project;
+using Stellar.Tools.Configuration.Project.Assets;
+using Stellar.Tools.Configuration.Project.Localizations;
+using Stellar.Tools.Configuration.Project.Resources;
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Tools.Projects;
@@ -65,19 +71,19 @@ public static class ProjectFileResolver
     /// <exception cref="ToolException">Thrown if the configuration is inconsistent.</exception>
     public static ResolvedProjectFiles Resolve(StellarProject project)
     {
-        var allFiles = EnumerateFiles(project.Directory);
-        var configuration = project.Configuration;
+        List<ProjectFile> allFiles = EnumerateFiles(project.Directory);
+        ProjectConfigurationObject configuration = project.Configuration;
 
-        var assets = configuration.Assets;
-        var embedded = Select(allFiles, assets?.Embedded, assets?.Exclude);
-        var embeddedPaths = new HashSet<string>(embedded.Select(file => file.RelativePath), StringComparer.Ordinal);
-        var external = Select(allFiles, assets?.Include, assets?.Exclude)
+        AssetsConfigurationObject? assets = configuration.Assets;
+        List<ProjectFile> embedded = Select(allFiles, assets?.Embedded, assets?.Exclude);
+        HashSet<string> embeddedPaths = new(embedded.Select(file => file.RelativePath), StringComparer.Ordinal);
+        List<ProjectFile> external = Select(allFiles, assets?.Include, assets?.Exclude)
             .Where(file => !embeddedPaths.Contains(file.RelativePath))
             .ToList();
 
-        var resources = configuration.Resources;
-        var localizations = configuration.Localizations;
-        var cultures = localizations?.Cultures ?? Array.Empty<string>();
+        ResourcesConfigurationObject? resources = configuration.Resources;
+        LocalizationsConfigurationObject? localizations = configuration.Localizations;
+        string[] cultures = localizations?.Cultures ?? Array.Empty<string>();
 
         if (localizations?.DefaultCulture is { } defaultCulture && !cultures.Contains(defaultCulture))
             throw new ToolException(
@@ -99,7 +105,7 @@ public static class ProjectFileResolver
 
     private static string CultureOf(ProjectFile file)
     {
-        var name = Path.GetFileName(file.RelativePath);
+        string name = Path.GetFileName(file.RelativePath);
 
         return name.EndsWith(LocalizationIndexExtension, StringComparison.OrdinalIgnoreCase)
             ? name.Substring(0, name.Length - LocalizationIndexExtension.Length)
@@ -107,13 +113,14 @@ public static class ProjectFileResolver
     }
 
     private static List<ProjectFile> Select(
-        IReadOnlyList<ProjectFile> files, string[]? includePatterns, string[]? excludePatterns)
+        IReadOnlyList<ProjectFile> files, string[]? includePatterns, string[]? excludePatterns
+    )
     {
         if (includePatterns is null || includePatterns.Length == 0)
             return [];
 
-        var include = CompilePatterns(includePatterns);
-        var exclude = CompilePatterns(excludePatterns);
+        List<Glob> include = CompilePatterns(includePatterns);
+        List<Glob> exclude = CompilePatterns(excludePatterns);
 
         return files
             .Where(file => include.Any(glob => glob.IsMatch(file.RelativePath))
@@ -131,20 +138,20 @@ public static class ProjectFileResolver
 
     private static List<ProjectFile> EnumerateFiles(string root)
     {
-        var result = new List<ProjectFile>();
-        var pending = new Stack<string>();
+        List<ProjectFile> result = new();
+        Stack<string> pending = new();
         pending.Push(root);
 
-        var prefixLength = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Length + 1;
+        int prefixLength = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Length + 1;
 
         while (pending.Count != 0)
         {
-            var directory = pending.Pop();
+            string directory = pending.Pop();
 
-            foreach (var file in Directory.GetFiles(directory))
+            foreach (string file in Directory.GetFiles(directory))
                 result.Add(new ProjectFile(file, file.Substring(prefixLength).Replace('\\', '/')));
 
-            foreach (var subdirectory in Directory.GetDirectories(directory))
+            foreach (string subdirectory in Directory.GetDirectories(directory))
                 if (!IgnoredDirectories.Contains(Path.GetFileName(subdirectory), StringComparer.OrdinalIgnoreCase))
                     pending.Push(subdirectory);
         }

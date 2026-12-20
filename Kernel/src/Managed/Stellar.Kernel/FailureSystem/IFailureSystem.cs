@@ -1,4 +1,5 @@
 using System;
+
 using Stellar.Kernel.Data.Catalog;
 using Stellar.Kernel.Quantization;
 
@@ -70,7 +71,10 @@ public interface IFailureHandler
 /// </summary>
 /// <param name="MinimumLevel">The least serious level heard.</param>
 /// <param name="Kind">The one kind heard; <c>null</c> for every kind.</param>
-public readonly record struct FailureFilter(FailureLevel MinimumLevel = FailureLevel.NonCritical, FailureKind? Kind = null)
+public readonly record struct FailureFilter(
+    FailureLevel MinimumLevel = FailureLevel.NonCritical,
+    FailureKind? Kind = null
+)
 {
     /// <summary>
     /// Gets whether a failure passes the filter.

@@ -25,7 +25,7 @@ public class Table<T>
         : base(meta)
     {
         if (items is null) return;
-        foreach (var item in items) Add(item);
+        foreach (T item in items) Add(item);
     }
 
     /// <summary>
@@ -37,7 +37,7 @@ public class Table<T>
     public TItem? Get<TItem>(Identifier id)
         where TItem : class, T
     {
-        return Items.TryGet(id, out var item) ? item as TItem : null;
+        return Items.TryGet(id, out T? item) ? item as TItem : null;
     }
 
     /// <summary>
@@ -74,7 +74,7 @@ public class Table<T>
     public T? Remove(Identifier id)
     {
         ThrowIfSealed();
-        return Items.TryRemove(id, out var item) ? item : null;
+        return Items.TryRemove(id, out T? item) ? item : null;
     }
 
     /// <summary>

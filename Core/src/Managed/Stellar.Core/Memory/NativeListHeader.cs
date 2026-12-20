@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+
 using Stellar.Core.Native;
 
 namespace Stellar.Core.Memory;
@@ -35,12 +36,13 @@ internal static unsafe class NativeListLock
 
     public static void EnterRead(NativeListHeader* list)
     {
-        ref var state = ref list->Lock;
-        var spins = 0;
+        ref int state = ref list->Lock;
+        int spins = 0;
         while (true)
         {
-            var current = Volatile.Read(ref state);
-            if ((current & (Writer | Waiting)) == 0 && Interlocked.CompareExchange(ref state, current + 1, current) == current)
+            int current = Volatile.Read(ref state);
+            if ((current & (Writer | Waiting)) == 0 &&
+                Interlocked.CompareExchange(ref state, current + 1, current) == current)
                 return;
 
             Backoff(ref spins);
@@ -54,11 +56,11 @@ internal static unsafe class NativeListLock
 
     public static void EnterWrite(NativeListHeader* list)
     {
-        ref var state = ref list->Lock;
-        var spins = 0;
+        ref int state = ref list->Lock;
+        int spins = 0;
         while (true)
         {
-            var current = Volatile.Read(ref state);
+            int current = Volatile.Read(ref state);
             if ((current & ~Waiting) == 0)
             {
                 if (Interlocked.CompareExchange(ref state, Writer, current) == current) return;
@@ -106,7 +108,8 @@ internal static unsafe class NativeListStorage
 
         // The header is a block of the allocator: it holds a reference, so the allocator outlives its engine as long
         // as the list does
-        var header = (NativeListHeader*)allocator.Allocate((nuint)sizeof(NativeListHeader), (nuint)IntPtr.Size);
+        NativeListHeader* header =
+            (NativeListHeader*)allocator.Allocate((nuint)sizeof(NativeListHeader), (nuint)IntPtr.Size);
         *header = default;
         header->ElementSize = elementSize;
         header->Alignment = Alignment;
@@ -135,8 +138,9 @@ internal static unsafe class NativeListStorage
     {
         if (capacity <= header->Capacity) return;
 
-        var size = (nuint)header->ElementSize;
-        header->Data = allocator.Reallocate(header->Data, size * (nuint)header->Capacity, size * (nuint)capacity, header->Alignment);
+        UIntPtr size = (nuint)header->ElementSize;
+        header->Data = allocator.Reallocate(header->Data, size * (nuint)header->Capacity, size * (nuint)capacity,
+            header->Alignment);
         header->Capacity = capacity;
         header->Version++;
     }
@@ -145,8 +149,9 @@ internal static unsafe class NativeListStorage
     {
         if (header->Count == header->Capacity) return;
 
-        var size = (nuint)header->ElementSize;
-        header->Data = allocator.Reallocate(header->Data, size * (nuint)header->Capacity, size * (nuint)header->Count, header->Alignment);
+        UIntPtr size = (nuint)header->ElementSize;
+        header->Data = allocator.Reallocate(header->Data, size * (nuint)header->Capacity, size * (nuint)header->Count,
+            header->Alignment);
         header->Capacity = header->Count;
         header->Version++;
     }
@@ -156,7 +161,7 @@ internal static unsafe class NativeListStorage
     {
         if (needed < 0) throw new OutOfMemoryException("A native list holds at most int.MaxValue elements");
 
-        var doubled = header->Capacity < 4 ? 4 : (int)Math.Min((long)header->Capacity * 2, Array.MaxLength);
+        int doubled = header->Capacity < 4 ? 4 : (int)Math.Min((long)header->Capacity * 2, Array.MaxLength);
         Reserve(allocator, header, Math.Max(needed, doubled));
     }
 
@@ -180,7 +185,7 @@ internal static unsafe class NativeListStorage
     {
         if (items.IsEmpty) return;
 
-        var needed = header->Count + items.Length;
+        int needed = header->Count + items.Length;
         if (needed > header->Capacity) Grow(allocator, header, needed);
 
         items.CopyTo(new Span<T>((T*)header->Data + header->Count, items.Length));
@@ -193,7 +198,7 @@ internal static unsafe class NativeListStorage
         if ((uint)index > (uint)header->Count) throw new ArgumentOutOfRangeException(nameof(index));
         if (header->Count == header->Capacity) Grow(allocator, header, header->Count + 1);
 
-        var items = (T*)header->Data;
+        T* items = (T*)header->Data;
         new Span<T>(items + index, header->Count - index).CopyTo(new Span<T>(items + index + 1, header->Count - index));
         items[index] = item;
         header->Count++;
@@ -205,9 +210,9 @@ internal static unsafe class NativeListStorage
     {
         CheckIndex(header, index);
 
-        var items = (T*)header->Data;
-        var removed = items[index];
-        var after = header->Count - index - 1;
+        T* items = (T*)header->Data;
+        T removed = items[index];
+        int after = header->Count - index - 1;
         new Span<T>(items + index + 1, after).CopyTo(new Span<T>(items + index, after));
         header->Count--;
         header->Version++;
@@ -219,8 +224,8 @@ internal static unsafe class NativeListStorage
     {
         CheckIndex(header, index);
 
-        var items = (T*)header->Data;
-        var removed = items[index];
+        T* items = (T*)header->Data;
+        T removed = items[index];
         items[index] = items[header->Count - 1];
         header->Count--;
         header->Version++;

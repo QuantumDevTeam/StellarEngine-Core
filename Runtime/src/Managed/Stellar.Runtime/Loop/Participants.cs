@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Profiling;
 using Stellar.Kernel.Quantization;
@@ -32,7 +33,10 @@ internal sealed class Participant(IQuant quant, IClock clock, int order, long se
     /// <summary>
     /// Gets the profiler marker of its calls: the full name of its type, registered when a profiler first asks.
     /// </summary>
-    public int Marker => _marker != 0 ? _marker : _marker = ProfilerMarkers.Register(Quant.GetType().FullName ?? Quant.GetType().Name, ProfilerCategory.Application);
+    public int Marker => _marker != 0
+        ? _marker
+        : _marker = ProfilerMarkers.Register(Quant.GetType().FullName ?? Quant.GetType().Name,
+            ProfilerCategory.Application);
 
     private int _marker;
 
@@ -56,7 +60,7 @@ internal sealed class Participant(IQuant quant, IClock clock, int order, long se
 
     private static bool[] PhasesOf(Type type)
     {
-        var phases = new bool[Enum.GetValues<FramePhase>().Length];
+        bool[] phases = new bool[Enum.GetValues<FramePhase>().Length];
         if (typeof(IUpdatable).IsAssignableFrom(type))
         {
             phases[(int)FramePhase.PreUpdate] = HasCode(type, typeof(IUpdatable), nameof(IUpdatable.PreUpdate));
@@ -65,7 +69,8 @@ internal sealed class Participant(IQuant quant, IClock clock, int order, long se
         }
 
         if (typeof(IFixedUpdatable).IsAssignableFrom(type))
-            phases[(int)FramePhase.FixedUpdate] = HasCode(type, typeof(IFixedUpdatable), nameof(IFixedUpdatable.FixedUpdate));
+            phases[(int)FramePhase.FixedUpdate] =
+                HasCode(type, typeof(IFixedUpdatable), nameof(IFixedUpdatable.FixedUpdate));
 
         if (typeof(IRenderable).IsAssignableFrom(type))
         {
@@ -82,12 +87,13 @@ internal sealed class Participant(IQuant quant, IClock clock, int order, long se
     {
         try
         {
-            var map = type.GetInterfaceMap(contract);
-            for (var i = 0; i < map.InterfaceMethods.Length; i++)
+            InterfaceMapping map = type.GetInterfaceMap(contract);
+            for (int i = 0; i < map.InterfaceMethods.Length; i++)
                 if (map.InterfaceMethods[i].Name == method)
                     return map.TargetMethods[i] is not { } target || target.DeclaringType != contract;
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException
+                                              or NotSupportedException)
         {
             // A type the map cannot be made for: called, as if it had code
         }
@@ -163,9 +169,9 @@ internal sealed class Participants
     {
         lock (_gate)
         {
-            var present = _items.Exists(item => ReferenceEquals(item.Quant, quant));
+            bool present = _items.Exists(item => ReferenceEquals(item.Quant, quant));
 
-            foreach (var (pending, added) in _pending)
+            foreach ((IQuant pending, Participant? added) in _pending)
                 if (ReferenceEquals(pending, quant))
                     present = added is not null;
 
@@ -188,11 +194,11 @@ internal sealed class Participants
             if (_pending.Count == 0) return;
 
             // The last change of each participant is the one that counts
-            var changes = new Dictionary<IQuant, Participant?>(ReferenceEqualityComparer.Instance);
-            foreach (var (quant, added) in _pending) changes[quant] = added;
+            Dictionary<IQuant, Participant?> changes = new(ReferenceEqualityComparer.Instance);
+            foreach ((IQuant quant, Participant? added) in _pending) changes[quant] = added;
 
             _items.RemoveAll(item => changes.ContainsKey(item.Quant));
-            foreach (var added in changes.Values)
+            foreach (Participant? added in changes.Values)
                 if (added is not null)
                     _items.Add(added);
 
@@ -202,8 +208,8 @@ internal sealed class Participants
                 ? left.Order.CompareTo(right.Order)
                 : left.Sequence.CompareTo(right.Sequence));
 
-            var phases = new Participant[PhaseCount][];
-            for (var phase = 0; phase < PhaseCount; phase++)
+            Participant[][] phases = new Participant[PhaseCount][];
+            for (int phase = 0; phase < PhaseCount; phase++)
                 phases[phase] = _items.Where(item => item.TakesPartIn((FramePhase)phase)).ToArray();
             _phases = phases;
         }

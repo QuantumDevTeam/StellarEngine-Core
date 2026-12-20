@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Emit;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Stellar.Sdk.Analyzers.Tests;
@@ -26,18 +28,18 @@ internal static class AnalyzerHarness
     /// </summary>
     public static MetadataReference Module(string id, string level, string dependencies = "")
     {
-        var source = $$"""
-                       [assembly: System.Reflection.AssemblyMetadata("StellarModuleId", "{{id}}")]
-                       [assembly: System.Reflection.AssemblyMetadata("StellarModuleLevel", "{{level}}")]
-                       [assembly: System.Reflection.AssemblyMetadata("StellarModuleDependencies", "{{dependencies}}")]
-                       namespace {{id}} { public static class Marker { } }
-                       """;
+        string source = $$"""
+                          [assembly: System.Reflection.AssemblyMetadata("StellarModuleId", "{{id}}")]
+                          [assembly: System.Reflection.AssemblyMetadata("StellarModuleLevel", "{{level}}")]
+                          [assembly: System.Reflection.AssemblyMetadata("StellarModuleDependencies", "{{dependencies}}")]
+                          namespace {{id}} { public static class Marker { } }
+                          """;
 
         var compilation = CSharpCompilation.Create(id, [CSharpSyntaxTree.ParseText(source)], Runtime,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         using var stream = new MemoryStream();
-        var result = compilation.Emit(stream);
+        EmitResult result = compilation.Emit(stream);
         if (!result.Success)
             throw new InvalidOperationException(string.Join("\n", result.Diagnostics));
 
@@ -49,7 +51,8 @@ internal static class AnalyzerHarness
         IReadOnlyDictionary<string, string> properties,
         IEnumerable<MetadataReference>? references = null,
         string assemblyName = "Stellar.Subject",
-        params (string Path, string Text)[] additionalFiles)
+        params (string Path, string Text)[] additionalFiles
+    )
     {
         var compilation = CSharpCompilation.Create(assemblyName,
             [CSharpSyntaxTree.ParseText("namespace Subject { public static class Code { } }")],

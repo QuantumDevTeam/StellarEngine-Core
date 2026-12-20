@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.Loader;
+
 using Stellar.Kernel.Configuration.Modules;
 
 namespace Stellar.Runtime.Modules.Loading;
@@ -29,8 +30,10 @@ public sealed class ModuleContexts
     /// <param name="resolver">Finds the files of the application.</param>
     /// <param name="collectible">Whether the contexts of modules can be unloaded.</param>
     /// <param name="placement">Decides where modules live; the core in the default context by default.</param>
-    public ModuleContexts(ApplicationAssemblyResolver resolver, bool collectible = true,
-        IAssemblyPlacementPolicy? placement = null)
+    public ModuleContexts(
+        ApplicationAssemblyResolver resolver, bool collectible = true,
+        IAssemblyPlacementPolicy? placement = null
+    )
     {
         Resolver = resolver;
         IsCollectible = collectible;
@@ -101,14 +104,14 @@ public sealed class ModuleContexts
 
             if (FindInDefault(module.AssemblyName) is { } shared) return shared;
 
-            if (_contexts.TryGetValue(module.Id, out var existing) &&
+            if (_contexts.TryGetValue(module.Id, out ModuleLoadContext? existing) &&
                 existing.Assemblies.FirstOrDefault(assembly => assembly.GetName().Name == module.AssemblyName) is
                     { } loaded)
                 return loaded;
 
-            var path = Resolver.ResolveAssembly(new AssemblyName(module.AssemblyName))
-                       ?? throw new ModuleLoadException(
-                           $"The assembly {module.AssemblyName} of the module {module.Id} is not in {Resolver.Directory}");
+            string path = Resolver.ResolveAssembly(new AssemblyName(module.AssemblyName))
+                          ?? throw new ModuleLoadException(
+                              $"The assembly {module.AssemblyName} of the module {module.Id} is not in {Resolver.Directory}");
 
             if (_placement.Place(module, path) == AssemblyPlacement.Default)
                 return AssemblyLoadContext.Default.LoadFromAssemblyPath(path);
@@ -133,10 +136,10 @@ public sealed class ModuleContexts
         lock (_gate)
         {
             contexts = _contexts.Values.Where(context => context.IsCollectible).ToList();
-            foreach (var context in contexts) _contexts.Remove(context.ModuleId);
+            foreach (ModuleLoadContext context in contexts) _contexts.Remove(context.ModuleId);
         }
 
-        foreach (var context in contexts) context.Unload();
+        foreach (ModuleLoadContext context in contexts) context.Unload();
     }
 
     /// <inheritdoc/>

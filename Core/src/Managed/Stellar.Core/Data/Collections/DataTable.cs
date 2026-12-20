@@ -24,7 +24,7 @@ public class DataTable<TRow>
         : base(meta, StringComparer.Ordinal)
     {
         if (rows is null) return;
-        foreach (var (name, row) in rows) Add(name, row);
+        foreach ((string name, TRow row) in rows) Add(name, row);
     }
 
     /// <summary>

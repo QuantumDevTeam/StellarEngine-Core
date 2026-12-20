@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+
 using Stellar.Kernel.Configuration.Manifest;
 using Stellar.Tools.Environment;
 
@@ -34,9 +35,9 @@ public static class ModuleDiscovery
     /// <returns>The descriptor files, sorted.</returns>
     public static IReadOnlyList<string> Discover(IEnumerable<string> directories, int depth)
     {
-        var found = new List<string>();
+        List<string> found = new();
 
-        foreach (var directory in directories.Where(Directory.Exists))
+        foreach (string directory in directories.Where(Directory.Exists))
             Search(directory, depth, found);
 
         return found.Distinct().OrderBy(path => path, System.StringComparer.Ordinal).ToList();
@@ -47,16 +48,17 @@ public static class ModuleDiscovery
         if (depth <= 0)
             return;
 
-        foreach (var child in Directory.GetDirectories(directory).OrderBy(path => path, System.StringComparer.Ordinal))
+        foreach (string child in Directory.GetDirectories(directory)
+                     .OrderBy(path => path, System.StringComparer.Ordinal))
         {
-            var name = Path.GetFileName(child);
+            string name = Path.GetFileName(child);
 
             // Hidden folders and build output hold no modules of theirs
             if (name.StartsWith(".") || name.Equals("bin", System.StringComparison.OrdinalIgnoreCase) ||
                 name.Equals("obj", System.StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            var descriptor = ModuleDescriptorFile.Find(child);
+            string? descriptor = ModuleDescriptorFile.Find(child);
 
             // A module ends the search: nothing inside it is another module of the installation
             if (descriptor is not null)

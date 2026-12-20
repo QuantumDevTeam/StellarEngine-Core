@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Services;
 using Stellar.Kernel.Threading;
@@ -28,8 +29,10 @@ public sealed class EngineInstance
     /// <param name="loops">The loops of the engine.</param>
     /// <param name="dispatcher">The dispatcher of the main thread.</param>
     /// <param name="services">The services of the engine, once there are any.</param>
-    public EngineInstance(string name, EngineControl control, TimeSystem time, MainLoops loops,
-        MainThreadDispatcher dispatcher, Func<IServiceCatalog?> services)
+    public EngineInstance(
+        string name, EngineControl control, TimeSystem time, MainLoops loops,
+        MainThreadDispatcher dispatcher, Func<IServiceCatalog?> services
+    )
     {
         Control = control;
         Time = time;
@@ -76,9 +79,9 @@ public sealed class EngineInstance
 
     private string Register(string name)
     {
-        var candidate = string.IsNullOrEmpty(name) ? "Engine" : name;
+        string candidate = string.IsNullOrEmpty(name) ? "Engine" : name;
 
-        for (var index = 2; !Running.TryAdd(candidate, this); index++)
+        for (int index = 2; !Running.TryAdd(candidate, this); index++)
             candidate = $"{name}#{index}";
 
         return candidate;

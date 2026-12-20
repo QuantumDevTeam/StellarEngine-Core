@@ -145,7 +145,7 @@ public class ContextTests
     public void TypedContext_ExposesDataByReference()
     {
         var payload = new Payload { Value = 1 };
-        var context = new Context<Payload>(null, in payload);
+        Context<Payload> context = new(null, in payload);
 
         payload.Value = 2;
 
@@ -176,7 +176,7 @@ public class ServiceCatalogTests
     [Fact]
     public void Get_FailsForUnpublishedService()
     {
-        var action = () => ((IServiceCatalog)new ServiceCatalog()).Get<IService>();
+        Func<IService> action = () => ((IServiceCatalog)new ServiceCatalog()).Get<IService>();
 
         action.Should().Throw<InvalidOperationException>().WithMessage("*IService*");
     }

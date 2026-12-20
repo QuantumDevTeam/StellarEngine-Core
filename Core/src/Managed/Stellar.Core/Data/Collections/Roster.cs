@@ -57,7 +57,7 @@ public class Roster<T>
     /// <returns>The branch.</returns>
     public Roster<T> NewBranch(IEnumerable<T>? items = null)
     {
-        var branch = new Roster<T>(items);
+        Roster<T> branch = new(items);
         AddBranch(branch);
         return branch;
     }
@@ -71,7 +71,7 @@ public class Roster<T>
     public Roster<T>? RemoveBranch(Identifier id)
     {
         ThrowIfSealed();
-        return _branches.TryRemove(id, out var branch) ? branch : null;
+        return _branches.TryRemove(id, out Roster<T>? branch) ? branch : null;
     }
 
     /// <summary>
@@ -93,7 +93,9 @@ public class Roster<T>
     /// <exception cref="KeyNotFoundException">Thrown if there is none.</exception>
     public Roster<T> GetBranch(Identifier id)
     {
-        return TryGetBranch(id, out var branch) ? branch : throw new KeyNotFoundException($"{id} is not a branch of {this}");
+        return TryGetBranch(id, out Roster<T>? branch)
+            ? branch
+            : throw new KeyNotFoundException($"{id} is not a branch of {this}");
     }
 
     /// <summary>
@@ -103,9 +105,9 @@ public class Roster<T>
     /// <returns>The object, or <c>null</c>.</returns>
     public T? Find(Identifier id)
     {
-        if (TryGet(id, out var item)) return item;
+        if (TryGet(id, out T? item)) return item;
 
-        foreach (var (_, branch) in _branches.Snapshot)
+        foreach ((Identifier _, Roster<T> branch) in _branches.Snapshot)
             if (branch.Find(id) is { } found)
                 return found;
 
@@ -114,7 +116,7 @@ public class Roster<T>
 
     private bool Holds(Roster<T> roster)
     {
-        foreach (var (_, branch) in _branches.Snapshot)
+        foreach ((Identifier _, Roster<T> branch) in _branches.Snapshot)
             if (ReferenceEquals(branch, roster) || branch.Holds(roster))
                 return true;
 

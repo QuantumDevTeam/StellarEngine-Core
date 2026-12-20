@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+
 using Stellar.Core.Global;
 using Stellar.Core.Memory;
 using Stellar.Core.Native;
@@ -13,7 +14,7 @@ public class NativeAllocatorTests
     {
         var allocator = new NativeAllocator();
 
-        var block = allocator.Allocate(100, 16);
+        IntPtr block = allocator.Allocate(100, 16);
         (block % 16).Should().Be(0);
         allocator.Stats.LiveAllocations.Should().Be(1);
         allocator.Stats.AllocatedBytes.Should().Be(100);
@@ -42,8 +43,8 @@ public class NativeAllocatorTests
         var first = new ScopeEngine("Memory A");
         var second = new ScopeEngine("Memory B");
 
-        var a = CoreEngine.For(first).Native.Allocator;
-        var b = CoreEngine.For(second).Native.Allocator;
+        NativeAllocator a = CoreEngine.For(first).Native.Allocator;
+        NativeAllocator b = CoreEngine.For(second).Native.Allocator;
 
         a.Handle.Should().NotBe(b.Handle);
         CoreEngine.For(first).Native.Allocator.Should().BeSameAs(a);
@@ -65,9 +66,9 @@ public class NativeListTests
     [NativeFact]
     public void AList_GrowsAndKeepsItsElements()
     {
-        using var list = new NativeList<int>(allocator: new NativeAllocator());
+        using NativeList<int> list = new(allocator: new NativeAllocator());
 
-        for (var i = 0; i < 100; i++) list.Add(i);
+        for (int i = 0; i < 100; i++) list.Add(i);
         list.Insert(0, -1);
         list.RemoveAt(1).Should().Be(0);
         list.RemoveAtSwapBack(0).Should().Be(-1);
@@ -75,7 +76,7 @@ public class NativeListTests
         list.Count.Should().Be(99);
         list[0].Should().Be(99);
         list.Capacity.Should().BeGreaterThanOrEqualTo(100);
-        list.TryPop(out var last).Should().BeTrue();
+        list.TryPop(out int last).Should().BeTrue();
         last.Should().Be(98);
         list.AsSpan().ToArray().Should().HaveCount(98);
     }
@@ -83,10 +84,10 @@ public class NativeListTests
     [NativeFact]
     public void Elements_AreChangedInPlace()
     {
-        using var list = new NativeList<Particle>(allocator: new NativeAllocator());
+        using NativeList<Particle> list = new(allocator: new NativeAllocator());
         list.AddRange([new Particle { Life = 1 }, new Particle { Life = 2 }]);
 
-        foreach (ref var particle in list) particle.Life -= 0.5f;
+        foreach (ref Particle particle in list) particle.Life -= 0.5f;
         list[0].X = 10;
 
         list.ToArray().Select(p => p.Life).Should().Equal(0.5f, 1.5f);
@@ -96,12 +97,12 @@ public class NativeListTests
     [NativeFact]
     public void AnEnumeration_ThatSeesTheListGrow_Throws()
     {
-        using var list = new NativeList<int>(1, new NativeAllocator());
+        using NativeList<int> list = new(1, new NativeAllocator());
         list.Add(1);
 
-        var grow = () =>
+        Action grow = () =>
         {
-            foreach (ref var item in list) list.Add(item);
+            foreach (ref int item in list) list.Add(item);
         };
 
         grow.Should().Throw<InvalidOperationException>();
@@ -111,7 +112,7 @@ public class NativeListTests
     public void Dispose_GivesTheMemoryBack()
     {
         var allocator = new NativeAllocator();
-        var list = new NativeList<long>(64, allocator);
+        NativeList<long> list = new(64, allocator);
         allocator.Stats.LiveAllocations.Should().Be(2);
 
         list.Dispose();
@@ -125,12 +126,12 @@ public class NativeListTests
     [NativeFact]
     public unsafe void TheHeader_IsWhatNativeCodeReads()
     {
-        using var list = new NativeList<double>(allocator: new NativeAllocator());
+        using NativeList<double> list = new(allocator: new NativeAllocator());
         list.AddRange([1.0, 2.0, 3.0]);
 
         // StellarNativeList: data, count, capacity, element size, lock, version, alignment, allocator
-        var header = (byte*)list.Pointer;
-        var data = *(double**)header;
+        byte* header = (byte*)list.Pointer;
+        double* data = *(double**)header;
         (*(int*)(header + 8)).Should().Be(3);
         (*(int*)(header + 16)).Should().Be(sizeof(double));
         (*(nint*)(header + 32)).Should().Be(list.Allocator.Handle);
@@ -141,11 +142,13 @@ public class NativeListTests
     public void InAnEngine_TheListTakesTheMemoryOfTheEngine()
     {
         var engine = new ScopeEngine("Lists");
-        var allocator = CoreEngine.For(engine).Native.Allocator;
+        NativeAllocator allocator = CoreEngine.For(engine).Native.Allocator;
         NativeList<int> list;
 
         using (EngineScope.Enter(engine))
+        {
             list = new NativeList<int>(8);
+        }
 
         list.Allocator.Should().BeSameAs(allocator);
         allocator.Stats.LiveAllocations.Should().Be(2);
@@ -163,11 +166,11 @@ public class ConcurrentNativeListTests
     [NativeFact]
     public void ManyWriters_LoseNothing()
     {
-        using var list = new ConcurrentNativeList<int>(allocator: new NativeAllocator());
+        using ConcurrentNativeList<int> list = new(allocator: new NativeAllocator());
 
         Parallel.For(0, 8, worker =>
         {
-            for (var i = 0; i < 10_000; i++) list.Add(worker * 10_000 + i);
+            for (int i = 0; i < 10_000; i++) list.Add(worker * 10_000 + i);
         });
 
         list.Count.Should().Be(80_000);
@@ -177,25 +180,25 @@ public class ConcurrentNativeListTests
     [NativeFact]
     public void Readers_SeeWholeChanges()
     {
-        using var list = new ConcurrentNativeList<long>(allocator: new NativeAllocator());
-        var torn = 0;
+        using ConcurrentNativeList<long> list = new(allocator: new NativeAllocator());
+        int torn = 0;
 
         // A writer always adds pairs; a reader must never see half of one
-        var writer = Task.Run(() =>
+        Task writer = Task.Run(() =>
         {
-            for (var i = 0; i < 20_000; i++)
+            for (int i = 0; i < 20_000; i++)
             {
-                using var scope = list.Write();
+                using ConcurrentNativeList<long>.WriteScope scope = list.Write();
                 scope.Add(i);
                 scope.Add(-i);
             }
         });
 
-        var reader = Task.Run(() =>
+        Task reader = Task.Run(() =>
         {
             while (!writer.IsCompleted)
             {
-                using var scope = list.Read();
+                using ConcurrentNativeList<long>.ReadScope scope = list.Read();
                 if (scope.Count % 2 != 0) Interlocked.Increment(ref torn);
             }
         });
@@ -208,10 +211,10 @@ public class ConcurrentNativeListTests
     [NativeFact]
     public void AWriteScope_IsTheListAsOneOwnerHasIt()
     {
-        using var list = new ConcurrentNativeList<int>(allocator: new NativeAllocator());
+        using ConcurrentNativeList<int> list = new(allocator: new NativeAllocator());
         list.AddRange([1, 2, 3]);
 
-        using (var scope = list.Write())
+        using (ConcurrentNativeList<int>.WriteScope scope = list.Write())
         {
             scope.Items[0] = 10;
             scope.RemoveAtSwapBack(1).Should().Be(2);
@@ -219,10 +222,10 @@ public class ConcurrentNativeListTests
         }
 
         list.ToArray().Should().Equal(0, 10, 3);
-        list.TryGet(1, out var second).Should().BeTrue();
+        list.TryGet(1, out int second).Should().BeTrue();
         second.Should().Be(10);
         list.TrySet(5, 1).Should().BeFalse();
-        list.TryPop(out var last).Should().BeTrue();
+        list.TryPop(out int last).Should().BeTrue();
         last.Should().Be(3);
     }
 
@@ -230,11 +233,11 @@ public class ConcurrentNativeListTests
     public void Dispose_WaitsForTheReaders()
     {
         var allocator = new NativeAllocator();
-        var list = new ConcurrentNativeList<int>(4, allocator);
+        ConcurrentNativeList<int> list = new(4, allocator);
         list.Add(1);
 
-        var scope = list.Read();
-        var disposing = Task.Run(list.Dispose);
+        ConcurrentNativeList<int>.ReadScope scope = list.Read();
+        Task disposing = Task.Run(list.Dispose);
         disposing.Wait(100).Should().BeFalse();
 
         scope.Dispose();

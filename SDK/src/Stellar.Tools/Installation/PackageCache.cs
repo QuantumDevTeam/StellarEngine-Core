@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Tools.Installation;
@@ -24,10 +25,11 @@ public static class PackageCache
     /// </summary>
     public static string Location()
     {
-        var fromVariable = System.Environment.GetEnvironmentVariable("NUGET_PACKAGES");
+        string? fromVariable = System.Environment.GetEnvironmentVariable("NUGET_PACKAGES");
         return !string.IsNullOrWhiteSpace(fromVariable)
             ? Path.GetFullPath(fromVariable)
-            : Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), ".nuget", "packages");
+            : Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), ".nuget",
+                "packages");
     }
 
     /// <summary>
@@ -40,23 +42,24 @@ public static class PackageCache
     public static IReadOnlyList<string> RefreshStale(string feed, string? cache, IToolLogger logger)
     {
         cache ??= Location();
-        var removed = new List<string>();
+        List<string> removed = new();
         if (!Directory.Exists(feed) || !Directory.Exists(cache)) return removed;
 
-        foreach (var package in Directory.GetFiles(feed, "*.nupkg"))
+        foreach (string package in Directory.GetFiles(feed, "*.nupkg"))
         {
-            var match = PackageFileName.Match(Path.GetFileName(package));
+            Match match = PackageFileName.Match(Path.GetFileName(package));
             if (!match.Success) continue;
 
-            var cached = Path.Combine(cache, match.Groups["id"].Value.ToLowerInvariant(), match.Groups["version"].Value.ToLowerInvariant());
-            var marker = Path.Combine(cached, ".nupkg.metadata");
+            string cached = Path.Combine(cache, match.Groups["id"].Value.ToLowerInvariant(),
+                match.Groups["version"].Value.ToLowerInvariant());
+            string marker = Path.Combine(cached, ".nupkg.metadata");
             if (!Directory.Exists(cached)) continue;
             if (File.Exists(marker) && File.GetLastWriteTimeUtc(marker) >= File.GetLastWriteTimeUtc(package)) continue;
 
             try
             {
                 // Moved away first: a folder with a held file does not move, so it is left whole, never half deleted
-                var away = cached + ".stale-" + Guid.NewGuid().ToString("N");
+                string away = cached + ".stale-" + Guid.NewGuid().ToString("N");
                 Directory.Move(cached, away);
                 removed.Add(cached);
                 try
@@ -72,7 +75,8 @@ public static class PackageCache
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                logger.Warning($"The NuGet cache still has the old {Path.GetFileNameWithoutExtension(package)}, held by a running process (an IDE?): close it and pack again, or games keep the old one. {exception.Message}");
+                logger.Warning(
+                    $"The NuGet cache still has the old {Path.GetFileNameWithoutExtension(package)}, held by a running process (an IDE?): close it and pack again, or games keep the old one. {exception.Message}");
             }
         }
 

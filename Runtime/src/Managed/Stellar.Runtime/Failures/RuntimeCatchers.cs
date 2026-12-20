@@ -36,9 +36,9 @@ public sealed class RuntimeCatchers
         _log = log;
         _system = system;
         _engineLogs = engineLogs;
-        var levels = Enum.GetValues<CatchLevel>();
+        CatchLevel[] levels = Enum.GetValues<CatchLevel>();
         _catchers = new Catcher[levels.Max(level => (int)level) + 1];
-        foreach (var level in levels)
+        foreach (CatchLevel level in levels)
             _catchers[(int)level] = new Catcher(Report, FailureKind.Engine,
                 level == CatchLevel.MainLoop ? FailureLevel.Error : FailureLevel.CriticalError) { Keeps = Kept };
     }
@@ -77,8 +77,10 @@ public sealed class RuntimeCatchers
     {
         // Without a failure system nothing decides for the main loop: its failures are logged and the loop goes on;
         // the fatal levels catch at CriticalError and stop
-        var reaction = failure.Level == FailureLevel.CriticalError ? FailureReactions.Default(failure.Level) : FailureReaction.Log;
-        var logged = false;
+        FailureReaction reaction = failure.Level == FailureLevel.CriticalError
+            ? FailureReactions.Default(failure.Level)
+            : FailureReaction.Log;
+        bool logged = false;
 
         if (_system() is { } system)
             try

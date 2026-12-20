@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using Stellar.Kernel.Interop;
 
 namespace Stellar.Core.Native;
@@ -21,7 +22,7 @@ public sealed unsafe class NativeAllocator
     /// Makes an allocator of its own.
     /// </summary>
     public NativeAllocator()
-        : this(MemoryFunctions.Api->Create(), adopt: true)
+        : this(MemoryFunctions.Api->Create(), true)
     {
     }
 
@@ -76,7 +77,7 @@ public sealed unsafe class NativeAllocator
     public nint Allocate(nuint size, nuint alignment)
     {
         CheckAlignment(alignment);
-        var memory = MemoryFunctions.Api->Allocate(_handle, size, alignment);
+        IntPtr memory = MemoryFunctions.Api->Allocate(_handle, size, alignment);
         return memory != 0 || size == 0 ? memory : throw new OutOfMemoryException($"No native block of {size} bytes");
     }
 
@@ -92,8 +93,10 @@ public sealed unsafe class NativeAllocator
     public nint Reallocate(nint memory, nuint oldSize, nuint newSize, nuint alignment)
     {
         CheckAlignment(alignment);
-        var moved = MemoryFunctions.Api->Reallocate(_handle, memory, oldSize, newSize, alignment);
-        return moved != 0 || newSize == 0 ? moved : throw new OutOfMemoryException($"No native block of {newSize} bytes");
+        IntPtr moved = MemoryFunctions.Api->Reallocate(_handle, memory, oldSize, newSize, alignment);
+        return moved != 0 || newSize == 0
+            ? moved
+            : throw new OutOfMemoryException($"No native block of {newSize} bytes");
     }
 
     /// <summary>
@@ -109,7 +112,7 @@ public sealed unsafe class NativeAllocator
     /// <inheritdoc/>
     public override string ToString()
     {
-        var stats = Stats;
+        NativeMemoryStats stats = Stats;
         return $"Native allocator ({stats.AllocatedBytes} bytes in {stats.LiveAllocations} blocks)";
     }
 

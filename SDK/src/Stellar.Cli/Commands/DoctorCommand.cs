@@ -1,5 +1,6 @@
 using Spectre.Console;
 using Spectre.Console.Cli;
+
 using Stellar.Tools.Addons;
 using Stellar.Tools.Building;
 using Stellar.Tools.Diagnostics;
@@ -13,8 +14,8 @@ public sealed class DoctorCommand
 {
     public override int Execute(CommandContext context)
     {
-        var installation = StellarInstallation.TryLocate();
-        var healthy = Report("Installation found", installation is not null, installation?.Root);
+        StellarInstallation? installation = StellarInstallation.TryLocate();
+        bool healthy = Report("Installation found", installation is not null, installation?.Root);
 
         if (installation is null)
             return 1;
@@ -35,11 +36,11 @@ public sealed class DoctorCommand
         if (installation.IsInstalled)
             try
             {
-                var set = ModuleSynchronizer.Load(installation);
+                ModuleSet set = ModuleSynchronizer.Load(installation);
                 healthy &= Report("Modules are consistent", true,
                     $"{set.LoadOrder.Count} module(s), {set.Resolution.Disabled.Count} disabled");
 
-                foreach (var warning in set.Resolution.Warnings)
+                foreach (string warning in set.Resolution.Warnings)
                     Report(warning, false, null, true);
             }
             catch (ToolException exception)
@@ -59,7 +60,7 @@ public sealed class DoctorCommand
     {
         try
         {
-            foreach (var tool in ToolRegistry.ForCurrentUser().List())
+            foreach (RegisteredTool tool in ToolRegistry.ForCurrentUser().List())
                 try
                 {
                     Report($"Tool {tool.Name}", true, tool.ResolveEntry(), true);
@@ -79,7 +80,7 @@ public sealed class DoctorCommand
 
     private static bool Report(string check, bool passed, string? details, bool optional = false)
     {
-        var mark = passed ? "[green]ok[/]  " : optional ? "[yellow]warn[/]" : "[red]FAIL[/]";
+        string mark = passed ? "[green]ok[/]  " : optional ? "[yellow]warn[/]" : "[red]FAIL[/]";
 
         AnsiConsole.MarkupLine($"{mark} {check.EscapeMarkup()} [grey]{(details ?? string.Empty).EscapeMarkup()}[/]");
         return passed;

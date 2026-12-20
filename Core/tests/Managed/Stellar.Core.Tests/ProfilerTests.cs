@@ -14,13 +14,19 @@ internal sealed class RecordingSession(ProfilerDetail detail = ProfilerDetail.Fr
     {
         get
         {
-            lock (_events) return _events.ToArray();
+            lock (_events)
+            {
+                return _events.ToArray();
+            }
         }
     }
 
     public void Write(in ProfilerEvent profilerEvent)
     {
-        lock (_events) _events.Add(profilerEvent);
+        lock (_events)
+        {
+            _events.Add(profilerEvent);
+        }
     }
 }
 
@@ -67,15 +73,20 @@ public class ProfilerTests
             {
                 Profiler.Current.Should().BeSameAs(session);
                 using (Step.Auto())
+                {
                     Step.Instant(7);
+                }
+
                 Bodies.Set(42);
             }
 
             using (EngineScope.Enter(other))
             using (Step.Auto())
+            {
                 Profiler.Current.Should().BeNull();
+            }
 
-            var again = () => Profiler.Attach(engine, new RecordingSession());
+            Func<IDisposable> again = () => Profiler.Attach(engine, new RecordingSession());
             again.Should().Throw<InvalidOperationException>();
         }
 
@@ -87,7 +98,10 @@ public class ProfilerTests
         session.Events.Should().BeInAscendingOrder(e => e.Timestamp);
 
         using (EngineScope.Enter(engine))
+        {
             Profiler.Current.Should().BeNull();
+        }
+
         Profiler.SessionOf(engine).Should().BeNull();
     }
 

@@ -128,11 +128,11 @@ internal sealed class JsonSyntaxChecker
 
     private void String()
     {
-        var start = _position++;
+        int start = _position++;
 
         while (_position < _text.Length)
         {
-            var c = _text[_position++];
+            char c = _text[_position++];
             if (c == '\\')
                 _position++;
             else if (c == '"')
@@ -154,7 +154,7 @@ internal sealed class JsonSyntaxChecker
 
     private void Number()
     {
-        var start = _position;
+        int start = _position;
 
         while (_position < _text.Length && "+-0123456789.eE".IndexOf(_text[_position]) >= 0)
             _position++;

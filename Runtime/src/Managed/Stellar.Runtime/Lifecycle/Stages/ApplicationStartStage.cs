@@ -1,4 +1,5 @@
 using Stellar.Runtime.Failures;
+using Stellar.Runtime.Modules;
 
 namespace Stellar.Runtime.Lifecycle.Stages;
 
@@ -17,8 +18,8 @@ public sealed class ApplicationStartStage
     /// <inheritdoc/>
     public ValueTask StartAsync(RuntimeContext context)
     {
-        var application = context.Application
-                          ?? throw new InvalidOperationException("The application starts after it is loaded");
+        LoadedModule application = context.Application
+                                   ?? throw new InvalidOperationException("The application starts after it is loaded");
 
         ModuleStarter.Start(context, application);
         return ValueTask.CompletedTask;

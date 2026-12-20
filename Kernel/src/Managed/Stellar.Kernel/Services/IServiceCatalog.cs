@@ -1,4 +1,5 @@
 using System;
+
 using Stellar.Kernel.Data.Catalog;
 
 namespace Stellar.Kernel.Services;
@@ -43,7 +44,7 @@ public static class ServiceCatalogExtensions
     public static TService? Find<TService>(this IServiceCatalog services)
         where TService : class
     {
-        return services.TryGet(typeof(TService), out var service) ? service as TService : null;
+        return services.TryGet(typeof(TService), out object? service) ? service as TService : null;
     }
 
     /// <summary>

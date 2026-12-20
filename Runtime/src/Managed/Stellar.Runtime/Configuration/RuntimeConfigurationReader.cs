@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Configuration.Project.Assets;
@@ -66,10 +67,10 @@ public static class RuntimeConfigurationReader
     /// <exception cref="InvalidDataException">Thrown if the format version is not supported.</exception>
     public static RuntimeConfiguration Read(string json)
     {
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
 
-        var version = root.TryGetProperty(nameof(RuntimeConfiguration.SchemaVersion), out var versionElement)
+        int version = root.TryGetProperty(nameof(RuntimeConfiguration.SchemaVersion), out JsonElement versionElement)
             ? versionElement.GetInt32()
             : 0;
 
@@ -78,14 +79,14 @@ public static class RuntimeConfigurationReader
                 $"Runtime configuration has format version {version}, " +
                 $"this build understands {RuntimeConfiguration.CurrentSchemaVersion}");
 
-        var components = new List<ConfigurationComponent>();
+        List<ConfigurationComponent> components = new();
 
-        if (root.TryGetProperty(nameof(RuntimeConfiguration.Components), out var componentsElement))
-            foreach (var element in componentsElement.EnumerateArray())
+        if (root.TryGetProperty(nameof(RuntimeConfiguration.Components), out JsonElement componentsElement))
+            foreach (JsonElement element in componentsElement.EnumerateArray())
             {
-                var kind = element.GetProperty(nameof(ConfigurationComponent.Kind)).GetString() ?? string.Empty;
+                string kind = element.GetProperty(nameof(ConfigurationComponent.Kind)).GetString() ?? string.Empty;
 
-                if (ComponentTypes.TryGetValue(kind, out var type))
+                if (ComponentTypes.TryGetValue(kind, out Type? type))
                     components.Add((ConfigurationComponent)element.Deserialize(type, Options)!);
             }
 
@@ -102,8 +103,8 @@ public static class RuntimeConfigurationReader
             Components = components.ToArray()
         };
 
-        if (root.TryGetProperty(nameof(RuntimeConfiguration.Settings), out var settings))
-            foreach (var setting in settings.EnumerateObject())
+        if (root.TryGetProperty(nameof(RuntimeConfiguration.Settings), out JsonElement settings))
+            foreach (JsonProperty setting in settings.EnumerateObject())
                 configuration.Settings[setting.Name] = setting.Value.ValueKind == JsonValueKind.String
                     ? setting.Value.GetString() ?? string.Empty
                     : setting.Value.GetRawText();
@@ -113,6 +114,6 @@ public static class RuntimeConfigurationReader
 
     private static string ReadString(JsonElement root, string name)
     {
-        return root.TryGetProperty(name, out var element) ? element.GetString() ?? string.Empty : string.Empty;
+        return root.TryGetProperty(name, out JsonElement element) ? element.GetString() ?? string.Empty : string.Empty;
     }
 }

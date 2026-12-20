@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+
 using Stellar.Core.Data.Registry;
 using Stellar.Core.Native;
 using Stellar.Core.Services;
@@ -107,7 +108,7 @@ public sealed class CoreEngine
     public static bool Release(IEngineInstance engine)
     {
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-        if (engine is null || !Engines.TryGetValue(engine, out var core)) return false;
+        if (engine is null || !Engines.TryGetValue(engine, out CoreEngine? core)) return false;
 
         Engines.Remove(engine);
         core.Dispose();
@@ -168,7 +169,7 @@ public sealed class CoreEngine
         public IRegistry Of(Type type)
         {
             ArgumentNullException.ThrowIfNull(type);
-            if (_registries.TryGetValue(type, out var registry)) return registry;
+            if (_registries.TryGetValue(type, out IRegistry? registry)) return registry;
 
             RegistryTypes.Validate(type);
             return _registries.GetOrAdd(type, static type =>
@@ -185,16 +186,16 @@ public sealed class CoreEngine
         {
             ArgumentNullException.ThrowIfNull(item);
 
-            var route = _routes.GetOrAdd((item.GetType(), home),
+            IUntypedRegistry[] route = _routes.GetOrAdd((item.GetType(), home),
                 static (key, registries) => registries.Route(key.Item, key.Home), this);
-            foreach (var registry in route) registry.Register(item);
+            foreach (IUntypedRegistry registry in route) registry.Register(item);
         }
 
         private IUntypedRegistry[] Route(Type item, Type? home)
         {
-            var route = new List<IUntypedRegistry>();
+            List<IUntypedRegistry> route = new();
             if (home is not null) route.Add((IUntypedRegistry)Of(home));
-            foreach (var type in RegistryTypes.MarkedIn(item))
+            foreach (Type type in RegistryTypes.MarkedIn(item))
                 if (type != home)
                     route.Add((IUntypedRegistry)Of(type));
 

@@ -27,7 +27,7 @@ public class ResourceContainerTests
     {
         using var stream = new MemoryStream(Serialize(Sample()));
 
-        var read = ResourceContainer.Read(stream);
+        CompiledResource read = ResourceContainer.Read(stream);
 
         read.Type.ToString().Should().Be("MESH");
         read.Chunks.Should().HaveCount(2);
@@ -40,7 +40,7 @@ public class ResourceContainerTests
     [Fact]
     public void Layout_MatchesTheNativeHeader()
     {
-        var bytes = Serialize(Sample());
+        byte[] bytes = Serialize(Sample());
 
         // The fields of ResourceHeader from Resources/ResourceContainer.h of the native Kernel
         BitConverter.ToUInt32(bytes, 0).Should().Be(new FourCC("SRES").Value);
@@ -57,7 +57,7 @@ public class ResourceContainerTests
     [Fact]
     public void Chunks_AreAligned()
     {
-        var bytes = Serialize(Sample());
+        byte[] bytes = Serialize(Sample());
 
         (BitConverter.ToUInt64(bytes, 24) % ResourceContainer.ChunkAlignment).Should().Be(0);
         (BitConverter.ToUInt64(bytes, 48) % ResourceContainer.ChunkAlignment).Should().Be(0);
@@ -68,7 +68,7 @@ public class ResourceContainerTests
     {
         using var stream = new MemoryStream(new byte[32]);
 
-        var action = () => ResourceContainer.Read(stream);
+        Func<CompiledResource> action = () => ResourceContainer.Read(stream);
 
         action.Should().Throw<InvalidDataException>();
     }
@@ -76,11 +76,11 @@ public class ResourceContainerTests
     [Fact]
     public void Read_RejectsChunkOutsideTheFile()
     {
-        var bytes = Serialize(Sample());
+        byte[] bytes = Serialize(Sample());
         BitConverter.TryWriteBytes(bytes.AsSpan(32), ulong.MaxValue / 2);
 
         using var stream = new MemoryStream(bytes);
-        var action = () => ResourceContainer.Read(stream);
+        Func<CompiledResource> action = () => ResourceContainer.Read(stream);
 
         action.Should().Throw<InvalidDataException>();
     }
@@ -91,7 +91,7 @@ public class ResourceContainerTests
     [InlineData("ЖЖ")]
     public void FourCC_RejectsInvalidText(string text)
     {
-        var action = () => new FourCC(text);
+        Func<FourCC> action = () => new FourCC(text);
 
         action.Should().Throw<ArgumentException>();
     }
@@ -116,7 +116,7 @@ public class ResourcePipelineTests
         {
             Calls++;
 
-            var text = File.ReadAllText(context.SourcePath).ToUpperInvariant();
+            string text = File.ReadAllText(context.SourcePath).ToUpperInvariant();
             return new CompiledResource(new FourCC("TEXT"),
                 [new ResourceChunk(new FourCC("DATA"), System.Text.Encoding.UTF8.GetBytes(text))]);
         }
@@ -156,19 +156,19 @@ public class ResourcePipelineTests
     public void Compile_UsesTheMatchingCompiler_AndFallsBackToRaw()
     {
         using var directory = new TempDirectory();
-        var output = Path.Combine(directory.Path, "out");
+        string output = Path.Combine(directory.Path, "out");
 
-        var result = Pipeline(new UpperCaseCompiler()).Compile(
+        ResourcePipelineResult result = Pipeline(new UpperCaseCompiler()).Compile(
             [Source(directory, "src/a.txt", "abc"), Source(directory, "src/b.bin", "abc")], output);
 
         result.Compiled.Should().Be(2);
 
-        using var text = File.OpenRead(Path.Combine(output, "src/a.txt.sres"));
-        var compiled = ResourceContainer.Read(text);
+        using FileStream text = File.OpenRead(Path.Combine(output, "src/a.txt.sres"));
+        CompiledResource compiled = ResourceContainer.Read(text);
         compiled.Type.ToString().Should().Be("TEXT");
         System.Text.Encoding.UTF8.GetString(compiled.Chunks[0].Data).Should().Be("ABC");
 
-        using var raw = File.OpenRead(Path.Combine(output, "src/b.bin.sres"));
+        using FileStream raw = File.OpenRead(Path.Combine(output, "src/b.bin.sres"));
         ResourceContainer.Read(raw).Type.Should().Be(RawResourceCompiler.ResourceType);
     }
 
@@ -176,12 +176,12 @@ public class ResourcePipelineTests
     public void Compile_SkipsUpToDateFiles()
     {
         using var directory = new TempDirectory();
-        var output = Path.Combine(directory.Path, "out");
+        string output = Path.Combine(directory.Path, "out");
         var compiler = new UpperCaseCompiler();
-        var source = Source(directory, "a.txt");
+        ProjectFile source = Source(directory, "a.txt");
 
         Pipeline(compiler).Compile([source], output);
-        var second = Pipeline(compiler).Compile([source], output);
+        ResourcePipelineResult second = Pipeline(compiler).Compile([source], output);
 
         compiler.Calls.Should().Be(1);
         second.UpToDate.Should().Be(1);
@@ -192,7 +192,7 @@ public class ResourcePipelineTests
     public void Compile_RebuildsWhenTheSourceChanges()
     {
         using var directory = new TempDirectory();
-        var output = Path.Combine(directory.Path, "out");
+        string output = Path.Combine(directory.Path, "out");
         var compiler = new UpperCaseCompiler();
 
         Pipeline(compiler).Compile([Source(directory, "a.txt", "one")], output);
@@ -205,8 +205,8 @@ public class ResourcePipelineTests
     public void Compile_RebuildsWhenTheCompilerVersionChanges()
     {
         using var directory = new TempDirectory();
-        var output = Path.Combine(directory.Path, "out");
-        var source = Source(directory, "a.txt");
+        string output = Path.Combine(directory.Path, "out");
+        ProjectFile source = Source(directory, "a.txt");
         var updated = new UpperCaseCompiler(2);
 
         Pipeline(new UpperCaseCompiler()).Compile([source], output);
@@ -219,9 +219,9 @@ public class ResourcePipelineTests
     public void Compile_RebuildsWhenTheOutputIsGone()
     {
         using var directory = new TempDirectory();
-        var output = Path.Combine(directory.Path, "out");
+        string output = Path.Combine(directory.Path, "out");
         var compiler = new UpperCaseCompiler();
-        var source = Source(directory, "a.txt");
+        ProjectFile source = Source(directory, "a.txt");
 
         Pipeline(compiler).Compile([source], output);
         File.Delete(Path.Combine(output, "a.txt.sres"));
@@ -234,11 +234,11 @@ public class ResourcePipelineTests
     public void Compile_RemovesOutputsOfDeletedSources()
     {
         using var directory = new TempDirectory();
-        var output = Path.Combine(directory.Path, "out");
+        string output = Path.Combine(directory.Path, "out");
         var compiler = new UpperCaseCompiler();
 
         Pipeline(compiler).Compile([Source(directory, "a.txt"), Source(directory, "b.txt")], output);
-        var result = Pipeline(compiler).Compile([Source(directory, "a.txt")], output);
+        ResourcePipelineResult result = Pipeline(compiler).Compile([Source(directory, "a.txt")], output);
 
         result.Removed.Should().Be(1);
         File.Exists(Path.Combine(output, "b.txt.sres")).Should().BeFalse();
@@ -248,13 +248,13 @@ public class ResourcePipelineTests
     public void Compile_SurvivesCorruptedCache()
     {
         using var directory = new TempDirectory();
-        var output = Path.Combine(directory.Path, "out");
-        var source = Source(directory, "a.txt");
+        string output = Path.Combine(directory.Path, "out");
+        ProjectFile source = Source(directory, "a.txt");
 
         Pipeline(new UpperCaseCompiler()).Compile([source], output);
         File.WriteAllText(Path.Combine(output, ResourcePipeline.CacheFileName), "{ broken");
 
-        var result = Pipeline(new UpperCaseCompiler()).Compile([source], output);
+        ResourcePipelineResult result = Pipeline(new UpperCaseCompiler()).Compile([source], output);
 
         result.Compiled.Should().Be(1);
     }
@@ -264,7 +264,7 @@ public class ResourcePipelineTests
     {
         using var directory = new TempDirectory();
 
-        var action = () => Pipeline(new ThrowingCompiler()).Compile(
+        Func<ResourcePipelineResult> action = () => Pipeline(new ThrowingCompiler()).Compile(
             [Source(directory, "broken.txt")], Path.Combine(directory.Path, "out"));
 
         action.Should().Throw<ToolException>().WithMessage("*Test.Throwing*broken.txt*bad data*");

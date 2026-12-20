@@ -121,7 +121,7 @@ public sealed class StellarEntryPointAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeCompilationEnd(
         CompilationAnalysisContext ctx,
         string configFilePath,
-        Microsoft.CodeAnalysis.Text.SourceText sourceText,
+        SourceText sourceText,
         string rawEntryPointValue,
         INamedTypeSymbol? baseTypeSymbol,
         INamedTypeSymbol? attributeTypeSymbol,

@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.EventSystem;
@@ -46,8 +47,10 @@ public interface IEventBus
     /// <summary>
     /// Delivers events to the handlers asynchronously.
     /// </summary>
-    Task EmitAsync<TContext, TEvent>(ref TContext context, ReadOnlySpan<TEvent> events,
-        CancellationToken cancellationToken = default)
+    Task EmitAsync<TContext, TEvent>(
+        ref TContext context, ReadOnlySpan<TEvent> events,
+        CancellationToken cancellationToken = default
+    )
         where TEvent : struct, IEvent
         where TContext : IEventPostContext<TEvent>, allows ref struct;
 

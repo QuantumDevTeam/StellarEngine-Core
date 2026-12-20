@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Threading;
 using Stellar.Runtime.Failures;
@@ -97,9 +98,9 @@ public sealed class MainThreadDispatcher
 
         if (_queue.IsEmpty) return false;
 
-        var mustStop = false;
+        bool mustStop = false;
 
-        for (var count = _queue.Count; count > 0 && _queue.TryDequeue(out var action); count--)
+        for (int count = _queue.Count; count > 0 && _queue.TryDequeue(out Action? action); count--)
             mustStop |= RuntimeCatchers.MustStop(level, catcher.Guard(action, "work posted to the main thread"));
 
         return mustStop;

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+
 using Newtonsoft.Json.Linq;
+
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Configuration.Project.Assets;
@@ -69,9 +71,9 @@ public static class RuntimeConfigurationBuilder
 
     private static Dictionary<string, string> BuildSettings(StellarProject project)
     {
-        var settings = new Dictionary<string, string>();
+        Dictionary<string, string> settings = new();
 
-        foreach (var pair in project.File.Runtime ?? new Dictionary<string, JToken>())
+        foreach (KeyValuePair<string, JToken> pair in project.File.Runtime ?? new Dictionary<string, JToken>())
             settings[pair.Key] = pair.Value.Type == JTokenType.String
                 ? pair.Value.Value<string>()!
                 : pair.Value.ToString(Newtonsoft.Json.Formatting.None);
@@ -87,9 +89,10 @@ public static class RuntimeConfigurationBuilder
     /// <param name="input">The build-time facts.</param>
     /// <returns>The configuration, ready to be serialized.</returns>
     public static RuntimeConfiguration Build(
-        StellarProject project, ResolvedProjectFiles files, RuntimeConfigurationInput input)
+        StellarProject project, ResolvedProjectFiles files, RuntimeConfigurationInput input
+    )
     {
-        var embeddedName = input.EmbeddedName ?? (path => EmbeddedNameFor(project.Name, path));
+        Func<string, string> embeddedName = input.EmbeddedName ?? (path => EmbeddedNameFor(project.Name, path));
 
         return new RuntimeConfiguration
         {

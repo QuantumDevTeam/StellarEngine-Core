@@ -21,4 +21,5 @@ public readonly record struct DomainMount(
     string Name,
     DomainScheme Scheme,
     string Source,
-    IReadOnlyDictionary<string, string>? Options = null);
+    IReadOnlyDictionary<string, string>? Options = null
+);

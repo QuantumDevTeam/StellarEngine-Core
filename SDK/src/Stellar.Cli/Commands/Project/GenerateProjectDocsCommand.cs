@@ -1,6 +1,8 @@
 using System.ComponentModel;
+
 using Spectre.Console;
 using Spectre.Console.Cli;
+
 using XmlDocMarkdown.Core;
 
 namespace Stellar.Cli.Commands.Project;

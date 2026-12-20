@@ -14,9 +14,9 @@ public sealed class EmbeddedConfigurationSource
     /// <inheritdoc/>
     public RuntimeConfiguration Read(string assemblyPath, string name)
     {
-        var content = AssemblyFile.ReadResource(assemblyPath, name)
-                      ?? throw new RuntimeConfigurationException(
-                          $"{Path.GetFileName(assemblyPath)} has no embedded runtime configuration '{name}'");
+        byte[] content = AssemblyFile.ReadResource(assemblyPath, name)
+                         ?? throw new RuntimeConfigurationException(
+                             $"{Path.GetFileName(assemblyPath)} has no embedded runtime configuration '{name}'");
 
         try
         {

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+
 using Stellar.Core.Data.Collections;
 using Stellar.Kernel;
 using Stellar.Kernel.Data.Registry;
@@ -47,7 +48,8 @@ public sealed class Registry<T>
     public bool Register(T item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (item.UID.IsEmpty) throw new ArgumentException("An object without an identifier cannot be registered", nameof(item));
+        if (item.UID.IsEmpty)
+            throw new ArgumentException("An object without an identifier cannot be registered", nameof(item));
         if (!_items.TryAdd(item.UID, item)) return false;
 
         Changed();
@@ -77,7 +79,7 @@ public sealed class Registry<T>
     /// <inheritdoc/>
     public T? Pop(Identifier id)
     {
-        if (!_items.TryRemove(id, out var item)) return null;
+        if (!_items.TryRemove(id, out T? item)) return null;
 
         Changed();
         item.Registrations.OnUnregistered(this);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
 using Stellar.Tools.Projects;
@@ -78,7 +79,7 @@ public sealed class ResourcePipeline
 
     private static string HashOf(string path)
     {
-        using var stream = File.OpenRead(path);
+        using FileStream stream = File.OpenRead(path);
         using var sha = SHA256.Create();
 
         return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty);
@@ -100,18 +101,19 @@ public sealed class ResourcePipeline
 
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 
-        using var output = File.Create(outputPath);
+        using FileStream output = File.Create(outputPath);
         ResourceContainer.Write(output, resource);
     }
 
     private static int RemoveStale(
-        Dictionary<string, CacheEntry> previous, Dictionary<string, CacheEntry> current, string outputDirectory)
+        Dictionary<string, CacheEntry> previous, Dictionary<string, CacheEntry> current, string outputDirectory
+    )
     {
-        var removed = 0;
+        int removed = 0;
 
-        foreach (var relativePath in previous.Keys.Where(path => !current.ContainsKey(path)))
+        foreach (string relativePath in previous.Keys.Where(path => !current.ContainsKey(path)))
         {
-            var stale = Path.Combine(outputDirectory, relativePath + ResourceContainer.Extension);
+            string stale = Path.Combine(outputDirectory, relativePath + ResourceContainer.Extension);
             if (!File.Exists(stale)) continue;
 
             File.Delete(stale);
@@ -131,16 +133,16 @@ public sealed class ResourcePipeline
     /// <exception cref="ToolException">Thrown if a compiler fails.</exception>
     public ResourcePipelineResult Compile(IEnumerable<ProjectFile> sources, string outputDirectory)
     {
-        var cachePath = Path.Combine(outputDirectory, CacheFileName);
-        var previous = LoadCache(cachePath);
-        var current = new Dictionary<string, CacheEntry>(StringComparer.Ordinal);
-        var outputs = new List<string>();
+        string cachePath = Path.Combine(outputDirectory, CacheFileName);
+        Dictionary<string, CacheEntry> previous = LoadCache(cachePath);
+        Dictionary<string, CacheEntry> current = new(StringComparer.Ordinal);
+        List<string> outputs = new();
         int compiled = 0, upToDate = 0;
 
-        foreach (var source in sources)
+        foreach (ProjectFile source in sources)
         {
-            var compiler = _compilers.Find(source.FullPath);
-            var outputPath = Path.Combine(outputDirectory, source.RelativePath + ResourceContainer.Extension);
+            IResourceCompiler compiler = _compilers.Find(source.FullPath);
+            string outputPath = Path.Combine(outputDirectory, source.RelativePath + ResourceContainer.Extension);
             var entry = new CacheEntry
             {
                 Hash = HashOf(source.FullPath),
@@ -151,7 +153,7 @@ public sealed class ResourcePipeline
             current[source.RelativePath] = entry;
             outputs.Add(outputPath);
 
-            if (previous.TryGetValue(source.RelativePath, out var cached) && cached.Matches(entry) &&
+            if (previous.TryGetValue(source.RelativePath, out CacheEntry? cached) && cached.Matches(entry) &&
                 File.Exists(outputPath))
             {
                 upToDate++;
@@ -162,7 +164,7 @@ public sealed class ResourcePipeline
             compiled++;
         }
 
-        var removed = RemoveStale(previous, current, outputDirectory);
+        int removed = RemoveStale(previous, current, outputDirectory);
 
         Directory.CreateDirectory(outputDirectory);
         StellarJson.Write(cachePath, current);

@@ -1,5 +1,6 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+
 using Stellar.Kernel.Configuration;
 
 namespace Stellar.Runtime.Configuration;
@@ -20,20 +21,20 @@ public static class AssemblyFile
     /// <returns>The attribute, or <c>null</c> if the assembly has none.</returns>
     public static StellarRuntimeConfigurationAttribute? ReadConfigurationAttribute(string path)
     {
-        using var stream = File.OpenRead(path);
+        using FileStream stream = File.OpenRead(path);
         using var pe = new PEReader(stream);
-        var metadata = pe.GetMetadataReader();
+        MetadataReader metadata = pe.GetMetadataReader();
 
-        foreach (var handle in metadata.GetAssemblyDefinition().GetCustomAttributes())
+        foreach (CustomAttributeHandle handle in metadata.GetAssemblyDefinition().GetCustomAttributes())
         {
-            var attribute = metadata.GetCustomAttribute(handle);
+            CustomAttribute attribute = metadata.GetCustomAttribute(handle);
             if (!IsConfigurationAttribute(metadata, attribute)) continue;
 
-            var blob = metadata.GetBlobReader(attribute.Value);
+            BlobReader blob = metadata.GetBlobReader(attribute.Value);
             if (blob.ReadUInt16() != 1) continue;
 
-            var name = blob.ReadSerializedString() ?? string.Empty;
-            var source = blob.ReadSerializedString() ?? string.Empty;
+            string name = blob.ReadSerializedString() ?? string.Empty;
+            string source = blob.ReadSerializedString() ?? string.Empty;
             return new StellarRuntimeConfigurationAttribute(name, source);
         }
 
@@ -48,21 +49,21 @@ public static class AssemblyFile
     /// <returns>The content, or <c>null</c> if the assembly has no such resource.</returns>
     public static byte[]? ReadResource(string path, string name)
     {
-        using var stream = File.OpenRead(path);
+        using FileStream stream = File.OpenRead(path);
         using var pe = new PEReader(stream);
-        var metadata = pe.GetMetadataReader();
+        MetadataReader metadata = pe.GetMetadataReader();
 
-        foreach (var handle in metadata.ManifestResources)
+        foreach (ManifestResourceHandle handle in metadata.ManifestResources)
         {
-            var resource = metadata.GetManifestResource(handle);
+            ManifestResource resource = metadata.GetManifestResource(handle);
 
             if (!resource.Implementation.IsNil || !metadata.StringComparer.Equals(resource.Name, name)) continue;
 
-            var directory = pe.PEHeaders.CorHeader!.ResourcesDirectory;
-            var reader = pe.GetSectionData(directory.RelativeVirtualAddress).GetReader();
+            DirectoryEntry directory = pe.PEHeaders.CorHeader!.ResourcesDirectory;
+            BlobReader reader = pe.GetSectionData(directory.RelativeVirtualAddress).GetReader();
             reader.Offset = checked((int)resource.Offset);
 
-            var length = reader.ReadInt32();
+            int length = reader.ReadInt32();
             return reader.ReadBytes(length);
         }
 

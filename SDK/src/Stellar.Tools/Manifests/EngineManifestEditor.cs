@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+
 using Stellar.Kernel.Configuration.Manifest;
 
 namespace Stellar.Tools.Manifests;
@@ -18,7 +19,8 @@ public static class EngineManifestEditor
     /// <returns>The entry, already part of the manifest.</returns>
     public static ModuleOverride Entry(EngineManifest manifest, string id)
     {
-        var existing = manifest.Modules.FirstOrDefault(entry => string.Equals(entry.Id, id, StringComparison.Ordinal));
+        ModuleOverride? existing =
+            manifest.Modules.FirstOrDefault(entry => string.Equals(entry.Id, id, StringComparison.Ordinal));
         if (existing is not null)
             return existing;
 
@@ -34,7 +36,7 @@ public static class EngineManifestEditor
     /// <returns><c>true</c> if there was an entry.</returns>
     public static bool Reset(EngineManifest manifest, string id)
     {
-        var count = manifest.Modules.Length;
+        int count = manifest.Modules.Length;
         manifest.Modules = manifest.Modules.Where(entry => !string.Equals(entry.Id, id, StringComparison.Ordinal))
             .ToArray();
         return manifest.Modules.Length != count;

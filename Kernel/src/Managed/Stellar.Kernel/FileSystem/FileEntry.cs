@@ -38,7 +38,8 @@ public readonly record struct FileEntry(
     DateTime? CreationTimeUtc,
     DateTime? LastWriteTimeUtc,
     ContentType Content,
-    long Revision)
+    long Revision
+)
 {
     /// <summary>
     /// Gets whether the entry is a file.

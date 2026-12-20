@@ -37,7 +37,8 @@ public class ConcurrentMap<TKey, TValue>
     {
         _items = new ConcurrentDictionary<TKey, TValue>(comparer ?? EqualityComparer<TKey>.Default);
         _normalizes = GetType() != typeof(ConcurrentMap<TKey, TValue>) && NormalizingTypes.GetOrAdd(GetType(),
-            static type => type.GetMethod(nameof(NormalizeKey), BindingFlags.Instance | BindingFlags.NonPublic, [typeof(TKey)])!
+            static type => type.GetMethod(nameof(NormalizeKey), BindingFlags.Instance | BindingFlags.NonPublic,
+                    [typeof(TKey)])!
                 .DeclaringType != typeof(ConcurrentMap<TKey, TValue>));
     }
 
@@ -76,7 +77,7 @@ public class ConcurrentMap<TKey, TValue>
     /// <returns><c>true</c> if it has one.</returns>
     public bool ContainsKey(TKey key)
     {
-        return TryNormalize(key, out var normalized) && _items.ContainsKey(normalized);
+        return TryNormalize(key, out TKey? normalized) && _items.ContainsKey(normalized);
     }
 
     /// <summary>
@@ -87,7 +88,7 @@ public class ConcurrentMap<TKey, TValue>
     /// <returns><c>true</c> if the map has a value for the key.</returns>
     public bool TryGet(TKey key, [MaybeNullWhen(false)] out TValue value)
     {
-        if (TryNormalize(key, out var normalized)) return _items.TryGetValue(normalized, out value);
+        if (TryNormalize(key, out TKey? normalized)) return _items.TryGetValue(normalized, out value);
 
         value = default;
         return false;
@@ -101,7 +102,7 @@ public class ConcurrentMap<TKey, TValue>
     /// <exception cref="KeyNotFoundException">Thrown if there is none, or the exception of <see cref="NotFound"/>.</exception>
     public TValue Get(TKey key)
     {
-        return TryGet(key, out var value) ? value : throw NotFound(key);
+        return TryGet(key, out TValue? value) ? value : throw NotFound(key);
     }
 
     /// <summary>
@@ -111,12 +112,12 @@ public class ConcurrentMap<TKey, TValue>
     /// <param name="value">The value.</param>
     public void Set(TKey key, TValue value)
     {
-        var normalized = NormalizeKey(key);
+        TKey normalized = NormalizeKey(key);
         Validate(normalized, value);
 
         while (true)
         {
-            if (_items.TryGetValue(normalized, out var old))
+            if (_items.TryGetValue(normalized, out TValue? old))
             {
                 if (!_items.TryUpdate(normalized, value, old)) continue;
                 OnChanged(new MapChange<TKey, TValue>(ChangeKind.Replaced, normalized, value, old));
@@ -137,7 +138,7 @@ public class ConcurrentMap<TKey, TValue>
     /// <returns><c>true</c> if it was added; <c>false</c> if the key already has a value, which stays.</returns>
     public bool TryAdd(TKey key, TValue value)
     {
-        var normalized = NormalizeKey(key);
+        TKey normalized = NormalizeKey(key);
         Validate(normalized, value);
         if (!_items.TryAdd(normalized, value)) return false;
 
@@ -154,10 +155,10 @@ public class ConcurrentMap<TKey, TValue>
     public TValue GetOrAdd(TKey key, Func<TKey, TValue> factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
-        var normalized = NormalizeKey(key);
-        if (_items.TryGetValue(normalized, out var existing)) return existing;
+        TKey normalized = NormalizeKey(key);
+        if (_items.TryGetValue(normalized, out TValue? existing)) return existing;
 
-        var value = factory(normalized);
+        TValue value = factory(normalized);
         Validate(normalized, value);
         return TryAdd(normalized, value) ? value : _items[normalized];
     }
@@ -180,7 +181,7 @@ public class ConcurrentMap<TKey, TValue>
     /// <returns><c>true</c> if there was one.</returns>
     public bool TryRemove(TKey key, [MaybeNullWhen(false)] out TValue value)
     {
-        if (!TryNormalize(key, out var normalized) || !_items.TryRemove(normalized, out value))
+        if (!TryNormalize(key, out TKey? normalized) || !_items.TryRemove(normalized, out value))
         {
             value = default;
             return false;
@@ -268,8 +269,8 @@ public class ConcurrentMap<TKey, TValue>
     // Built after reading the version: a change in between only makes the next reader build again
     private View CurrentView()
     {
-        var version = Volatile.Read(ref _version);
-        var view = _view;
+        int version = Volatile.Read(ref _version);
+        View? view = _view;
         if (view is not null && view.Version == version) return view;
 
         view = new View(version, _items.ToArray());
@@ -317,8 +318,8 @@ public class ConcurrentMap<TKey, TValue>
         {
             if (pairs.Length == 0) return [];
 
-            var items = new T[pairs.Length];
-            for (var i = 0; i < pairs.Length; i++) items[i] = part(pairs[i]);
+            T[] items = new T[pairs.Length];
+            for (int i = 0; i < pairs.Length; i++) items[i] = part(pairs[i]);
             return items;
         }
     }

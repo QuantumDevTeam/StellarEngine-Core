@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.Loader;
+
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.EntryPoint;
 
@@ -16,7 +17,8 @@ public sealed class LoadedModule(
     RuntimeModuleData data,
     Assembly assembly,
     Type? entryPointType,
-    bool isApplication = false)
+    bool isApplication = false
+)
 {
     /// <summary>
     /// Gets the module, as the build resolved it.
