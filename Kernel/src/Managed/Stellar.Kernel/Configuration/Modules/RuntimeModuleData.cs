@@ -32,7 +32,12 @@ public sealed class RuntimeModuleData
     /// <summary>
     /// Gets or sets the modules this one depends on directly.
     /// </summary>
-    public string[] Dependencies { get; set; } = Array.Empty<string>();
+    public string[] Dependencies { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the modules this one starts after, when the application has them.
+    /// </summary>
+    public string[] After { get; set; } = [];
 
     /// <summary>
     /// Gets the simple name of the assembly of the module.

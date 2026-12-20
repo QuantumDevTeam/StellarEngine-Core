@@ -38,8 +38,8 @@ public static class RuntimeModulePlanner
                 Id = module.Id,
                 Version = module.Version,
                 Level = module.Level,
-                Dependencies = module.Dependencies.Where(modules.ContainsKey).ToArray(),
-                After = module.After.ToArray()
+                Dependencies = [.. module.Dependencies.Where(modules.ContainsKey)],
+                After = [.. module.After]
             },
             StringComparer.Ordinal);
 
@@ -47,15 +47,18 @@ public static class RuntimeModulePlanner
         if (!result.IsValid)
             throw new InvalidOperationException(string.Join("; ", result.Errors));
 
-        return result.LoadOrder
-            .Select(module => new RuntimeModuleData
-            {
-                Id = module.Id,
-                Version = module.Version,
-                Level = module.Level,
-                Dependencies = module.Dependencies
-            })
-            .ToArray();
+        return
+        [
+            .. result.LoadOrder
+                .Select(module => new RuntimeModuleData
+                {
+                    Id = module.Id,
+                    Version = module.Version,
+                    Level = module.Level,
+                    Dependencies = module.Dependencies,
+                    After = module.After
+                })
+        ];
     }
 
     /// <summary>
@@ -93,7 +96,7 @@ public static class RuntimeModulePlanner
             foreach (string dependency in module.Dependencies) pending.Push(dependency);
         }
 
-        unknown = missing.ToList();
+        unknown = [.. missing];
         return Order(needed);
     }
 }
