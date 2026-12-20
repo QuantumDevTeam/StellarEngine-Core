@@ -28,7 +28,7 @@ public sealed class ConcurrentSet<T>
     {
         Comparer = comparer ?? EqualityComparer<T>.Default;
         _items = new ConcurrentDictionary<T, byte>(Comparer);
-        _snapshot = new SnapshotCache<T>(() => _items.Keys.ToArray());
+        _snapshot = new SnapshotCache<T>(() => [.. _items.Keys]);
         if (items is not null)
             foreach (T item in items)
                 _items.TryAdd(item, 0);

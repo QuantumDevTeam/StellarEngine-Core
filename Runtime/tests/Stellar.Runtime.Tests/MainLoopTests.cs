@@ -199,7 +199,7 @@ public sealed class MainLoopTests : IDisposable
     public void FixedSteps_FollowTheClock_AndAreCapped()
     {
         _time.EngineClock.FixedStep = 0.125;
-        List<double> steps = new();
+        List<double> steps = [];
         Loop.Add(new Participant("physics", _calls, Phases.Fixed) { OnFixed = delta => steps.Add(delta) });
 
         Frames(0);
@@ -265,7 +265,7 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void ADedicatedLoop_RunsOnItsOwnThread_UntilTheLoopsStop()
     {
-        HashSet<int> threads = new();
+        HashSet<int> threads = [];
         var loops = new MainLoops(new MainLoopOptions { Name = "Main" }, new TimeSystem(), _dispatcher, _catcher,
             _control);
         IMainLoop worker = loops.Create(new MainLoopOptions
@@ -483,7 +483,7 @@ public sealed class MainLoopTests : IDisposable
             {
                 lock (_events)
                 {
-                    return _events.ToArray();
+                    return [.. _events];
                 }
             }
         }

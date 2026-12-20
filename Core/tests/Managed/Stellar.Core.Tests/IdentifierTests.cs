@@ -22,7 +22,7 @@ public class IdentifierTests
     [Fact]
     public void NewIdentifiers_AreVersion4Uuids_DifferentOnEveryThread()
     {
-        ConcurrentBag<Identifier> made = new();
+        ConcurrentBag<Identifier> made = [];
 
         Parallel.For(0, 8, _ =>
         {

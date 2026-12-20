@@ -40,7 +40,7 @@ public sealed class RuntimeConfigurationInput
     /// <summary>
     /// Gets the modules the application loads, in load order (<see cref="RuntimeModulePlanner"/>).
     /// </summary>
-    public IReadOnlyList<RuntimeModuleData> Modules { get; init; } = Array.Empty<RuntimeModuleData>();
+    public IReadOnlyList<RuntimeModuleData> Modules { get; init; } = [];
 }
 
 /// <summary>
@@ -108,31 +108,38 @@ public static class RuntimeConfigurationBuilder
             [
                 new AssetsComponent
                 {
-                    ExternalAssets = files.ExternalAssets
-                        .Select(file => new AssetData { Path = file.RelativePath, OriginalPath = file.RelativePath })
-                        .ToArray(),
-                    EmbeddedAssets = files.EmbeddedAssets
-                        .Select(file => new AssetData
-                        {
-                            Path = embeddedName(file.RelativePath),
-                            OriginalPath = file.RelativePath
-                        })
-                        .ToArray()
+                    ExternalAssets =
+                    [
+                        .. files.ExternalAssets
+                            .Select(file => new AssetData
+                                { Path = file.RelativePath, OriginalPath = file.RelativePath })
+                    ],
+                    EmbeddedAssets =
+                    [
+                        .. files.EmbeddedAssets
+                            .Select(file => new AssetData
+                            {
+                                Path = embeddedName(file.RelativePath),
+                                OriginalPath = file.RelativePath
+                            })
+                    ]
                 },
                 new LocalizationComponent
                 {
                     DefaultCulture = files.DefaultCulture ?? "en",
-                    SupportedCultures = files.SupportedCultures.ToArray(),
-                    LocalizationIndexFiles = files.LocalizationFiles
-                        .Select(localization => new LocalizationIndexData
-                        {
-                            Path = localization.File.RelativePath,
-                            OriginalPath = localization.File.RelativePath,
-                            Culture = localization.Culture
-                        })
-                        .ToArray()
+                    SupportedCultures = [.. files.SupportedCultures],
+                    LocalizationIndexFiles =
+                    [
+                        .. files.LocalizationFiles
+                            .Select(localization => new LocalizationIndexData
+                            {
+                                Path = localization.File.RelativePath,
+                                OriginalPath = localization.File.RelativePath,
+                                Culture = localization.Culture
+                            })
+                    ]
                 },
-                new ModulesComponent { Modules = input.Modules.ToArray() }
+                new ModulesComponent { Modules = [.. input.Modules] }
             ]
         };
     }

@@ -34,9 +34,11 @@ public static class EntryPointLocator
                     $"{typeName} is not an entry point: it must derive from {nameof(StellarEntryPoint)}");
         }
 
-        List<Type> marked = LoadableTypes(assembly)
-            .Where(type => type.IsDefined(typeof(StellarEntryPointAttribute), false) && IsEntryPoint(type))
-            .ToList();
+        List<Type> marked =
+        [
+            .. LoadableTypes(assembly)
+                .Where(type => type.IsDefined(typeof(StellarEntryPointAttribute), false) && IsEntryPoint(type))
+        ];
 
         return marked.Count switch
         {

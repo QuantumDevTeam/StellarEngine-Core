@@ -50,7 +50,7 @@ public sealed class ModulePlan
     /// </exception>
     public static ModulePlan Create(IEnumerable<RuntimeModuleData> modules)
     {
-        List<RuntimeModuleData> ordered = modules.ToList();
+        List<RuntimeModuleData> ordered = [.. modules];
         HashSet<string> seen = new(StringComparer.Ordinal);
 
         foreach (RuntimeModuleData module in ordered)
@@ -85,7 +85,7 @@ public sealed class ModulePlan
     {
         return Modules.GroupBy(module => module.Level)
             .OrderBy(group => group.Key)
-            .Select(group => (IReadOnlyList<RuntimeModuleData>)group.ToList());
+            .Select(group => (IReadOnlyList<RuntimeModuleData>)[.. group]);
     }
 
     /// <summary>

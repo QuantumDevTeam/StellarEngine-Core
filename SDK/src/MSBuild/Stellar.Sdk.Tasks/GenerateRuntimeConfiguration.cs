@@ -55,17 +55,19 @@ public sealed class GenerateRuntimeConfiguration
     /// Gets or sets the modules of the installation: <c>@(StellarModuleInfo)</c>, with the metadata <c>Level</c>,
     /// <c>Version</c>, <c>Dependencies</c> and <c>After</c>.
     /// </summary>
-    public ITaskItem[] Modules { get; set; } = Array.Empty<ITaskItem>();
+    public ITaskItem[] Modules { get; set; } = [];
 
     /// <summary>Gets or sets the modules the project depends on directly: <c>@(StellarDependency)</c>.</summary>
-    public ITaskItem[] Dependencies { get; set; } = Array.Empty<ITaskItem>();
+    public ITaskItem[] Dependencies { get; set; } = [];
 
     private static string[] Names(ITaskItem item, string metadata)
     {
-        return item.GetMetadata(metadata)
-            .Split([';'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(name => name.Trim())
-            .ToArray();
+        return
+        [
+            .. item.GetMetadata(metadata)
+                .Split([';'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(name => name.Trim())
+        ];
     }
 
     private IReadOnlyList<RuntimeModuleData> PlanModules()

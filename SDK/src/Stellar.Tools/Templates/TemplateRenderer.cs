@@ -113,15 +113,19 @@ public sealed class TemplateRenderer
         TemplateManifest manifest = ReadManifest(templateDirectory);
         if (manifest.Base is { Length: > 0 } baseName)
         {
-            List<string> written = new(Render(
-                BaseDirectory(templateDirectory, baseName), outputDirectory, values, conflict, engineFiles));
+            List<string> written =
+            [
+                .. Render(
+                    BaseDirectory(templateDirectory, baseName), outputDirectory, values, conflict, engineFiles),
 
-            written.AddRange(RenderFiles(templateDirectory, outputDirectory, values,
-                conflict == TemplateConflict.KeepExisting
-                    ? TemplateConflict.KeepExisting
-                    : TemplateConflict.Overwrite,
-                engineFiles ? null : manifest.EngineOnly));
-            return written.Distinct().ToList();
+                .. RenderFiles(templateDirectory, outputDirectory, values,
+                    conflict == TemplateConflict.KeepExisting
+                        ? TemplateConflict.KeepExisting
+                        : TemplateConflict.Overwrite,
+                    engineFiles ? null : manifest.EngineOnly)
+            ];
+
+            return [.. written.Distinct()];
         }
 
         return RenderFiles(templateDirectory, outputDirectory, values, conflict,
@@ -181,7 +185,7 @@ public sealed class TemplateRenderer
             && Directory.EnumerateFileSystemEntries(outputDirectory).Any())
             throw new ToolException($"{outputDirectory} already exists and is not empty");
 
-        List<string> written = new();
+        List<string> written = [];
 
         foreach ((string target, string content) in Plan(templateDirectory, outputDirectory, values, skipped))
         {

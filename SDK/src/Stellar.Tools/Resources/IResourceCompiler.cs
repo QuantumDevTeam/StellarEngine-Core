@@ -75,6 +75,6 @@ public sealed class RawResourceCompiler
     public CompiledResource Compile(ResourceCompileContext context)
     {
         return new CompiledResource(ResourceType,
-            new[] { new ResourceChunk(DataChunk, File.ReadAllBytes(context.SourcePath)) });
+            [new ResourceChunk(DataChunk, File.ReadAllBytes(context.SourcePath))]);
     }
 }

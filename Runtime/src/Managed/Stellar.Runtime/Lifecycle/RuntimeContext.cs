@@ -151,7 +151,7 @@ public sealed class RuntimeContext
         {
             lock (_gate)
             {
-                return _started.ToList();
+                return [.. _started];
             }
         }
     }

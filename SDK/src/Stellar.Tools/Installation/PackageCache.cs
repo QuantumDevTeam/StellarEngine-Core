@@ -42,7 +42,7 @@ public static class PackageCache
     public static IReadOnlyList<string> RefreshStale(string feed, string? cache, IToolLogger logger)
     {
         cache ??= Location();
-        List<string> removed = new();
+        List<string> removed = [];
         if (!Directory.Exists(feed) || !Directory.Exists(cache)) return removed;
 
         foreach (string package in Directory.GetFiles(feed, "*.nupkg"))

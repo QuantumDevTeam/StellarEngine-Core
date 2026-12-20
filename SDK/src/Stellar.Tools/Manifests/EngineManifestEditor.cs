@@ -25,8 +25,7 @@ public static class EngineManifestEditor
             return existing;
 
         var created = new ModuleOverride { Id = id };
-        manifest.Modules = manifest.Modules.Append(created).OrderBy(entry => entry.Id, StringComparer.Ordinal)
-            .ToArray();
+        manifest.Modules = [.. manifest.Modules.Append(created).OrderBy(entry => entry.Id, StringComparer.Ordinal)];
         return created;
     }
 
@@ -37,8 +36,7 @@ public static class EngineManifestEditor
     public static bool Reset(EngineManifest manifest, string id)
     {
         int count = manifest.Modules.Length;
-        manifest.Modules = manifest.Modules.Where(entry => !string.Equals(entry.Id, id, StringComparison.Ordinal))
-            .ToArray();
+        manifest.Modules = [.. manifest.Modules.Where(entry => !string.Equals(entry.Id, id, StringComparison.Ordinal))];
         return manifest.Modules.Length != count;
     }
 
@@ -47,9 +45,13 @@ public static class EngineManifestEditor
     /// </summary>
     public static void Compact(EngineManifest manifest)
     {
-        manifest.Modules = manifest.Modules.Where(entry =>
-            entry.Enabled is not null || entry.Path is not null || entry.Link is not null || entry.Version is not null
-            || entry.Level is not null || entry.Description is not null || entry.Project is not null
-            || entry.NativeProjects is not null || entry.Dependencies is not null).ToArray();
+        manifest.Modules =
+        [
+            .. manifest.Modules.Where(entry =>
+                entry.Enabled is not null || entry.Path is not null || entry.Link is not null ||
+                entry.Version is not null
+                || entry.Level is not null || entry.Description is not null || entry.Project is not null
+                || entry.NativeProjects is not null || entry.Dependencies is not null)
+        ];
     }
 }

@@ -43,14 +43,14 @@ public static class MarkScanner
     private static readonly Regex Pattern = new("#<([A-Z][A-Z0-9_-]*)>", RegexOptions.CultureInvariant);
 
     private static readonly Style[] Styles =
-    {
+    [
         new("//", "/*", "*/", ".cs", ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl", ".ixx", ".hlsl",
             ".hlsli", ".glsl", ".vert", ".frag", ".comp", ".js", ".ts", ".css", ".rc"),
         new("#", "<#", "#>", ".ps1", ".psm1", ".psd1"),
         new("#", null, null, ".yml", ".yaml", ".sh", ".py", ".toml", ".editorconfig", ".gitignore", ".gitattributes"),
         new(null, "<!--", "-->", ".xml", ".csproj", ".vcxproj", ".props", ".targets", ".filters", ".config", ".md",
             ".html", ".xaml", ".axaml", ".svg", ".resx")
-    };
+    ];
 
     private static readonly Dictionary<string, Style> ByExtension =
         Styles.SelectMany(style => style.Extensions.Select(extension => (extension, style)))
@@ -74,7 +74,7 @@ public static class MarkScanner
     /// <returns>The marks, in order.</returns>
     public static IReadOnlyList<Mark> Scan(string file, string text)
     {
-        List<Mark> marks = new();
+        List<Mark> marks = [];
         if (!ByExtension.TryGetValue(Path.GetExtension(file), out Style? style)) return marks;
 
         bool inBlock = false;
@@ -94,7 +94,7 @@ public static class MarkScanner
 
     private static List<(int Start, int End)> Comments(string line, Style style, ref bool inBlock)
     {
-        List<(int Start, int End)> ranges = new();
+        List<(int Start, int End)> ranges = [];
         int position = 0;
 
         while (position < line.Length)

@@ -45,13 +45,13 @@ public sealed class ModuleLoadStage
             Version = configuration.Version,
             Level = ModuleLevel.EndPoint,
             Assembly = context.Launch.ApplicationName,
-            Dependencies = plan.Modules.Select(module => module.Id).ToArray()
+            Dependencies = [.. plan.Modules.Select(module => module.Id)]
         };
 
         foreach (RuntimeModuleData module in plan.Modules) contexts.Register(module);
         contexts.Register(application);
 
-        List<string> missing = new();
+        List<string> missing = [];
 
         foreach (RuntimeModuleData module in plan.Modules)
         {

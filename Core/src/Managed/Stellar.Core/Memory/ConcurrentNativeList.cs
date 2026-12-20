@@ -206,7 +206,7 @@ public sealed unsafe class ConcurrentNativeList<T>
     public T[] ToArray()
     {
         using ReadScope scope = Read();
-        return scope.Items.ToArray();
+        return [.. scope.Items];
     }
 
     /// <summary>

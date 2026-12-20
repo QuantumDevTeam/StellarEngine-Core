@@ -40,7 +40,7 @@ public static class ModuleSynchronizer
             throw Failure(graph.Errors);
 
         Dictionary<string, ResolvedModule> byId = resolution.Modules.ToDictionary(module => module.Id);
-        return new ModuleSet(resolution, graph.LoadOrder.Select(descriptor => byId[descriptor.Id]).ToList());
+        return new ModuleSet(resolution, [.. graph.LoadOrder.Select(descriptor => byId[descriptor.Id])]);
     }
 
     /// <summary>
@@ -91,19 +91,22 @@ public sealed class ModuleLockFile
     /// </summary>
     public ModuleLockFile(IEnumerable<ResolvedModule> loadOrder)
     {
-        Modules = loadOrder.Select(module => new Entry
-        {
-            Id = module.Id,
-            Version = module.Descriptor.Version ?? string.Empty,
-            Level = module.Descriptor.Level.ToString(),
-            Source = module.Source.ToString(),
-            Link = module.Link.ToString(),
-            Directory = module.Directory,
-            Project = module.ProjectPath,
-            NativeProjects = module.NativeProjectPaths,
-            Dependencies = module.Descriptor.Dependencies,
-            After = module.Descriptor.After
-        }).ToArray();
+        Modules =
+        [
+            .. loadOrder.Select(module => new Entry
+            {
+                Id = module.Id,
+                Version = module.Descriptor.Version ?? string.Empty,
+                Level = module.Descriptor.Level.ToString(),
+                Source = module.Source.ToString(),
+                Link = module.Link.ToString(),
+                Directory = module.Directory,
+                Project = module.ProjectPath,
+                NativeProjects = module.NativeProjectPaths,
+                Dependencies = module.Descriptor.Dependencies,
+                After = module.Descriptor.After
+            })
+        ];
     }
 
     /// <summary>Gets the modules in load order.</summary>
@@ -134,10 +137,10 @@ public sealed class ModuleLockFile
         public string? Project { get; init; }
 
         /// <summary>Gets the native projects.</summary>
-        public string[] NativeProjects { get; init; } = new string[0];
+        public string[] NativeProjects { get; init; } = [];
 
         /// <summary>Gets the dependencies.</summary>
-        public string[] Dependencies { get; init; } = new string[0];
+        public string[] Dependencies { get; init; } = [];
 
         /// <summary>Gets the modules it starts after, when they are there.</summary>
         public string[] After { get; init; } = [];

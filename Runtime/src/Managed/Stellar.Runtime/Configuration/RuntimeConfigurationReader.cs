@@ -79,7 +79,7 @@ public static class RuntimeConfigurationReader
                 $"Runtime configuration has format version {version}, " +
                 $"this build understands {RuntimeConfiguration.CurrentSchemaVersion}");
 
-        List<ConfigurationComponent> components = new();
+        List<ConfigurationComponent> components = [];
 
         if (root.TryGetProperty(nameof(RuntimeConfiguration.Components), out JsonElement componentsElement))
             foreach (JsonElement element in componentsElement.EnumerateArray())
@@ -100,7 +100,7 @@ public static class RuntimeConfigurationReader
             StellarEngineVersion = ReadString(root, nameof(RuntimeConfiguration.StellarEngineVersion)),
             EntryPoint = ReadString(root, nameof(RuntimeConfiguration.EntryPoint)),
             BuildDate = ReadString(root, nameof(RuntimeConfiguration.BuildDate)),
-            Components = components.ToArray()
+            Components = [.. components]
         };
 
         if (root.TryGetProperty(nameof(RuntimeConfiguration.Settings), out JsonElement settings))

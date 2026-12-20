@@ -27,7 +27,7 @@ public sealed class ConcurrentList<T>
     /// <param name="comparer">How items compare, for <see cref="Contains"/>, <see cref="IndexOf"/>, <see cref="Remove"/>.</param>
     public ConcurrentList(IEnumerable<T>? items = null, IEqualityComparer<T>? comparer = null)
     {
-        _items = items is null ? [] : items.ToArray();
+        _items = items is null ? [] : [.. items];
         _comparer = comparer ?? EqualityComparer<T>.Default;
     }
 
@@ -117,7 +117,7 @@ public sealed class ConcurrentList<T>
     public void AddRange(IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        T[] added = items.ToArray();
+        T[] added = [.. items];
         if (added.Length == 0) return;
 
         int start;

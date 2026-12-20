@@ -53,7 +53,7 @@ public sealed class TimeSystem
         {
             lock (Gate)
             {
-                return _clocks.Values.ToList();
+                return [.. _clocks.Values];
             }
         }
     }

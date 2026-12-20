@@ -136,7 +136,7 @@ public sealed class ResourcePipeline
         string cachePath = Path.Combine(outputDirectory, CacheFileName);
         Dictionary<string, CacheEntry> previous = LoadCache(cachePath);
         Dictionary<string, CacheEntry> current = new(StringComparer.Ordinal);
-        List<string> outputs = new();
+        List<string> outputs = [];
         int compiled = 0, upToDate = 0;
 
         foreach (ProjectFile source in sources)

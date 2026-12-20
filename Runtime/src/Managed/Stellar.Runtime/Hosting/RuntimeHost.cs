@@ -32,7 +32,7 @@ public sealed class RuntimeHost
         Dispatcher = new MainThreadDispatcher();
         Control = new EngineControl();
         Context = new RuntimeContext(launch, log ?? new RuntimeLog(), Dispatcher, Control);
-        _pipeline = new RuntimePipeline((stages ?? DefaultStages()).ToList());
+        _pipeline = new RuntimePipeline([.. stages ?? DefaultStages()]);
     }
 
     /// <summary>

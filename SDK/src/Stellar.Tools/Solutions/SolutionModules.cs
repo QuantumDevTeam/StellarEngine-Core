@@ -58,8 +58,8 @@ public static class SolutionModules
         StellarSolution solution, IReadOnlyCollection<ResolvedModule> installationModules
     )
     {
-        List<string> errors = new();
-        List<string> files = new(ModuleDiscovery.Discover([solution.Directory], SearchDepth));
+        List<string> errors = [];
+        List<string> files = [.. ModuleDiscovery.Discover([solution.Directory], SearchDepth)];
 
         foreach (string entry in solution.File.Modules.Where(entry => !string.IsNullOrWhiteSpace(entry)))
         {
@@ -72,7 +72,7 @@ public static class SolutionModules
                 files.Add(file);
         }
 
-        List<ResolvedModule> modules = new();
+        List<ResolvedModule> modules = [];
 
         foreach (string file in files)
         {
@@ -101,8 +101,11 @@ public static class SolutionModules
             ModuleResolver.ApplyConventions(descriptor, directory);
 
             // The core is implicit, as for the modules of the installation
-            descriptor.Dependencies = descriptor.Dependencies
-                .Where(dependency => !ModuleResolver.CoreModules.Contains(dependency)).ToArray();
+            descriptor.Dependencies =
+            [
+                .. descriptor.Dependencies
+                    .Where(dependency => !ModuleResolver.CoreModules.Contains(dependency))
+            ];
 
             var module = new ResolvedModule(descriptor, directory, ModuleSource.Solution, ModuleLink.Sources);
 
@@ -125,7 +128,7 @@ public static class SolutionModules
             throw new ToolException(
                 $"The modules of {solution.Name} are inconsistent:\n  {string.Join("\n  ", errors)}");
 
-        return modules.OrderBy(module => module.Id, StringComparer.Ordinal).ToList();
+        return [.. modules.OrderBy(module => module.Id, StringComparer.Ordinal)];
     }
 
     /// <summary>

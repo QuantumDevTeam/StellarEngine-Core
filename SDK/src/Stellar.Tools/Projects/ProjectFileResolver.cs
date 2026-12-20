@@ -33,22 +33,22 @@ public sealed record LocalizationFile(ProjectFile File, string Culture);
 public sealed class ResolvedProjectFiles
 {
     /// <summary>Gets the assets copied next to the output.</summary>
-    public IReadOnlyList<ProjectFile> ExternalAssets { get; init; } = Array.Empty<ProjectFile>();
+    public IReadOnlyList<ProjectFile> ExternalAssets { get; init; } = [];
 
     /// <summary>Gets the assets embedded into the assembly.</summary>
-    public IReadOnlyList<ProjectFile> EmbeddedAssets { get; init; } = Array.Empty<ProjectFile>();
+    public IReadOnlyList<ProjectFile> EmbeddedAssets { get; init; } = [];
 
     /// <summary>Gets the sources of compiled resources.</summary>
-    public IReadOnlyList<ProjectFile> Resources { get; init; } = Array.Empty<ProjectFile>();
+    public IReadOnlyList<ProjectFile> Resources { get; init; } = [];
 
     /// <summary>Gets the localization index files.</summary>
-    public IReadOnlyList<LocalizationFile> LocalizationFiles { get; init; } = Array.Empty<LocalizationFile>();
+    public IReadOnlyList<LocalizationFile> LocalizationFiles { get; init; } = [];
 
     /// <summary>Gets the default culture, or <c>null</c> if the project has no localization.</summary>
     public string? DefaultCulture { get; init; }
 
     /// <summary>Gets the supported cultures.</summary>
-    public IReadOnlyList<string> SupportedCultures { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> SupportedCultures { get; init; } = [];
 }
 
 /// <summary>
@@ -77,13 +77,15 @@ public static class ProjectFileResolver
         AssetsConfigurationObject? assets = configuration.Assets;
         List<ProjectFile> embedded = Select(allFiles, assets?.Embedded, assets?.Exclude);
         HashSet<string> embeddedPaths = new(embedded.Select(file => file.RelativePath), StringComparer.Ordinal);
-        List<ProjectFile> external = Select(allFiles, assets?.Include, assets?.Exclude)
-            .Where(file => !embeddedPaths.Contains(file.RelativePath))
-            .ToList();
+        List<ProjectFile> external =
+        [
+            .. Select(allFiles, assets?.Include, assets?.Exclude)
+                .Where(file => !embeddedPaths.Contains(file.RelativePath))
+        ];
 
         ResourcesConfigurationObject? resources = configuration.Resources;
         LocalizationsConfigurationObject? localizations = configuration.Localizations;
-        string[] cultures = localizations?.Cultures ?? Array.Empty<string>();
+        string[] cultures = localizations?.Cultures ?? [];
 
         if (localizations?.DefaultCulture is { } defaultCulture && !cultures.Contains(defaultCulture))
             throw new ToolException(
@@ -95,9 +97,11 @@ public static class ProjectFileResolver
             ExternalAssets = external,
             EmbeddedAssets = embedded,
             Resources = Select(allFiles, resources?.Include, resources?.Exclude),
-            LocalizationFiles = Select(allFiles, localizations?.IndexFiles, null)
-                .Select(file => new LocalizationFile(file, CultureOf(file)))
-                .ToList(),
+            LocalizationFiles =
+            [
+                .. Select(allFiles, localizations?.IndexFiles, null)
+                    .Select(file => new LocalizationFile(file, CultureOf(file)))
+            ],
             DefaultCulture = localizations?.DefaultCulture,
             SupportedCultures = cultures
         };
@@ -122,23 +126,27 @@ public static class ProjectFileResolver
         List<Glob> include = CompilePatterns(includePatterns);
         List<Glob> exclude = CompilePatterns(excludePatterns);
 
-        return files
-            .Where(file => include.Any(glob => glob.IsMatch(file.RelativePath))
-                           && !exclude.Any(glob => glob.IsMatch(file.RelativePath)))
-            .ToList();
+        return
+        [
+            .. files
+                .Where(file => include.Any(glob => glob.IsMatch(file.RelativePath))
+                               && !exclude.Any(glob => glob.IsMatch(file.RelativePath)))
+        ];
     }
 
     private static List<Glob> CompilePatterns(string[]? patterns)
     {
-        return (patterns ?? Array.Empty<string>())
+        return
+        [
+            .. (patterns ?? [])
             .Where(pattern => !string.IsNullOrWhiteSpace(pattern))
             .Select(pattern => new Glob(pattern.Replace('\\', '/')))
-            .ToList();
+        ];
     }
 
     private static List<ProjectFile> EnumerateFiles(string root)
     {
-        List<ProjectFile> result = new();
+        List<ProjectFile> result = [];
         Stack<string> pending = new();
         pending.Push(root);
 

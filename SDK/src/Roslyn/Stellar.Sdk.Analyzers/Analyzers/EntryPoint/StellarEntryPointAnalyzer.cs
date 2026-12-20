@@ -94,7 +94,7 @@ public sealed class StellarEntryPointAnalyzer : DiagnosticAnalyzer
 
         // 4. Collect all types in this compilation that carry [StellarEntryPoint].
         //    ConcurrentBag because RegisterSymbolAction may run in parallel.
-        ConcurrentBag<INamedTypeSymbol> decoratedTypes = new();
+        ConcurrentBag<INamedTypeSymbol> decoratedTypes = [];
 
         if (attributeTypeSymbol is not null)
             ctx.RegisterSymbolAction(symbolCtx =>

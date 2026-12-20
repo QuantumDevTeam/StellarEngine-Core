@@ -29,10 +29,10 @@ public class AssetsComponent
     /// <summary>
     /// Gets or sets an array of assets that are loaded from external files (not embedded).
     /// </summary>
-    public AssetData[] ExternalAssets { get; set; } = Array.Empty<AssetData>();
+    public AssetData[] ExternalAssets { get; set; } = [];
 
     /// <summary>
     /// Gets or sets an array of assets that are embedded in the compiled artifact (e.g., resources).
     /// </summary>
-    public AssetData[] EmbeddedAssets { get; set; } = Array.Empty<AssetData>();
+    public AssetData[] EmbeddedAssets { get; set; } = [];
 }

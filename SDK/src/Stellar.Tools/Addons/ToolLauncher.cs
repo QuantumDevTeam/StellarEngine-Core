@@ -73,7 +73,7 @@ public static class ToolLauncher
     /// </summary>
     private static string Build(RegisteredTool tool, string project, ToolRunOptions options)
     {
-        List<string> arguments = new() { "msbuild", project, "-nologo", "-verbosity:quiet" };
+        List<string> arguments = ["msbuild", project, "-nologo", "-verbosity:quiet"];
         if (!options.NoBuild)
             arguments.AddRange(["-restore", "-target:Build"]);
 

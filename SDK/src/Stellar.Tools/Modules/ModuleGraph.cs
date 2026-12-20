@@ -44,7 +44,7 @@ public static class ModuleGraph
     /// <returns>The load order, or the list of problems.</returns>
     public static ModuleGraphResult Analyze(IEnumerable<ModuleDescriptor> modules)
     {
-        List<string> errors = new();
+        List<string> errors = [];
         Dictionary<string, ModuleDescriptor> byId = new(StringComparer.Ordinal);
 
         foreach (ModuleDescriptor module in modules)
@@ -68,7 +68,7 @@ public static class ModuleGraph
                 errors.Add($"{module.Id} ({module.Level}) cannot start after {earlierId} ({earlier.Level})");
 
         if (errors.Count != 0)
-            return new ModuleGraphResult(Array.Empty<ModuleDescriptor>(), errors);
+            return new ModuleGraphResult([], errors);
 
         return Sort(byId);
     }
@@ -107,12 +107,12 @@ public static class ModuleGraph
         }
 
         if (order.Count == byId.Count)
-            return new ModuleGraphResult(order, Array.Empty<string>());
+            return new ModuleGraphResult(order, []);
 
         IOrderedEnumerable<string> cycle = pendingDependencies.Where(pair => pair.Value > 0).Select(pair => pair.Key)
             .OrderBy(id => id, StringComparer.Ordinal);
         return new ModuleGraphResult(
-            Array.Empty<ModuleDescriptor>(),
+            [],
             [$"Dependency cycle between: {string.Join(", ", cycle)}"]);
     }
 

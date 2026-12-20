@@ -33,7 +33,7 @@ public sealed class InstallationRegistryFile
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>Gets or sets the installations, one per orchestra version.</summary>
-    public List<RegisteredInstallation> Installations { get; set; } = new();
+    public List<RegisteredInstallation> Installations { get; set; } = [];
 }
 
 /// <summary>
@@ -157,16 +157,18 @@ public sealed class InstallationRegistry
     public IReadOnlyList<string> Unregister(StellarInstallation installation)
     {
         InstallationRegistryFile file = Read();
-        List<RegisteredInstallation> removed = file.Installations
-            .Where(entry => RootComparer.Equals(Normalize(entry.Root), Normalize(installation.Root)))
-            .ToList();
+        List<RegisteredInstallation> removed =
+        [
+            .. file.Installations
+                .Where(entry => RootComparer.Equals(Normalize(entry.Root), Normalize(installation.Root)))
+        ];
 
         if (removed.Count == 0)
-            return Array.Empty<string>();
+            return [];
 
         file.Installations.RemoveAll(removed.Contains);
         Write(file);
-        return removed.Select(entry => entry.OrchesterVersion).ToList();
+        return [.. removed.Select(entry => entry.OrchesterVersion)];
     }
 
     private InstallationRegistryFile Read()

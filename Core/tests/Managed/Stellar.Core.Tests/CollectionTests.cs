@@ -11,8 +11,8 @@ public class ConcurrentListTests
     [Fact]
     public void AList_KeepsOrder_AndTellsEveryChange()
     {
-        ConcurrentList<string> list = new(["a", "c"]);
-        List<CollectionChange<string>> changes = new();
+        ConcurrentList<string> list = ["a", "c"];
+        List<CollectionChange<string>> changes = [];
         list.Changed += changes.Add;
 
         list.Insert(1, "b");
@@ -29,7 +29,7 @@ public class ConcurrentListTests
     [Fact]
     public void Slices_CountFromTheEnd_AsInPython()
     {
-        ConcurrentList<int> list = new([0, 1, 2, 3, 4]);
+        ConcurrentList<int> list = [0, 1, 2, 3, 4];
 
         list.Slice(-2).Should().Equal(3, 4);
         list.Slice(1, -1).Should().Equal(1, 2, 3);
@@ -41,9 +41,9 @@ public class ConcurrentListTests
     [Fact]
     public void AnEnumeration_SeesTheListAsItWas()
     {
-        ConcurrentList<int> list = new([1, 2, 3]);
+        ConcurrentList<int> list = [1, 2, 3];
         ReadOnlySpan<int> span = list.AsSpan();
-        List<int> seen = new();
+        List<int> seen = [];
 
         foreach (int item in list)
         {
@@ -59,7 +59,7 @@ public class ConcurrentListTests
     [Fact]
     public void ConcurrentWriters_LoseNothing()
     {
-        ConcurrentList<int> list = new();
+        ConcurrentList<int> list = [];
 
         Parallel.For(0, 1000, list.Add);
 
@@ -74,7 +74,7 @@ public class ConcurrentSetTests
     public void ASet_HoldsEachItemOnce()
     {
         ConcurrentSet<string> set = new(comparer: StringComparer.OrdinalIgnoreCase);
-        List<CollectionChange<string>> changes = new();
+        List<CollectionChange<string>> changes = [];
         set.Changed += changes.Add;
 
         set.Add("Player").Should().BeTrue();
@@ -88,7 +88,7 @@ public class ConcurrentSetTests
     [Fact]
     public void SetOperations_MakeNewSets()
     {
-        ConcurrentSet<int> set = new([1, 2, 3]);
+        ConcurrentSet<int> set = [1, 2, 3];
 
         set.Union([3, 4]).Should().BeEquivalentTo([1, 2, 3, 4]);
         set.Intersect([2, 3, 9]).Should().BeEquivalentTo([2, 3]);
@@ -100,7 +100,7 @@ public class ConcurrentSetTests
     [Fact]
     public void TheSnapshot_IsSharedUntilTheSetChanges()
     {
-        ConcurrentSet<int> set = new([1, 2]);
+        ConcurrentSet<int> set = [1, 2];
 
         IReadOnlyList<int> first = set.Snapshot;
         set.Snapshot.Should().BeSameAs(first);
@@ -116,7 +116,7 @@ public class ConcurrentMapTests
     public void AMap_TellsWhatWasReplaced()
     {
         ConcurrentMap<string, int> map = new();
-        List<MapChange<string, int>> changes = new();
+        List<MapChange<string, int>> changes = [];
         map.Changed += changes.Add;
 
         map.Set("hp", 10);

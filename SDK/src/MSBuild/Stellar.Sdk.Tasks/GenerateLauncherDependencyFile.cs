@@ -33,7 +33,7 @@ public sealed class GenerateLauncherDependencyFile
     /// <summary>
     /// Gets or sets the assemblies the launcher starts with: the files, with an optional <c>Version</c> metadata.
     /// </summary>
-    public ITaskItem[] Assemblies { get; set; } = Array.Empty<ITaskItem>();
+    public ITaskItem[] Assemblies { get; set; } = [];
 
     /// <summary>Gets or sets the file to write.</summary>
     [Required]
@@ -42,13 +42,15 @@ public sealed class GenerateLauncherDependencyFile
     /// <inheritdoc/>
     protected override void Run()
     {
-        List<LauncherAssembly> assemblies = Assemblies
-            .Select(item => new LauncherAssembly(
-                item.GetMetadata("Filename"),
-                string.IsNullOrEmpty(item.GetMetadata("Version")) ? "1.0.0" : item.GetMetadata("Version")))
-            .GroupBy(assembly => assembly.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.First())
-            .ToList();
+        List<LauncherAssembly> assemblies =
+        [
+            .. Assemblies
+                .Select(item => new LauncherAssembly(
+                    item.GetMetadata("Filename"),
+                    string.IsNullOrEmpty(item.GetMetadata("Version")) ? "1.0.0" : item.GetMetadata("Version")))
+                .GroupBy(assembly => assembly.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+        ];
 
         FileWriter.WriteAllText(OutputFile, LauncherDependencyFile.Render(TargetFrameworkMoniker,
             new LauncherAssembly(Launcher, string.IsNullOrEmpty(LauncherVersion) ? "1.0.0" : LauncherVersion),

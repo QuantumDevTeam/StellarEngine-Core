@@ -65,7 +65,7 @@ public sealed class MainLoops
         {
             lock (_gate)
             {
-                return _loops.ToList();
+                return [.. _loops];
             }
         }
     }
@@ -176,7 +176,7 @@ public sealed class MainLoops
             foreach (MainLoop loop in _loops)
                 if (!loop.IsPrimary)
                     loop.RequestStop();
-            threads = _threads.Values.ToList();
+            threads = [.. _threads.Values];
             _threads.Clear();
         }
 

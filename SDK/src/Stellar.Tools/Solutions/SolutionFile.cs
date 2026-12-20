@@ -73,8 +73,11 @@ public static class SolutionFile
         text.Append("VisualStudioVersion = 17.0.31903.59\r\n");
         text.Append("MinimumVisualStudioVersion = 10.0.40219.1\r\n");
 
-        List<string> folders = projects.Select(project => project.Folder).OfType<string>()
-            .Distinct(StringComparer.Ordinal).ToList();
+        List<string> folders =
+        [
+            .. projects.Select(project => project.Folder).OfType<string>()
+                .Distinct(StringComparer.Ordinal)
+        ];
         Dictionary<SolutionProject, string> ids =
             projects.ToDictionary(project => project, project => IdOf(directory, project));
         Dictionary<string, string> byPath = projects.ToDictionary(project => Path.GetFullPath(project.Path),
@@ -88,10 +91,13 @@ public static class SolutionFile
             text.Append(
                 $"Project(\"{type}\") = \"{name}\", \"{Relative(directory, project.Path)}\", \"{ids[project]}\"\r\n");
 
-            List<string> dependencies = (project.DependsOn ?? [])
+            List<string> dependencies =
+            [
+                .. (project.DependsOn ?? [])
                 // ReSharper disable once CanSimplifyDictionaryTryGetValueWithGetValueOrDefault
                 .Select(path => byPath.TryGetValue(Path.GetFullPath(path), out string? id) ? id : null)
-                .OfType<string>().ToList();
+                .OfType<string>()
+            ];
             if (dependencies.Count > 0)
             {
                 text.Append("\tProjectSection(ProjectDependencies) = postProject\r\n");

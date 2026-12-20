@@ -42,7 +42,7 @@ public sealed class RunCommand
     {
         string directory = Environment.CurrentDirectory;
         RunPlan plan = RunPlanner.Plan(directory, settings.Target, settings.Configuration,
-            context.Remaining.Raw.ToList(),
+            [.. context.Remaining.Raw],
             settings.NoBuild);
 
         AnsiConsole.MarkupLine(

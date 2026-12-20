@@ -64,12 +64,14 @@ public sealed class MarkRepository
     /// <returns>The marks.</returns>
     public IReadOnlyList<Mark> ScanFiles()
     {
-        return Split(Git(Root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"))
-            .Where(MarkScanner.Knows)
-            .Distinct()
-            .Where(file => File.Exists(Path.Combine(Root, file)))
-            .SelectMany(file => MarkScanner.Scan(file, File.ReadAllText(Path.Combine(Root, file))))
-            .ToList();
+        return
+        [
+            .. Split(Git(Root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"))
+                .Where(MarkScanner.Knows)
+                .Distinct()
+                .Where(file => File.Exists(Path.Combine(Root, file)))
+                .SelectMany(file => MarkScanner.Scan(file, File.ReadAllText(Path.Combine(Root, file))))
+        ];
     }
 
     /// <summary>
@@ -78,10 +80,12 @@ public sealed class MarkRepository
     /// <returns>The marks, the old ones of the changed files too.</returns>
     public IReadOnlyList<Mark> ScanStaged()
     {
-        return Split(Git(Root, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT", "--no-ext-diff"))
-            .Where(MarkScanner.Knows)
-            .SelectMany(file => MarkScanner.Scan(file, Git(Root, "show", ":" + file)))
-            .ToList();
+        return
+        [
+            .. Split(Git(Root, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT", "--no-ext-diff"))
+                .Where(MarkScanner.Knows)
+                .SelectMany(file => MarkScanner.Scan(file, Git(Root, "show", ":" + file)))
+        ];
     }
 
     /// <summary>
@@ -92,11 +96,13 @@ public sealed class MarkRepository
     public IReadOnlyList<Mark> ScanRevision(string revision)
     {
         string commit = Git(Root, "rev-parse", "--verify", "--end-of-options", revision + "^{commit}").Trim();
-        return Split(Git(Root, "ls-tree", "-r", "-z", "--name-only", "--full-tree", commit))
-            .Where(MarkScanner.Knows)
-            .Where(new HashSet<string>(FilesWithMarks(commit), StringComparer.Ordinal).Contains)
-            .SelectMany(file => MarkScanner.Scan(file, Git(Root, "show", commit + ":" + file)))
-            .ToList();
+        return
+        [
+            .. Split(Git(Root, "ls-tree", "-r", "-z", "--name-only", "--full-tree", commit))
+                .Where(MarkScanner.Knows)
+                .Where(new HashSet<string>(FilesWithMarks(commit), StringComparer.Ordinal).Contains)
+                .SelectMany(file => MarkScanner.Scan(file, Git(Root, "show", commit + ":" + file)))
+        ];
     }
 
     /// <summary>
@@ -129,7 +135,7 @@ public sealed class MarkRepository
 #endif
         }
 
-        return paths.Values.ToList();
+        return [.. paths.Values];
     }
 
     /// <summary>
@@ -139,8 +145,11 @@ public sealed class MarkRepository
     public IReadOnlyList<string> RemoveHooks()
     {
         string hooks = HooksDirectory();
-        List<string> removed = HookNames.Select(name => Path.Combine(hooks, name))
-            .Where(path => File.Exists(path) && IsOurs(path)).ToList();
+        List<string> removed =
+        [
+            .. HookNames.Select(name => Path.Combine(hooks, name))
+                .Where(path => File.Exists(path) && IsOurs(path))
+        ];
         removed.ForEach(File.Delete);
         return removed;
     }

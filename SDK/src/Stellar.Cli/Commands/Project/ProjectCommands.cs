@@ -144,9 +144,11 @@ public sealed class ProjectInfoCommand
         StellarSolution.Find(directory)?.File.Run?.Profiles.TryGetValue(plan.Name, out profile);
         IReadOnlyDictionary<string, string> properties = profile?.Properties ?? new Dictionary<string, string>();
 
-        return plan.Projects
-            .Select(path => (Path.GetDirectoryName(Path.GetFullPath(path))!, properties))
-            .ToList();
+        return
+        [
+            .. plan.Projects
+                .Select(path => (Path.GetDirectoryName(Path.GetFullPath(path))!, properties))
+        ];
     }
 
     /// <summary>

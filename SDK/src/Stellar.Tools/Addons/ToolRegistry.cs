@@ -74,7 +74,7 @@ public sealed class ToolRegistryFile
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>Gets or sets the tools.</summary>
-    public List<RegisteredTool> Tools { get; set; } = new();
+    public List<RegisteredTool> Tools { get; set; } = [];
 }
 
 /// <summary>

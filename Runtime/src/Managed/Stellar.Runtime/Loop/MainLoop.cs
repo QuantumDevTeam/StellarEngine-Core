@@ -33,10 +33,12 @@ public sealed class MainLoop
     private static readonly FramePhase[] Phases = Enum.GetValues<FramePhase>();
 
     // What a profiler sees of a loop: its frames, their phases, timers and posted work, and two counters a frame
-    private static readonly ProfilerMarker[] PhaseMarkers = Phases
-        .Select(phase => new ProfilerMarker($"Loop.{phase}",
-            phase <= FramePhase.PostUpdate ? ProfilerCategory.Update : ProfilerCategory.Render))
-        .ToArray();
+    private static readonly ProfilerMarker[] PhaseMarkers =
+    [
+        .. Phases
+            .Select(phase => new ProfilerMarker($"Loop.{phase}",
+                phase <= FramePhase.PostUpdate ? ProfilerCategory.Update : ProfilerCategory.Render))
+    ];
 
     private static readonly ProfilerMarker TimersMarker = new("Loop.Timers", ProfilerCategory.Loop);
     private static readonly ProfilerMarker PostedMarker = new("Loop.Posted", ProfilerCategory.Jobs);
@@ -297,7 +299,7 @@ public sealed class MainLoop
     {
         lock (_gate)
         {
-            _attached = _attached.Where(attached => !ReferenceEquals(attached, loop)).ToArray();
+            _attached = [.. _attached.Where(attached => !ReferenceEquals(attached, loop))];
         }
     }
 

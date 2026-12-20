@@ -49,13 +49,13 @@ public sealed class UninstallOptions
 public sealed class UninstallReport
 {
     /// <summary>Gets the orchestra versions the installation was registered for.</summary>
-    public List<string> Unregistered { get; } = new();
+    public List<string> Unregistered { get; } = [];
 
     /// <summary>Gets the files and folders removed.</summary>
-    public List<string> Removed { get; } = new();
+    public List<string> Removed { get; } = [];
 
     /// <summary>Gets what was kept, with the reason.</summary>
-    public List<string> Kept { get; } = new();
+    public List<string> Kept { get; } = [];
 }
 
 /// <summary>
@@ -197,9 +197,11 @@ public static class EngineUninstaller
             return;
 
         // On a dry run nothing was removed yet: a folder counts as empty if all it holds would go
-        List<string> remaining = Directory.EnumerateFileSystemEntries(directory)
-            .Where(entry => !options.DryRun || !report.Removed.Contains(entry, PathComparer))
-            .ToList();
+        List<string> remaining =
+        [
+            .. Directory.EnumerateFileSystemEntries(directory)
+                .Where(entry => !options.DryRun || !report.Removed.Contains(entry, PathComparer))
+        ];
         if (remaining.Count != 0)
         {
             Keep(directory, $"holds {remaining.Count} item(s) that are not the installer's", report, logger);

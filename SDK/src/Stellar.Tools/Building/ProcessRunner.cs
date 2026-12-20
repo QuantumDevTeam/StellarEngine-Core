@@ -68,7 +68,7 @@ public sealed class ProcessRunner
 
     private static string Quote(string argument)
     {
-        return argument.Length != 0 && argument.IndexOfAny(new[] { ' ', '\t', '"' }) < 0
+        return argument.Length != 0 && argument.IndexOfAny([' ', '\t', '"']) < 0
             ? argument
             : "\"" + argument.Replace("\"", "\\\"") + "\"";
     }

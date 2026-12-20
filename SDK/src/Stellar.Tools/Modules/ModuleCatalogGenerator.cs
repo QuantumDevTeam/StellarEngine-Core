@@ -33,7 +33,7 @@ public static class ModuleCatalogGenerator
         string origin = "'stellar modules sync' from the module descriptors and manifests/engine.manifest.json"
     )
     {
-        List<ResolvedModule> sorted = modules.OrderBy(module => module.Id, System.StringComparer.Ordinal).ToList();
+        List<ResolvedModule> sorted = [.. modules.OrderBy(module => module.Id, System.StringComparer.Ordinal)];
         var project = new XElement("Project");
         var items = new XElement("ItemGroup");
 

@@ -221,7 +221,7 @@ public sealed unsafe class NativeList<T>
     /// <returns>A new array.</returns>
     public T[] ToArray()
     {
-        return AsSpan().ToArray();
+        return [.. AsSpan()];
     }
 
     /// <summary>

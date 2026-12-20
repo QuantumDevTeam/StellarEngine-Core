@@ -138,7 +138,7 @@ internal sealed class Participants
     private readonly object _gate = new();
     private readonly List<Participant> _items = [];
     private readonly List<(IQuant Quant, Participant? Added)> _pending = [];
-    private Participant[][] _phases = Enumerable.Range(0, PhaseCount).Select(_ => Array.Empty<Participant>()).ToArray();
+    private Participant[][] _phases = [.. Enumerable.Range(0, PhaseCount).Select(_ => Array.Empty<Participant>())];
     private volatile bool _hasPending;
     private long _sequence;
 
@@ -210,7 +210,7 @@ internal sealed class Participants
 
             Participant[][] phases = new Participant[PhaseCount][];
             for (int phase = 0; phase < PhaseCount; phase++)
-                phases[phase] = _items.Where(item => item.TakesPartIn((FramePhase)phase)).ToArray();
+                phases[phase] = [.. _items.Where(item => item.TakesPartIn((FramePhase)phase))];
             _phases = phases;
         }
     }

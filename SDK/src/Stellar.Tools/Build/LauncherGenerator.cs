@@ -48,15 +48,15 @@ public static class LauncherGenerator
     /// <returns>The C# source code.</returns>
     public static string Generate(LauncherInfo info)
     {
-        List<(string Name, string Value)> attributes = new()
-        {
+        List<(string Name, string Value)> attributes =
+        [
             ("AssemblyTitle", info.Title),
             ("AssemblyCompany", info.Company),
             ("AssemblyProduct", info.Product),
             ("AssemblyCopyright", info.Copyright),
             ("AssemblyFileVersion", info.FileVersion),
             ("AssemblyInformationalVersion", info.InformationalVersion)
-        };
+        ];
 
         var builder = new StringBuilder();
         builder.AppendLine("//------------------------------------------------------------------------------");

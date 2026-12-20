@@ -78,8 +78,8 @@ public sealed class ProjectScaffolder
     /// </summary>
     public IReadOnlyList<ProjectTemplateInfo> DescribeTemplates()
     {
-        List<ProjectTemplateInfo> templates = new();
-        List<ProjectTemplateInfo> aliases = new();
+        List<ProjectTemplateInfo> templates = [];
+        List<ProjectTemplateInfo> aliases = [];
 
         foreach (string name in ListTemplates())
         {
@@ -90,7 +90,7 @@ public sealed class ProjectScaffolder
                 aliases.Add(new ProjectTemplateInfo(alias.Key, null, alias.Value, []));
         }
 
-        return templates.Concat(aliases.OrderBy(alias => alias.Name, StringComparer.Ordinal)).ToList();
+        return [.. templates, .. aliases.OrderBy(alias => alias.Name, StringComparer.Ordinal)];
     }
 
     /// <summary>
@@ -195,8 +195,11 @@ public sealed class ProjectScaffolder
             return;
         }
 
-        List<SolutionProject> projects = Directory.GetFiles(projectDirectory, "*.csproj")
-            .Select(path => new SolutionProject(path)).ToList();
+        List<SolutionProject> projects =
+        [
+            .. Directory.GetFiles(projectDirectory, "*.csproj")
+                .Select(path => new SolutionProject(path))
+        ];
         new SolutionGenerator(installation.Root, references ?? new MSBuildProjectReferenceReader(), _logger)
             .Generate(Path.Combine(outputDirectory, projectName + SolutionFile.Extension), projects);
 
@@ -312,9 +315,11 @@ public sealed class ProjectScaffolder
         if (manifest.ModuleTemplate is not { } fallback)
             return [];
 
-        return new[] { fallback }
-            .Concat(TemplateRenderer.List(ModuleTemplatesDirectory).Where(module => module != fallback))
-            .ToList();
+        return
+        [
+            fallback,
+            .. TemplateRenderer.List(ModuleTemplatesDirectory).Where(module => module != fallback)
+        ];
     }
 
     // The files of the project go up into the output directory; the files of a solution go away

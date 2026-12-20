@@ -273,7 +273,7 @@ public class ConcurrentMap<TKey, TValue>
         View? view = _view;
         if (view is not null && view.Version == version) return view;
 
-        view = new View(version, _items.ToArray());
+        view = new View(version, [.. _items]);
         _view = view;
         return view;
     }

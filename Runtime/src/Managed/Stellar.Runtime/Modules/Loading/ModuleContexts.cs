@@ -62,7 +62,7 @@ public sealed class ModuleContexts
         {
             lock (_gate)
             {
-                return _contexts.Values.ToList();
+                return [.. _contexts.Values];
             }
         }
     }
@@ -135,7 +135,7 @@ public sealed class ModuleContexts
 
         lock (_gate)
         {
-            contexts = _contexts.Values.Where(context => context.IsCollectible).ToList();
+            contexts = [.. _contexts.Values.Where(context => context.IsCollectible)];
             foreach (ModuleLoadContext context in contexts) _contexts.Remove(context.ModuleId);
         }
 

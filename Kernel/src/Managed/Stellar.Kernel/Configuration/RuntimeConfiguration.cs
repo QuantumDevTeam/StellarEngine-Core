@@ -70,5 +70,5 @@ public class RuntimeConfiguration
     /// <summary>
     /// Gets or sets an array of configuration components that provide module-specific settings.
     /// </summary>
-    public ConfigurationComponent[] Components { get; set; } = Array.Empty<ConfigurationComponent>();
+    public ConfigurationComponent[] Components { get; set; } = [];
 }

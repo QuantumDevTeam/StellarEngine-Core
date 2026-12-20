@@ -27,7 +27,7 @@ public static class RegistryTypes
         ArgumentNullException.ThrowIfNull(type);
         return Marked.GetOrAdd(type, static type =>
         {
-            List<Type> classes = new();
+            List<Type> classes = [];
             for (Type? current = type; current is not null; current = current.BaseType)
                 if (IsMarked(current))
                     classes.Add(current);

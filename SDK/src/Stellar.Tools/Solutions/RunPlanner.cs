@@ -87,7 +87,7 @@ public static class RunPlanner
 
         IReadOnlyList<string> projects = ProjectsIn(solution.Directory);
         IReadOnlyList<string> natives = noBuild ? [] : NativeProjectsIn(solution.Directory);
-        List<string> executables = projects.Where(IsExecutable).ToList();
+        List<string> executables = [.. projects.Where(IsExecutable)];
         Dictionary<string, RunProfile> profiles = solution.File.Run?.Profiles ??
                                                   new Dictionary<string, RunProfile>(StringComparer.OrdinalIgnoreCase);
         string? name = target ?? solution.File.Run?.Default;
@@ -107,7 +107,7 @@ public static class RunPlanner
                 profile.Projects.Count > 0 ? profile.Projects : profile.Project is { } one ? [one] : [];
             if (entries.Count == 0) throw new ToolException($"The profile {name} names no project");
 
-            return WithNatives(Make(name, entries.Select(entry => Resolve(solution, projects, entry)).ToList(), profile,
+            return WithNatives(Make(name, [.. entries.Select(entry => Resolve(solution, projects, entry))], profile,
                 configuration, arguments, noBuild), natives);
         }
 
@@ -133,22 +133,24 @@ public static class RunPlanner
     )
     {
         string chosen = configuration ?? profile.Configuration ?? "Debug";
-        List<string> properties = profile.Properties.Select(pair => $"-p:{pair.Key}={pair.Value}").ToList();
-        List<string> application = profile.Arguments.Concat(arguments).ToList();
+        List<string> properties = [.. profile.Properties.Select(pair => $"-p:{pair.Key}={pair.Value}")];
+        List<string> application = [.. profile.Arguments, .. arguments];
         bool buildFirst = projects.Count > 1 && !noBuild;
 
         List<IReadOnlyList<string>> builds = buildFirst
-            ? projects.Select(project => (IReadOnlyList<string>)["build", project, "-c", chosen, .. properties])
-                .ToList()
+            ? [.. projects.Select(project => (IReadOnlyList<string>)["build", project, "-c", chosen, .. properties])]
             : [];
 
-        List<IReadOnlyList<string>> runs = projects.Select(project =>
-        {
-            List<string> command = ["run", "--project", project, "-c", chosen, .. properties];
-            if (noBuild || buildFirst) command.Add("--no-build");
-            if (application.Count > 0) command.AddRange(["--", .. application]);
-            return (IReadOnlyList<string>)command;
-        }).ToList();
+        List<IReadOnlyList<string>> runs =
+        [
+            .. projects.Select(project =>
+            {
+                List<string> command = ["run", "--project", project, "-c", chosen, .. properties];
+                if (noBuild || buildFirst) command.Add("--no-build");
+                if (application.Count > 0) command.AddRange(["--", .. application]);
+                return (IReadOnlyList<string>)command;
+            })
+        ];
 
         return new RunPlan
         {
@@ -181,9 +183,11 @@ public static class RunPlanner
     public static IReadOnlyList<string> NativeProjectsIn(string directory)
     {
         // A separator sorts first, so src/Native/... comes before src/NativeInterop/...
-        return FilesIn(directory, "*.vcxproj")
-            .OrderBy(path => path.Replace(Path.DirectorySeparatorChar, '\u0001'), StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return
+        [
+            .. FilesIn(directory, "*.vcxproj")
+                .OrderBy(path => path.Replace(Path.DirectorySeparatorChar, '\u0001'), StringComparer.OrdinalIgnoreCase)
+        ];
     }
 
     /// <summary>
@@ -210,11 +214,14 @@ public static class RunPlanner
             Configuration = plan.Configuration,
             Environment = plan.Environment,
             MSBuild = msbuild,
-            NativeBuilds = natives.Select(project => (IReadOnlyList<string>)
+            NativeBuilds =
             [
-                project, "-restore", $"-p:Configuration={plan.Configuration}", "-p:Platform=x64", "-m", "-nologo",
-                "-v:minimal"
-            ]).ToList(),
+                .. natives.Select(project => (IReadOnlyList<string>)
+                [
+                    project, "-restore", $"-p:Configuration={plan.Configuration}", "-p:Platform=x64", "-m", "-nologo",
+                    "-v:minimal"
+                ])
+            ],
             Builds = plan.Builds,
             Runs = plan.Runs
         };
@@ -222,7 +229,7 @@ public static class RunPlanner
 
     private static IReadOnlyList<string> FilesIn(string directory, string pattern)
     {
-        List<string> found = new();
+        List<string> found = [];
         Stack<string> pending = new([directory]);
         while (pending.Count > 0)
         {
@@ -233,7 +240,7 @@ public static class RunPlanner
                     pending.Push(child);
         }
 
-        return found.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
+        return [.. found.OrderBy(path => path, StringComparer.OrdinalIgnoreCase)];
     }
 
     private static string ProjectAbove(string directory)
@@ -254,9 +261,11 @@ public static class RunPlanner
 
     private static string Choices(IReadOnlyDictionary<string, RunProfile> profiles, IReadOnlyList<string> executables)
     {
-        List<string> names = profiles.Keys.Select(profile => $"{profile} (profile)")
-            .Concat(executables.Select(NameOf).Where(name => !profiles.ContainsKey(name)))
-            .ToList();
+        List<string> names =
+        [
+            .. profiles.Keys.Select(profile => $"{profile} (profile)"),
+            .. executables.Select(NameOf).Where(name => !profiles.ContainsKey(name))
+        ];
         return names.Count == 0 ? "the solution has no executable project" : string.Join(", ", names);
     }
 
@@ -291,8 +300,8 @@ public static class RunExecutor
             if (code != 0) return code;
         }
 
-        List<Process> processes = plan.Runs.Select(run => Start(run, plan.Environment, workingDirectory)).ToList();
-        List<int> codes = processes.Select(process => process.WaitAndGet()).ToList();
+        List<Process> processes = [.. plan.Runs.Select(run => Start(run, plan.Environment, workingDirectory))];
+        List<int> codes = [.. processes.Select(process => process.WaitAndGet())];
         return codes.FirstOrDefault(code => code != 0);
     }
 

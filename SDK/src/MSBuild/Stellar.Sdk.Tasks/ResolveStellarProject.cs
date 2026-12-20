@@ -68,18 +68,24 @@ public sealed class ResolveStellarProject
         ResolvedProjectFiles files = ProjectFileResolver.Resolve(project);
 
         EntryPoint = project.ResolveEntryPoint(AssemblyName);
-        Dependencies = project.Dependencies.ToArray();
+        Dependencies = [.. project.Dependencies];
 
-        ExternalAssets = files.ExternalAssets
-            .Select(ToExternalItem)
-            .ToArray();
+        ExternalAssets =
+        [
+            .. files.ExternalAssets
+                .Select(ToExternalItem)
+        ];
 
-        EmbeddedAssets = files.EmbeddedAssets
-            .Select(file => ToEmbeddedItem(project, file))
-            .ToArray();
+        EmbeddedAssets =
+        [
+            .. files.EmbeddedAssets
+                .Select(file => ToEmbeddedItem(project, file))
+        ];
 
-        LocalizationFiles = files.LocalizationFiles
-            .Select(localization => ToExternalItem(localization.File))
-            .ToArray();
+        LocalizationFiles =
+        [
+            .. files.LocalizationFiles
+                .Select(localization => ToExternalItem(localization.File))
+        ];
     }
 }

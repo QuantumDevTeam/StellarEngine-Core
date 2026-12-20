@@ -154,7 +154,7 @@ public sealed class CoreEngine
         public IRegistry<IDataContainer> DataContainers => Of<IDataContainer>();
 
         /// <summary>Gets the registries made so far.</summary>
-        public IReadOnlyCollection<IRegistry> All => _registries.Values.ToArray();
+        public IReadOnlyCollection<IRegistry> All => [.. _registries.Values];
 
         /// <summary>Gets the registry of a type.</summary>
         /// <typeparam name="T">The type: a base class or a contract.</typeparam>
@@ -193,7 +193,7 @@ public sealed class CoreEngine
 
         private IUntypedRegistry[] Route(Type item, Type? home)
         {
-            List<IUntypedRegistry> route = new();
+            List<IUntypedRegistry> route = [];
             if (home is not null) route.Add((IUntypedRegistry)Of(home));
             foreach (Type type in RegistryTypes.MarkedIn(item))
                 if (type != home)

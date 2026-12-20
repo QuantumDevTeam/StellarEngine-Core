@@ -45,18 +45,20 @@ internal static class OptionFiller
 
     public static IReadOnlyList<OptionInfo> Describe(OptionSet set)
     {
-        return Options(set.GetType())
-            .Select(option =>
-            {
-                object? fallback = option.Property.GetValue(set);
-                IReadOnlyList<OptionInfo> inner = option.Kind == OptionKind.Section
-                    ? Describe((OptionSet?)fallback ??
-                               (OptionSet)Activator.CreateInstance(option.Property.PropertyType)!)
-                    : [];
-                return new OptionInfo(option.Name, option.Kind, option.Property.PropertyType, fallback,
-                    option.Description, inner);
-            })
-            .ToArray();
+        return
+        [
+            .. Options(set.GetType())
+                .Select(option =>
+                {
+                    object? fallback = option.Property.GetValue(set);
+                    IReadOnlyList<OptionInfo> inner = option.Kind == OptionKind.Section
+                        ? Describe((OptionSet?)fallback ??
+                                   (OptionSet)Activator.CreateInstance(option.Property.PropertyType)!)
+                        : [];
+                    return new OptionInfo(option.Name, option.Kind, option.Property.PropertyType, fallback,
+                        option.Description, inner);
+                })
+        ];
     }
 
     private static void FillSection(

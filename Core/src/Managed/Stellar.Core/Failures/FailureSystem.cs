@@ -34,7 +34,7 @@ public sealed class FailureSystem
 
     private readonly Func<ILogger?> _logger;
     private readonly Func<IEngineControl?> _control;
-    private readonly ConcurrentList<Subscription> _handlers = new();
+    private readonly ConcurrentList<Subscription> _handlers = [];
     private readonly Catalog<FailureLevel, FailureReaction> _reactions = new();
     private readonly Catalog<(FailureKind Kind, FailureLevel Level), FailureReaction> _kindReactions = new();
 

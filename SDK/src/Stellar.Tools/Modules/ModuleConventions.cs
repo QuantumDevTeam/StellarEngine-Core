@@ -24,7 +24,7 @@ public static class ModuleConventions
     /// The folders native projects are taken from, in build order.
     /// </summary>
     public static readonly string[] NativeDirectories =
-        { Path.Combine("src", "Native"), Path.Combine("src", "NativeInterop") };
+        [Path.Combine("src", "Native"), Path.Combine("src", "NativeInterop")];
 
     /// <summary>
     /// The folder test projects are taken from.
@@ -47,12 +47,12 @@ public static class ModuleConventions
     /// <returns>The path relative to the folder, or <c>null</c> if the module has no managed project.</returns>
     public static string? FindManagedProject(string directory, string id)
     {
-        string[] candidates = new[]
-        {
+        string[] candidates =
+        [
             Path.Combine("src", "Managed", id, id + ".csproj"),
             Path.Combine("src", id, id + ".csproj"),
             id + ".csproj"
-        };
+        ];
 
         return candidates.FirstOrDefault(candidate => File.Exists(Path.Combine(directory, candidate)));
     }
@@ -64,9 +64,11 @@ public static class ModuleConventions
     /// <returns>The paths relative to the folder, in build order.</returns>
     public static string[] FindNativeProjects(string directory)
     {
-        return NativeDirectories
-            .SelectMany(folder => FindProjects(directory, folder, "*.vcxproj"))
-            .ToArray();
+        return
+        [
+            .. NativeDirectories
+                .SelectMany(folder => FindProjects(directory, folder, "*.vcxproj"))
+        ];
     }
 
     /// <summary>
@@ -104,23 +106,28 @@ public static class ModuleConventions
     /// <returns>The paths relative to the folder.</returns>
     public static string[] FindTestProjects(string directory)
     {
-        return FindProjects(directory, TestsDirectory, "*.csproj")
-            .Concat(FindProjects(directory, TestsDirectory, "*.vcxproj"))
-            .ToArray();
+        return
+        [
+            .. FindProjects(directory, TestsDirectory, "*.csproj"),
+            .. FindProjects(directory, TestsDirectory, "*.vcxproj")
+        ];
     }
 
     private static string[] FindProjects(string directory, string folder, string pattern)
     {
         string root = Path.Combine(directory, folder);
         if (!Directory.Exists(root))
-            return Array.Empty<string>();
+            return [];
 
-        return Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories)
-            .Where(path => !IsBuildOutput(path))
-            .Select(path =>
-                path.Substring(directory.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-            .OrderBy(path => path, StringComparer.Ordinal)
-            .ToArray();
+        return
+        [
+            .. Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories)
+                .Where(path => !IsBuildOutput(path))
+                .Select(path =>
+                    path.Substring(directory.Length)
+                        .TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+                .OrderBy(path => path, StringComparer.Ordinal)
+        ];
     }
 
     private static bool IsBuildOutput(string path)

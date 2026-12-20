@@ -91,7 +91,7 @@ public sealed class HostEntryPoint(RuntimeConfiguration configuration)
             {
                 lock (_items)
                 {
-                    return _items.Keys.ToArray();
+                    return [.. _items.Keys];
                 }
             }
         }
@@ -102,7 +102,7 @@ public sealed class HostEntryPoint(RuntimeConfiguration configuration)
             {
                 lock (_items)
                 {
-                    return _items.Values.ToArray();
+                    return [.. _items.Values];
                 }
             }
         }

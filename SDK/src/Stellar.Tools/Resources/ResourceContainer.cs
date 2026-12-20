@@ -40,10 +40,9 @@ public readonly record struct FourCC
     /// <inheritdoc/>
     public override string ToString()
     {
-        return new string(new[]
-        {
+        return new string([
             (char)(Value & 0xFF), (char)((Value >> 8) & 0xFF), (char)((Value >> 16) & 0xFF), (char)(Value >> 24)
-        });
+        ]);
     }
 }
 
@@ -153,7 +152,7 @@ public static class ResourceContainer
         if (HeaderSize + (ulong)count * TableEntrySize > length)
             throw new InvalidDataException("The chunk table is outside the container");
 
-        List<(FourCC Tag, ulong Offset, ulong Size)> table = new();
+        List<(FourCC Tag, ulong Offset, ulong Size)> table = [];
         for (uint index = 0u; index < count; index++)
         {
             var tag = new FourCC(reader.ReadUInt32());

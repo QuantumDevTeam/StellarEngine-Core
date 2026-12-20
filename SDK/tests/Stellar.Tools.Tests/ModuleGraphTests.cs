@@ -30,14 +30,16 @@ public class ModuleGraphTests
     [Fact]
     public void Analyze_IsDeterministic_RegardlessOfManifestOrder()
     {
-        ModuleDescriptor[] modules = new[]
-            { Module("B", ModuleLevel.HighLevel), Module("A", ModuleLevel.HighLevel), Module("C", ModuleLevel.Core) };
+        ModuleDescriptor[] modules =
+        [
+            Module("B", ModuleLevel.HighLevel), Module("A", ModuleLevel.HighLevel), Module("C", ModuleLevel.Core)
+        ];
 
         IEnumerable<string> forward = ModuleGraph.Analyze(modules).LoadOrder.Select(module => module.Id);
         IEnumerable<string> backward = ModuleGraph.Analyze(((IEnumerable<ModuleDescriptor>)modules).Reverse()).LoadOrder
             .Select(module => module.Id);
 
-        string[] expectation = forward as string[] ?? forward.ToArray();
+        string[] expectation = forward as string[] ?? [.. forward];
         expectation.Should().Equal("C", "A", "B");
         backward.Should().Equal(expectation);
     }

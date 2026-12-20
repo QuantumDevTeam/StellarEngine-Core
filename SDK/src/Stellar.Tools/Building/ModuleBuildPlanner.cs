@@ -80,7 +80,7 @@ public static class ModuleBuildPlanner
             AddWithDependencies(id);
         }
 
-        List<BuildStep> steps = new();
+        List<BuildStep> steps = [];
 
         // Modules outside the root find it this way. Forward slashes: a trailing backslash would escape the quote
         string root = $"-p:StellarRoot={installation.Root.Replace('\\', '/').TrimEnd('/')}/";

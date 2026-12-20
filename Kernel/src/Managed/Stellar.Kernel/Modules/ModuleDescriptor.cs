@@ -80,7 +80,7 @@ public sealed class ModuleDescriptor
     /// Gets or sets the identifiers of the modules this module depends on. <c>Stellar.Kernel</c> and
     /// <c>Stellar.Core</c> are implicit.
     /// </summary>
-    public string[] Dependencies { get; set; } = Array.Empty<string>();
+    public string[] Dependencies { get; set; } = [];
 
     /// <inheritdoc/>
     public override string ToString()

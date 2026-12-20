@@ -30,10 +30,10 @@ public class LocalizationComponent
     /// <summary>
     /// Gets or sets the array of supported cultures.
     /// </summary>
-    public string[] SupportedCultures { get; set; } = Array.Empty<string>();
+    public string[] SupportedCultures { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the array of localization index files.
     /// </summary>
-    public LocalizationIndexData[] LocalizationIndexFiles { get; set; } = Array.Empty<LocalizationIndexData>();
+    public LocalizationIndexData[] LocalizationIndexFiles { get; set; } = [];
 }

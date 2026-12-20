@@ -130,10 +130,13 @@ public sealed class StellarSolution
     public string Sync(SolutionGenerator generator)
     {
         IReadOnlyList<string> natives = RunPlanner.NativeProjectsIn(Directory);
-        List<SolutionProject> projects = RunPlanner.ProjectsIn(Directory)
-            .Select(path => new SolutionProject(path, DependsOn: NativesOfModule(path, natives)))
-            .Concat(natives.Select(path => new SolutionProject(path)))
-            .ToList();
+        List<SolutionProject> projects =
+        [
+            .. RunPlanner.ProjectsIn(Directory)
+                .Select(path => new SolutionProject(path, DependsOn: NativesOfModule(path, natives))),
+
+            .. natives.Select(path => new SolutionProject(path))
+        ];
         if (projects.Count == 0) throw new ToolException($"No project in {Directory}");
 
         string path = Path.Combine(Directory, Name + SolutionFile.Extension);
@@ -152,7 +155,7 @@ public sealed class StellarSolution
                 continue;
 
             string prefix = current.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            return natives.Where(native => native.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
+            return [.. natives.Where(native => native.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))];
         }
 
         return [];

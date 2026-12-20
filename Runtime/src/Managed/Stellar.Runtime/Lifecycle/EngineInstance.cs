@@ -45,7 +45,7 @@ public sealed class EngineInstance
     /// <summary>
     /// Gets the engines of the process that are not disposed.
     /// </summary>
-    public static IReadOnlyCollection<IEngineInstance> All => Running.Values.ToList();
+    public static IReadOnlyCollection<IEngineInstance> All => [.. Running.Values];
 
     /// <inheritdoc/>
     public string Name { get; }

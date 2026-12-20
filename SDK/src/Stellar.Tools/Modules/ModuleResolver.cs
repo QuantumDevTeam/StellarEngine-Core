@@ -48,8 +48,8 @@ public static class ModuleResolver
     /// <returns>The modules and the problems.</returns>
     public static ModuleResolution Resolve(StellarInstallation installation, EngineManifest manifest)
     {
-        List<string> errors = new();
-        List<string> warnings = new();
+        List<string> errors = [];
+        List<string> warnings = [];
         Dictionary<string, (ModuleDescriptor Descriptor, string Directory, ModuleSource Source)> found =
             new(StringComparer
                 .Ordinal);
@@ -94,8 +94,8 @@ public static class ModuleResolver
             TryAdd(file, ModuleSource.External);
         }
 
-        List<ResolvedModule> modules = new();
-        List<string> disabled = new();
+        List<ResolvedModule> modules = [];
+        List<string> disabled = [];
 
         foreach (string id in found.Keys.Union(overrides.Keys).OrderBy(id => id, StringComparer.Ordinal))
         {
@@ -147,8 +147,11 @@ public static class ModuleResolver
             foreach (string dependency in module.Descriptor.Dependencies.Where(CoreModules.Contains))
                 warnings.Add($"{module.Id}: {dependency} is implicit, it need not be listed in Dependencies");
 
-            module.Descriptor.Dependencies = module.Descriptor.Dependencies
-                .Where(dependency => !CoreModules.Contains(dependency)).ToArray();
+            module.Descriptor.Dependencies =
+            [
+                .. module.Descriptor.Dependencies
+                    .Where(dependency => !CoreModules.Contains(dependency))
+            ];
 
             if (module.Directory is not null && module.ProjectPath is null && module.NativeProjectPaths.Length == 0)
                 warnings.Add($"{module.Id}: no managed and no native project found in {module.Directory}");

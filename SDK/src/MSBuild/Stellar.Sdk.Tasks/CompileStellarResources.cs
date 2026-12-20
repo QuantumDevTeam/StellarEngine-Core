@@ -60,14 +60,16 @@ public sealed class CompileStellarResources
                                                $"Removed -  {result.Removed}, " +
                                                $"Compiled - {result.Compiled}");
 
-        CompiledResources = result.Outputs
-            .Select(output =>
-            {
-                var item = new TaskItem(output);
-                item.SetMetadata("Link", Path.Combine("Resources", output.Substring(outputRoot.Length + 1)));
-                item.SetMetadata("CopyToOutputDirectory", "PreserveNewest");
-                return (ITaskItem)item;
-            })
-            .ToArray();
+        CompiledResources =
+        [
+            .. result.Outputs
+                .Select(output =>
+                {
+                    var item = new TaskItem(output);
+                    item.SetMetadata("Link", Path.Combine("Resources", output.Substring(outputRoot.Length + 1)));
+                    item.SetMetadata("CopyToOutputDirectory", "PreserveNewest");
+                    return (ITaskItem)item;
+                })
+        ];
     }
 }

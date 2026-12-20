@@ -15,7 +15,7 @@ public class MarkTests
 
     private static string[] Names(string file, string text)
     {
-        return MarkScanner.Scan(file, text).Select(mark => $"{mark.Line}:{mark.Name}").ToArray();
+        return [.. MarkScanner.Scan(file, text).Select(mark => $"{mark.Line}:{mark.Name}")];
     }
 
     [Fact]

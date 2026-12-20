@@ -13,7 +13,7 @@ namespace Stellar.Core.Settings.Sources;
 public sealed class LayeredSource(IReadOnlyList<ISettingsSource> layers)
     : ISettingsSource
 {
-    private readonly ISettingsSource[] _layers = layers.ToArray();
+    private readonly ISettingsSource[] _layers = [.. layers];
 
     /// <inheritdoc />
     public bool TryGetValue(string name, out string text)
@@ -29,10 +29,13 @@ public sealed class LayeredSource(IReadOnlyList<ISettingsSource> layers)
     /// <inheritdoc />
     public ISettingsSource? GetSection(string name)
     {
-        ISettingsSource[] sections = _layers
-            .Select(layer => layer.GetSection(name))
-            .Where(section => section is not null)
-            .ToArray()!;
+        // OfType leaves the layers without the section out: it skips null
+        ISettingsSource[] sections =
+        [
+            .. _layers
+                .Select(layer => layer.GetSection(name))
+                .OfType<ISettingsSource>()
+        ];
 
         return sections.Length switch
         {

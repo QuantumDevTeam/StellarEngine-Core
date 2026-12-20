@@ -60,9 +60,12 @@ public static class ModuleRemover
             throw new ToolException($"The installation has no module {id}");
 
         ModuleResolution resolution = ModuleResolver.Resolve(installation, manifest);
-        List<string> dependents = resolution.Modules
-            .Where(module => module.Id != id && module.Descriptor.Dependencies.Contains(id))
-            .Select(module => module.Id).ToList();
+        List<string> dependents =
+        [
+            .. resolution.Modules
+                .Where(module => module.Id != id && module.Descriptor.Dependencies.Contains(id))
+                .Select(module => module.Id)
+        ];
         if (dependents.Count > 0)
             throw new ToolException($"{id} cannot go: {string.Join(", ", dependents)} depend on it");
 
@@ -78,27 +81,34 @@ public static class ModuleRemover
 
         List<string?> projects = directory is null || !Directory.Exists(directory)
             ? []
-            : Directory.EnumerateFiles(directory, "*.*proj", SearchOption.AllDirectories)
-                .Where(file => file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
-                               || file.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase))
-                .Select(Path.GetFileNameWithoutExtension)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            :
+            [
+                .. Directory.EnumerateFiles(directory, "*.*proj", SearchOption.AllDirectories)
+                    .Where(file => file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
+                                   || file.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase))
+                    .Select(Path.GetFileNameWithoutExtension)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+            ];
 
         // A managed project builds into <name>-<wrapper> next to the engine, a native one into <name>
-        List<string> output = new[] { installation.ArtifactsBin, installation.ArtifactsObj }
-            .Where(Directory.Exists)
-            .SelectMany(root => Directory.EnumerateDirectories(root))
-            .Where(folder => projects.Any(project =>
-                string.Equals(Path.GetFileName(folder), project, StringComparison.OrdinalIgnoreCase)
-                || Path.GetFileName(folder).StartsWith(project + "-", StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(folder => folder, StringComparer.Ordinal)
-            .ToList();
+        List<string> output =
+        [
+            .. new[] { installation.ArtifactsBin, installation.ArtifactsObj }
+                .Where(Directory.Exists)
+                .SelectMany(root => Directory.EnumerateDirectories(root))
+                .Where(folder => projects.Any(project =>
+                    string.Equals(Path.GetFileName(folder), project, StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(folder).StartsWith(project + "-", StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(folder => folder, StringComparer.Ordinal)
+        ];
 
         List<string> packages = Directory.Exists(installation.Packages)
-            ? Directory.EnumerateFiles(installation.Packages, id + ".*.nupkg")
-                .Where(file => char.IsDigit(Path.GetFileName(file)[id.Length + 1]))
-                .OrderBy(file => file, StringComparer.Ordinal).ToList()
+            ?
+            [
+                .. Directory.EnumerateFiles(installation.Packages, id + ".*.nupkg")
+                    .Where(file => char.IsDigit(Path.GetFileName(file)[id.Length + 1]))
+                    .OrderBy(file => file, StringComparer.Ordinal)
+            ]
             : [];
 
         return new ModuleRemoval(id, directory, deletesFolder, output, packages);
@@ -115,7 +125,7 @@ public static class ModuleRemover
         EngineManifest manifest = EngineManifestStore.Load(installation.EngineManifest);
         if (manifest.Modules.Any(module => module.Id == removal.Id))
         {
-            manifest.Modules = manifest.Modules.Where(module => module.Id != removal.Id).ToArray();
+            manifest.Modules = [.. manifest.Modules.Where(module => module.Id != removal.Id)];
             EngineManifestStore.Save(installation.EngineManifest, manifest);
             logger.Info($"{removal.Id}: its entry of the manifest is gone");
         }

@@ -57,11 +57,13 @@ public static class ToolLibrary
         Type[] types;
         try
         {
-            types = new Context(path).LoadFromAssemblyPath(path).GetExportedTypes()
-                .Where(type => typeof(ITool).IsAssignableFrom(type)
-                               && type is { IsAbstract: false, IsInterface: false }
-                               && type.GetConstructor(Type.EmptyTypes) is not null)
-                .ToArray();
+            types =
+            [
+                .. new Context(path).LoadFromAssemblyPath(path).GetExportedTypes()
+                    .Where(type => typeof(ITool).IsAssignableFrom(type)
+                                   && type is { IsAbstract: false, IsInterface: false }
+                                   && type.GetConstructor(Type.EmptyTypes) is not null)
+            ];
         }
         catch (Exception exception) when (exception is IOException or BadImageFormatException
                                               or TypeLoadException or ReflectionTypeLoadException)

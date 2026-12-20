@@ -16,7 +16,7 @@ internal sealed class RecordingSession(ProfilerDetail detail = ProfilerDetail.Fr
         {
             lock (_events)
             {
-                return _events.ToArray();
+                return [.. _events];
             }
         }
     }

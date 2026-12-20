@@ -36,5 +36,5 @@ public sealed class EngineManifest
     /// <summary>
     /// Gets or sets the changes this installation makes to its modules, one entry per module.
     /// </summary>
-    public ModuleOverride[] Modules { get; set; } = Array.Empty<ModuleOverride>();
+    public ModuleOverride[] Modules { get; set; } = [];
 }

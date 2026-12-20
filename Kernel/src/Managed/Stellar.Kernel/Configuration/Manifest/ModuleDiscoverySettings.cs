@@ -15,7 +15,7 @@ public sealed class ModuleDiscoverySettings
     /// <summary>
     /// Gets or sets the folders searched, relative to the root of the installation or absolute.
     /// </summary>
-    public string[] Directories { get; set; } = { "modules" };
+    public string[] Directories { get; set; } = ["modules"];
 
     /// <summary>
     /// Gets or sets how deep below a folder of <see cref="Directories"/> a module may sit: 1 is

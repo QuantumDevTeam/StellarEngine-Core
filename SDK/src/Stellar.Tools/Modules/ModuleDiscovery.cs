@@ -35,12 +35,12 @@ public static class ModuleDiscovery
     /// <returns>The descriptor files, sorted.</returns>
     public static IReadOnlyList<string> Discover(IEnumerable<string> directories, int depth)
     {
-        List<string> found = new();
+        List<string> found = [];
 
         foreach (string directory in directories.Where(Directory.Exists))
             Search(directory, depth, found);
 
-        return found.Distinct().OrderBy(path => path, System.StringComparer.Ordinal).ToList();
+        return [.. found.Distinct().OrderBy(path => path, System.StringComparer.Ordinal)];
     }
 
     private static void Search(string directory, int depth, List<string> found)

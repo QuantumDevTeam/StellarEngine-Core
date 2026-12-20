@@ -55,11 +55,13 @@ public sealed class MSBuildProjectReferenceReader
         string json = output.Substring(Math.Max(0, output.IndexOf('{')));
         if (JObject.Parse(json)["Items"]?["ProjectReference"] is not JArray references) return [];
 
-        return references
-            .Select(reference => reference["FullPath"]?.ToString() ?? reference["Identity"]?.ToString())
-            .OfType<string>()
-            .Select(path => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(projectPath)!, path)))
-            .ToList();
+        return
+        [
+            .. references
+                .Select(reference => reference["FullPath"]?.ToString() ?? reference["Identity"]?.ToString())
+                .OfType<string>()
+                .Select(path => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(projectPath)!, path)))
+        ];
     }
 }
 
@@ -94,7 +96,7 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
     /// <returns>The projects written, the engine with them.</returns>
     public IReadOnlyList<SolutionProject> Generate(string solutionPath, IReadOnlyList<SolutionProject> projects)
     {
-        List<SolutionProject> all = new(projects);
+        List<SolutionProject> all = [.. projects];
         HashSet<string> known = new(projects.Select(project => Normalize(project.Path)),
             StringComparer.OrdinalIgnoreCase);
         Queue<string> pending = new(projects.Where(project => !project.IsNative).Select(project => project.Path));

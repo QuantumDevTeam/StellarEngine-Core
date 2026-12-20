@@ -16,12 +16,13 @@ namespace Stellar.Sdk.Analyzers.Tests;
 internal static class AnalyzerHarness
 {
     private static readonly ImmutableArray<MetadataReference> Runtime =
-        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+    [
+        .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator)
         .Where(path =>
             Path.GetFileName(path) is "System.Runtime.dll" or "System.Private.CoreLib.dll" or "netstandard.dll")
         .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
-        .ToImmutableArray();
+    ];
 
     /// <summary>
     /// Builds an assembly the way the SDK stamps a module.
@@ -60,7 +61,7 @@ internal static class AnalyzerHarness
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         var options = new AnalyzerOptions(
-            additionalFiles.Select(file => (AdditionalText)new InMemoryText(file.Path, file.Text)).ToImmutableArray(),
+            [.. additionalFiles.Select(file => (AdditionalText)new InMemoryText(file.Path, file.Text))],
             new GlobalOptionsProvider(properties.ToDictionary(pair => "build_property." + pair.Key,
                 pair => pair.Value)));
 
