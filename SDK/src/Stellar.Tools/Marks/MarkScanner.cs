@@ -20,50 +20,33 @@ public sealed record Mark(string File, int Line, string Name, string Text);
 /// </summary>
 /// <remarks>
 /// It knows comments, not languages: what looks like the start of a comment inside a string counts as one, so a mark
-/// may be found where there is none, but is never missed. Files of other kinds have no comments and no marks.
+/// may be found where there is none, but is never missed. Files of other extensions are not searched.
 /// </remarks>
-public static class MarkScanner
+public sealed class MarkScanner
 {
-    private sealed class Style
-    {
-        public Style(string? line, string? open, string? close, params string[] extensions)
-        {
-            Line = line;
-            Open = open;
-            Close = close;
-            Extensions = extensions;
-        }
-
-        public string? Line { get; }
-        public string? Open { get; }
-        public string? Close { get; }
-        public string[] Extensions { get; }
-    }
-
     private static readonly Regex Pattern = new("#<([A-Z][A-Z0-9_-]*)>", RegexOptions.CultureInvariant);
 
-    private static readonly Style[] Styles =
-    [
-        new("//", "/*", "*/", ".cs", ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl", ".ixx", ".hlsl",
-            ".hlsli", ".glsl", ".vert", ".frag", ".comp", ".js", ".ts", ".css", ".rc"),
-        new("#", "<#", "#>", ".ps1", ".psm1", ".psd1"),
-        new("#", null, null, ".yml", ".yaml", ".sh", ".py", ".toml", ".editorconfig", ".gitignore", ".gitattributes"),
-        new(null, "<!--", "-->", ".xml", ".csproj", ".vcxproj", ".props", ".targets", ".filters", ".config", ".md",
-            ".html", ".xaml", ".axaml", ".svg", ".resx")
-    ];
+    private readonly Dictionary<string, CommentStyle> _byExtension = new(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly Dictionary<string, Style> ByExtension =
-        Styles.SelectMany(style => style.Extensions.Select(extension => (extension, style)))
-            .ToDictionary(pair => pair.extension, pair => pair.style, StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Creates a scanner.
+    /// </summary>
+    /// <param name="styles">The files to search. A later one wins if two name the same extension.</param>
+    public MarkScanner(IEnumerable<CommentStyle> styles)
+    {
+        foreach (CommentStyle style in styles)
+        foreach (string extension in style.Extensions)
+            _byExtension[extension] = style;
+    }
 
     /// <summary>
     /// Whether a file may hold marks.
     /// </summary>
     /// <param name="file">The file.</param>
-    /// <returns><c>true</c> if its comments are known.</returns>
-    public static bool Knows(string file)
+    /// <returns><c>true</c> if its extension is known.</returns>
+    public bool Knows(string file)
     {
-        return ByExtension.ContainsKey(Path.GetExtension(file));
+        return _byExtension.ContainsKey(Path.GetExtension(file));
     }
 
     /// <summary>
@@ -72,10 +55,10 @@ public static class MarkScanner
     /// <param name="file">The file the text is of: its extension tells the comments.</param>
     /// <param name="text">The text.</param>
     /// <returns>The marks, in order.</returns>
-    public static IReadOnlyList<Mark> Scan(string file, string text)
+    public IReadOnlyList<Mark> Scan(string file, string text)
     {
         List<Mark> marks = [];
-        if (!ByExtension.TryGetValue(Path.GetExtension(file), out Style? style)) return marks;
+        if (!_byExtension.TryGetValue(Path.GetExtension(file), out CommentStyle? style)) return marks;
 
         bool inBlock = false;
         int number = 0;
@@ -92,8 +75,10 @@ public static class MarkScanner
         return marks;
     }
 
-    private static List<(int Start, int End)> Comments(string line, Style style, ref bool inBlock)
+    private static List<(int Start, int End)> Comments(string line, CommentStyle style, ref bool inBlock)
     {
+        if (style.Line is null && style.Open is null) return [(0, line.Length)];
+
         List<(int Start, int End)> ranges = [];
         int position = 0;
 

@@ -53,10 +53,14 @@ public sealed class MarkKind
 }
 
 /// <summary>
-/// The kinds of marks: those of the engine (<c>Shared/Marks/marks.json</c>) and those of the machine
-/// (<c>config/marks.json</c>, never committed), which win.
+/// What every <c>marks.json</c> says together: the kinds of marks, the files to search and the repositories of
+/// <c>--all</c>.
 /// </summary>
-/// <remarks>A mark of a kind nobody knows is stopped at every stage: a typing error, or a kind of another machine.</remarks>
+/// <remarks>
+/// The files add up, the last one wins: <c>Shared/Marks/marks.json</c> of the engine, then of the repository, then
+/// <c>config/marks.json</c> of the engine and of the repository, which belong to the machine and are never committed.
+/// A mark of a kind nobody knows is stopped at every stage: a typing error, or a kind of another machine.
+/// </remarks>
 public sealed class MarkCatalog
 {
     /// <summary>
@@ -68,25 +72,89 @@ public sealed class MarkCatalog
 
     private readonly Dictionary<string, MarkKind> _kinds = new(StringComparer.Ordinal);
 
+    private readonly List<CommentStyle> _styles = [];
+
+    private readonly List<string> _repositories = [];
+
     /// <summary>
     /// Gets the kinds, by name.
     /// </summary>
     public IReadOnlyDictionary<string, MarkKind> Kinds => _kinds;
 
     /// <summary>
-    /// Reads the kinds of an installation.
+    /// Gets the repositories <c>--all</c> takes besides the core: full paths, <c>*</c> at the end is every repository
+    /// of the folder.
     /// </summary>
-    /// <param name="root">The root of the installation.</param>
-    /// <returns>The kinds.</returns>
-    /// <exception cref="ToolException">Thrown if there is no file of the engine, or a file is malformed.</exception>
-    public static MarkCatalog Load(string root)
+    public IReadOnlyList<string> Repositories => _repositories;
+
+    /// <summary>
+    /// Creates the scanner of the files the catalog names.
+    /// </summary>
+    /// <returns>The scanner.</returns>
+    public MarkScanner CreateScanner()
+    {
+        return new MarkScanner(_styles);
+    }
+
+    private static string SharedFile(string root)
+    {
+        return Path.Combine(root, "Shared", "Marks", FileName);
+    }
+
+    private void Add(string root, string path)
+    {
+        var file = StellarJson.Read<MarkFile>(path);
+
+        if (file.Mode == MarkFileMode.Replace)
+        {
+            _kinds.Clear();
+            _styles.Clear();
+            _repositories.Clear();
+        }
+
+        foreach (KeyValuePair<string, MarkKind> pair in file.Marks)
+        {
+            if (!Name.IsMatch(pair.Key))
+                throw new ToolException(
+                    $"'{pair.Key}' in {path} is not the name of a mark: capital letters, digits, '-' and '_'");
+            _kinds[pair.Key] = pair.Value;
+        }
+
+        foreach (CommentStyle style in file.Files)
+        {
+            // An empty text would be found everywhere
+            if (style.Line == "" || style.Open == "" || style.Close == "" || style.Open is null != style.Close is null)
+                throw new ToolException($"A comment in {path} needs both 'Open' and 'Close', and no empty text");
+            if (style.Extensions.Length == 0 || style.Extensions.Any(extension => !extension.StartsWith(".")))
+                throw new ToolException($"'Files' in {path} needs 'Extensions', each with its dot: \".cs\"");
+            _styles.Add(style);
+        }
+
+        _repositories.AddRange(file.Repositories.Select(repository => Path.Combine(root, repository)));
+    }
+
+    /// <summary>
+    /// Reads what the files of some roots say together.
+    /// </summary>
+    /// <param name="roots">The roots, the engine first: <see cref="FindRoots"/>.</param>
+    /// <returns>The catalog.</returns>
+    /// <exception cref="ToolException">Thrown if a root has no shared file, a file is malformed, or none names the
+    /// files to search.</exception>
+    public static MarkCatalog Load(IReadOnlyList<string> roots)
     {
         var catalog = new MarkCatalog();
-        catalog.Add(Path.Combine(root, "Shared", "Marks", FileName));
+        foreach (string root in roots) catalog.Add(root, SharedFile(root));
 
-        string own = Path.Combine(root, "config", FileName);
-        if (File.Exists(own)) catalog.Add(own);
-        return catalog;
+        // Those of the machine last: a repository cannot take the kinds of the machine away
+        foreach (string root in roots)
+        {
+            string own = Path.Combine(root, "config", FileName);
+            if (File.Exists(own)) catalog.Add(root, own);
+        }
+
+        return catalog._styles.Count > 0
+            ? catalog
+            : throw new ToolException($"No {FileName} names the files to search ('Files'): no mark would be found");
     }
 
     /// <summary>
@@ -101,26 +169,34 @@ public sealed class MarkCatalog
     /// <returns>The values, by placeholder name; none if the installation has no marks.</returns>
     public static IReadOnlyDictionary<string, string> TemplateValues(string root)
     {
-        string path = Path.Combine(root, "Shared", "Marks", FileName);
+        string path = SharedFile(root);
         if (!File.Exists(path)) return new Dictionary<string, string>();
 
         var catalog = new MarkCatalog();
-        catalog.Add(path);
+        catalog.Add(root, path);
         return catalog._kinds.Keys.ToDictionary(name => "Mark." + name, name => name, StringComparer.Ordinal);
     }
 
     /// <summary>
-    /// Finds the root of the installation a directory lies in.
+    /// Finds the roots whose files count for a directory: every folder above it with a <c>Shared/Marks/marks.json</c>,
+    /// and the installation.
     /// </summary>
     /// <param name="directory">The directory.</param>
-    /// <returns>The root, or <c>null</c>.</returns>
-    public static string? FindRoot(string directory)
+    /// <param name="installation">The root of the installation, for a repository that does not lie in it.</param>
+    /// <returns>The roots, the engine first; none if there are none.</returns>
+    public static IReadOnlyList<string> FindRoots(string directory, string? installation = null)
     {
+        List<string> roots = [];
         for (var current = new DirectoryInfo(directory); current is not null; current = current.Parent)
-            if (File.Exists(Path.Combine(current.FullName, "Shared", "Marks", FileName)))
-                return current.FullName;
+            if (File.Exists(SharedFile(current.FullName)))
+                roots.Insert(0, current.FullName);
 
-        return null;
+        if (installation is not null
+            && File.Exists(SharedFile(installation))
+            && !roots.Contains(installation, StringComparer.OrdinalIgnoreCase))
+            roots.Insert(0, installation);
+
+        return roots;
     }
 
     /// <summary>
@@ -133,21 +209,5 @@ public sealed class MarkCatalog
     {
         if (!_kinds.TryGetValue(name, out MarkKind? kind)) return true;
         return kind.Level == MarkLevel.Commit || (kind.Level == MarkLevel.Release && stage == MarkStage.Release);
-    }
-
-    private void Add(string path)
-    {
-        foreach (KeyValuePair<string, MarkKind> pair in StellarJson.Read<MarkFile>(path).Marks)
-        {
-            if (!Name.IsMatch(pair.Key))
-                throw new ToolException(
-                    $"'{pair.Key}' in {path} is not the name of a mark: capital letters, digits, '-' and '_'");
-            _kinds[pair.Key] = pair.Value;
-        }
-    }
-
-    private sealed class MarkFile
-    {
-        public Dictionary<string, MarkKind> Marks { get; set; } = new();
     }
 }

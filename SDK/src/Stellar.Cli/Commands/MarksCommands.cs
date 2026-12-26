@@ -20,19 +20,38 @@ public class MarksSettings
     public string? Path { get; set; }
 
     [CommandOption("-a|--all")]
-    [Description("The core and every module and tool of the installation, not one repository")]
+    [Description("The core and every repository named in marks.json, not one repository")]
     public bool All { get; set; }
 
     internal string Directory => System.IO.Path.GetFullPath(Path ?? Environment.CurrentDirectory);
 
-    // The kinds lie in the core, above the repository or in the registered installation
-    internal string Root => MarkCatalog.FindRoot(Directory)
-                            ?? StellarInstallation.TryLocate(Directory, InstallationRegistry.ForCurrentUser())?.Root
-                            ?? throw new ToolException(
-                                $"No installation for {Directory}: the kinds of marks are not known");
+    private static IReadOnlyList<string> Roots(string directory)
+    {
+        IReadOnlyList<string> roots = MarkCatalog.FindRoots(directory,
+            StellarInstallation.TryLocate(directory, InstallationRegistry.ForCurrentUser())?.Root);
+        return roots.Count > 0
+            ? roots
+            : throw new ToolException($"No installation for {directory}: the kinds of marks are not known");
+    }
 
-    internal IReadOnlyList<MarkRepository> Repositories =>
-        All ? MarkRepository.OpenAll(Root) : [MarkRepository.Open(Directory)];
+    internal static MarkCatalog Catalog(string directory)
+    {
+        return MarkCatalog.Load(Roots(directory));
+    }
+
+    internal IReadOnlyList<MarkRepository> Repositories
+    {
+        get
+        {
+            if (!All) return [MarkRepository.Open(Directory)];
+
+            // The core the directory lies in, even when another one is registered
+            string core = MarkCatalog.FindRoots(Directory)
+                              .FirstOrDefault(root => new StellarInstallation(root).HasCoreSources)
+                          ?? Roots(Directory)[0];
+            return MarkRepository.OpenAll(core, MarkCatalog.Load([core]).Repositories);
+        }
+    }
 }
 
 /// <summary>
@@ -70,15 +89,16 @@ public sealed class CheckMarksCommand
 {
     public override int Execute(CommandContext context, CheckMarksSettings settings)
     {
-        MarkCatalog catalog = MarkCatalog.Load(settings.Root);
         int stopped = 0;
         int total = 0;
 
         foreach (MarkRepository repository in settings.Repositories)
         {
-            IReadOnlyList<Mark> marks = settings.Staged ? repository.ScanStaged()
-                : settings.Revision is { } revision ? repository.ScanRevision(revision)
-                : repository.ScanFiles();
+            MarkCatalog catalog = MarksSettings.Catalog(repository.Root);
+            MarkScanner scanner = catalog.CreateScanner();
+            IReadOnlyList<Mark> marks = settings.Staged ? repository.ScanStaged(scanner)
+                : settings.Revision is { } revision ? repository.ScanRevision(scanner, revision)
+                : repository.ScanFiles(scanner);
             total += marks.Count;
 
             foreach (Mark mark in marks.Where(mark => catalog.Stops(mark.Name, settings.Stage)))
@@ -110,16 +130,22 @@ public sealed class ListMarksCommand
 {
     public override int Execute(CommandContext context, MarksSettings settings)
     {
-        MarkCatalog catalog = MarkCatalog.Load(settings.Root);
-        ILookup<string, string> marks = settings.Repositories
-            .SelectMany(repository => repository.ScanFiles()
-                .Select(mark => (mark.Name, Place: $"{Path.Combine(repository.Root, mark.File)}:{mark.Line}")))
-            .ToLookup(mark => mark.Name, mark => mark.Place);
+        Dictionary<string, MarkKind> kinds = new(StringComparer.Ordinal);
+        List<(string Name, string Place)> found = [];
+        foreach (MarkRepository repository in settings.Repositories)
+        {
+            MarkCatalog catalog = MarksSettings.Catalog(repository.Root);
+            foreach (KeyValuePair<string, MarkKind> pair in catalog.Kinds) kinds.TryAdd(pair.Key, pair.Value);
+            found.AddRange(repository.ScanFiles(catalog.CreateScanner())
+                .Select(mark => (mark.Name, $"{Path.Combine(repository.Root, mark.File)}:{mark.Line}")));
+        }
 
-        foreach (string name in catalog.Kinds.Keys.Union(marks.Select(group => group.Key))
+        ILookup<string, string> marks = found.ToLookup(mark => mark.Name, mark => mark.Place);
+
+        foreach (string name in kinds.Keys.Union(marks.Select(group => group.Key))
                      .OrderBy(name => name, StringComparer.Ordinal))
         {
-            string about = catalog.Kinds.TryGetValue(name, out MarkKind? kind)
+            string about = kinds.TryGetValue(name, out MarkKind? kind)
                 ? $"{kind.Level}: {kind.Description}"
                 : "unknown";
             Console.WriteLine($"{name} ({marks[name].Count()}) {about}");
@@ -138,9 +164,9 @@ public sealed class InstallMarksCommand
 {
     public override int Execute(CommandContext context, MarksSettings settings)
     {
-        MarkCatalog.Load(settings.Root);
         foreach (MarkRepository repository in settings.Repositories)
         {
+            MarksSettings.Catalog(repository.Root);
             repository.InstallHooks();
             Console.WriteLine($"Checks the marks: {repository.Root}");
         }
