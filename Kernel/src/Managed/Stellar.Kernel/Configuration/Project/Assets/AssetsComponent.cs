@@ -1,5 +1,3 @@
-using System;
-
 namespace Stellar.Kernel.Configuration.Project.Assets;
 
 /// <summary>

@@ -1,5 +1,3 @@
-using System;
-
 namespace Stellar.Kernel.Modules;
 
 /// <summary>

@@ -1,4 +1,3 @@
-using Stellar.Kernel.Configuration.Manifest;
 using Stellar.Kernel.Modules;
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
@@ -52,7 +51,7 @@ public class SolutionModulesTests
         using var directory = new TempDirectory();
         directory.Write("game/Game.stellar.solution", """{ "Modules": ["../shared/Lib"] }""");
         Module(directory, "shared/Lib", "Lib");
-        StellarSolution solution = StellarSolution.Find(Path.Combine(directory.Path, "game"))!;
+        var solution = StellarSolution.Find(Path.Combine(directory.Path, "game"))!;
 
         SolutionModules.Resolve(solution, Installed).Select(module => module.Id).Should().Equal("Lib");
     }
@@ -115,7 +114,7 @@ public class SolutionModulesTests
         StellarInstallation installation = FakeCore.Installed(directory);
         directory.Write("game/Game.stellar.solution", "{}");
         Module(directory, "game/GameLib", "GameLib");
-        StellarSolution solution = StellarSolution.Find(Path.Combine(directory.Path, "game"))!;
+        var solution = StellarSolution.Find(Path.Combine(directory.Path, "game"))!;
         string catalog = SolutionModules.CatalogPath(solution.Directory);
 
         SolutionModules.Sync(solution, installation, NullToolLogger.Instance);

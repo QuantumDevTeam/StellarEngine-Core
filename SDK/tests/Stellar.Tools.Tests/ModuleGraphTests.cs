@@ -1,6 +1,5 @@
 using Stellar.Kernel.Configuration.Manifest;
 using Stellar.Kernel.Modules;
-using Stellar.Tools.Environment;
 using Stellar.Tools.Manifests;
 using Stellar.Tools.Modules;
 
