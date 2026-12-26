@@ -19,7 +19,7 @@ stellar modules build --tests --pack
 
 | Step | What happens |
 |---|---|
-| `modules new` | Renders `Shared/Templates/Modules/<template>` into `modules/<Id>/`, with its documentation (`Docs/`, `prometheus.json`, `docfx.json`, the docs workflow, a placeholder icon in `Branding/`), and syncs. On a module that exists it adds only the files of the template it is missing, and keeps the others |
+| `modules new` | Renders `Shared/Templates/Modules/<template>` into `modules/<Id>/`, with its documentation (`Docs/`, `prometheus.json`, `docfx.json`, the docs workflow, a placeholder icon in `Branding/`) and the code style (`.editorconfig`), and syncs. On a module that exists it adds only the files of the template it is missing, and keeps the others |
 | `modules sync` | Finds the modules, applies the manifest, checks the rules, writes the catalog |
 | `modules build` | For each module in load order, with the dependencies of the selected ones: native projects (MSBuild of Visual Studio), the managed project, the package (`--pack`), the tests (`--tests`) |
 | `modules list` | The modules in load order, where each came from, how it is linked |
