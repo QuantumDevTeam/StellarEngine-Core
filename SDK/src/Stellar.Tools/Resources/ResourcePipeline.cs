@@ -64,7 +64,9 @@ public sealed class ResourcePipeline
     private Dictionary<string, CacheEntry> LoadCache(string path)
     {
         if (!File.Exists(path))
+        {
             return new Dictionary<string, CacheEntry>(StringComparer.Ordinal);
+        }
 
         try
         {
@@ -106,15 +108,17 @@ public sealed class ResourcePipeline
     }
 
     private static int RemoveStale(
-        Dictionary<string, CacheEntry> previous, Dictionary<string, CacheEntry> current, string outputDirectory
-    )
+        Dictionary<string, CacheEntry> previous, Dictionary<string, CacheEntry> current, string outputDirectory)
     {
         int removed = 0;
 
         foreach (string relativePath in previous.Keys.Where(path => !current.ContainsKey(path)))
         {
             string stale = Path.Combine(outputDirectory, relativePath + ResourceContainer.Extension);
-            if (!File.Exists(stale)) continue;
+            if (!File.Exists(stale))
+            {
+                continue;
+            }
 
             File.Delete(stale);
             removed++;
@@ -153,8 +157,9 @@ public sealed class ResourcePipeline
             current[source.RelativePath] = entry;
             outputs.Add(outputPath);
 
-            if (previous.TryGetValue(source.RelativePath, out CacheEntry? cached) && cached.Matches(entry) &&
-                File.Exists(outputPath))
+            if (previous.TryGetValue(source.RelativePath, out CacheEntry? cached)
+                && cached.Matches(entry)
+                && File.Exists(outputPath))
             {
                 upToDate++;
                 continue;

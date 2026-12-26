@@ -47,7 +47,10 @@ public sealed class EngineStartTests
         {
             Services = services
         };
-        foreach (LoadedModule module in modules) context.Modules.Add(module);
+        foreach (LoadedModule module in modules)
+        {
+            context.Modules.Add(module);
+        }
 
         await new EngineStartStage().StartAsync(context);
     }

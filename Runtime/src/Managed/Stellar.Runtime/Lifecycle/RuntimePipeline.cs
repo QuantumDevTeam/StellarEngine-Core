@@ -30,7 +30,10 @@ public sealed class RuntimePipeline(IReadOnlyList<IRuntimeStage> stages)
 
         foreach (IRuntimeStage stage in Stages)
         {
-            if (context.Control.IsStopRequested) break;
+            if (context.Control.IsStopRequested)
+            {
+                break;
+            }
 
             context.Log.Step($"Start: {stage.Name}");
             entered.Push(stage);
@@ -43,7 +46,10 @@ public sealed class RuntimePipeline(IReadOnlyList<IRuntimeStage> stages)
                     () => stage.StartAsync(context), $"the stage {stage.Name}");
             }
 
-            if (failure is null) continue;
+            if (failure is null)
+            {
+                continue;
+            }
 
             failed = stage;
             context.Control.RequestStop(failure);

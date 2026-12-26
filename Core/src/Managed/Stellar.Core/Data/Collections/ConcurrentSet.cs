@@ -30,8 +30,12 @@ public sealed class ConcurrentSet<T>
         _items = new ConcurrentDictionary<T, byte>(Comparer);
         _snapshot = new SnapshotCache<T>(() => [.. _items.Keys]);
         if (items is not null)
+        {
             foreach (T item in items)
+            {
                 _items.TryAdd(item, 0);
+            }
+        }
     }
 
     /// <summary>
@@ -59,7 +63,10 @@ public sealed class ConcurrentSet<T>
     /// <returns><c>true</c> if it was not there.</returns>
     public bool Add(T item)
     {
-        if (!_items.TryAdd(item, 0)) return false;
+        if (!_items.TryAdd(item, 0))
+        {
+            return false;
+        }
 
         _snapshot.Invalidate();
         Changed?.Invoke(new CollectionChange<T>(ChangeKind.Added, item));
@@ -76,8 +83,13 @@ public sealed class ConcurrentSet<T>
         ArgumentNullException.ThrowIfNull(items);
         int added = 0;
         foreach (T item in items)
+        {
             if (Add(item))
+            {
                 added++;
+            }
+        }
+
         return added;
     }
 
@@ -88,7 +100,10 @@ public sealed class ConcurrentSet<T>
     /// <returns><c>true</c> if it was there.</returns>
     public bool Remove(T item)
     {
-        if (!_items.TryRemove(item, out _)) return false;
+        if (!_items.TryRemove(item, out _))
+        {
+            return false;
+        }
 
         _snapshot.Invalidate();
         Changed?.Invoke(new CollectionChange<T>(ChangeKind.Removed, item));
@@ -100,7 +115,10 @@ public sealed class ConcurrentSet<T>
     /// </summary>
     public void Clear()
     {
-        if (_items.IsEmpty) return;
+        if (_items.IsEmpty)
+        {
+            return;
+        }
 
         _items.Clear();
         _snapshot.Invalidate();
@@ -136,7 +154,7 @@ public sealed class ConcurrentSet<T>
     public ConcurrentSet<T> Intersect(IEnumerable<T> other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        HashSet<T> others = other.ToHashSet(Comparer);
+        var others = other.ToHashSet(Comparer);
         return new ConcurrentSet<T>(Snapshot.Where(others.Contains), Comparer);
     }
 
@@ -148,7 +166,7 @@ public sealed class ConcurrentSet<T>
     public ConcurrentSet<T> Except(IEnumerable<T> other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        HashSet<T> others = other.ToHashSet(Comparer);
+        var others = other.ToHashSet(Comparer);
         return new ConcurrentSet<T>(Snapshot.Where(item => !others.Contains(item)), Comparer);
     }
 

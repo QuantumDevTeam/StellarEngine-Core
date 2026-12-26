@@ -88,12 +88,13 @@ public static class EngineUninstaller
     /// <exception cref="ToolException">Thrown if the directory is not a checkout of StellarEngine-Core.</exception>
     public static UninstallReport Uninstall(
         StellarInstallation installation, IToolLogger logger,
-        UninstallOptions options
-    )
+        UninstallOptions options)
     {
         if (!installation.HasCoreSources)
+        {
             throw new ToolException(
                 $"{installation.Root} is not a checkout of StellarEngine-Core: there is no installation to remove");
+        }
 
         var report = new UninstallReport();
         string verb = options.DryRun ? "Would remove" : "Removed";
@@ -102,29 +103,39 @@ public static class EngineUninstaller
         if (options.Registry is { } registry)
         {
             if (options.DryRun)
+            {
                 report.Unregistered.AddRange(registry.List()
                     .Where(entry => SamePath(entry.Root, installation.Root))
                     .Select(entry => entry.OrchesterVersion));
+            }
             else
+            {
                 report.Unregistered.AddRange(registry.Unregister(installation));
+            }
 
             foreach (string version in report.Unregistered)
+            {
                 logger.Info(
                     $"{(options.DryRun ? "Would unregister" : "Unregistered")} orchestra {version} from {registry.File}");
+            }
         }
 
         // 2. The packages of this installation in the NuGet cache, before packages/ is gone
         if (options.PackageCache is { } cache && Directory.Exists(installation.Packages))
+        {
             foreach (string package in Directory.GetFiles(installation.Packages, "*.nupkg"))
             {
                 Match match = PackageFileName.Match(Path.GetFileName(package));
                 if (!match.Success)
+                {
                     continue;
+                }
 
                 string cached = Path.Combine(cache, match.Groups["id"].Value.ToLowerInvariant(),
                     match.Groups["version"].Value.ToLowerInvariant());
                 Remove(cached, options, report, logger, verb);
             }
+        }
 
         // 3. Generated: always
         Remove(installation.Packages, options, report, logger, verb);
@@ -134,10 +145,14 @@ public static class EngineUninstaller
         // 4. Made from the template: while unchanged
         string template = Path.Combine(installation.Templates, EngineInstaller.TemplateName);
         if (Directory.Exists(template))
+        {
             foreach (KeyValuePair<string, string> pair in Templates.TemplateRenderer.Preview(template,
                          installation.Root,
                          new Dictionary<string, string> { ["OrchesterVersion"] = StellarVersions.Orchester }))
+            {
                 RemoveIfUnchanged(pair.Key, pair.Value, options, report, logger, verb);
+            }
+        }
 
         // 5. The manifest: while it is the one the installer created
         if (File.Exists(installation.EngineManifest))
@@ -151,9 +166,13 @@ public static class EngineUninstaller
         if (options.IncludeArtifacts)
         {
             if (IsInside(AppContext.BaseDirectory, installation.Artifacts))
+            {
                 Keep(installation.Artifacts, "this tool runs from it: delete it after the tool exits", report, logger);
+            }
             else
+            {
                 Remove(installation.Artifacts, options, report, logger, verb);
+            }
         }
 
         // 7. The folders of the installer, once empty
@@ -162,7 +181,9 @@ public static class EngineUninstaller
                      installation.ResourceCompilers, installation.Tools, installation.Config, installation.Manifests,
                      installation.Projects, installation.Modules
                  })
+        {
             RemoveIfEmpty(directory, options, report, logger, verb);
+        }
 
         logger.Info(options.DryRun
             ? $"Dry run: {report.Removed.Count} item(s) would be removed from {installation.Root}"
@@ -172,13 +193,15 @@ public static class EngineUninstaller
 
     private static void RemoveIfUnchanged(
         string file, string created, UninstallOptions options,
-        UninstallReport report, IToolLogger logger, string verb
-    )
+        UninstallReport report, IToolLogger logger, string verb)
     {
         if (!File.Exists(file))
+        {
             return;
+        }
 
-        if (!options.IncludeEdited && !string.Equals(Normalize(File.ReadAllText(file)), Normalize(created),
+        if (!options.IncludeEdited
+            && !string.Equals(Normalize(File.ReadAllText(file)), Normalize(created),
                 StringComparison.Ordinal))
         {
             Keep(file, "edited since the install (pass --all to remove it)", report, logger);
@@ -190,11 +213,12 @@ public static class EngineUninstaller
 
     private static void RemoveIfEmpty(
         string directory, UninstallOptions options, UninstallReport report,
-        IToolLogger logger, string verb
-    )
+        IToolLogger logger, string verb)
     {
         if (!Directory.Exists(directory))
+        {
             return;
+        }
 
         // On a dry run nothing was removed yet: a folder counts as empty if all it holds would go
         List<string> remaining =
@@ -213,19 +237,24 @@ public static class EngineUninstaller
 
     private static void Remove(
         string path, UninstallOptions options, UninstallReport report, IToolLogger logger,
-        string verb
-    )
+        string verb)
     {
         bool isFile = File.Exists(path);
         if (!isFile && !Directory.Exists(path))
+        {
             return;
+        }
 
         if (!options.DryRun)
         {
             if (isFile)
+            {
                 File.Delete(path);
+            }
             else
+            {
                 DeleteDirectory(new DirectoryInfo(path));
+            }
         }
 
         report.Removed.Add(path);
@@ -245,6 +274,7 @@ public static class EngineUninstaller
     private static void DeleteDirectory(DirectoryInfo directory)
     {
         if (!directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
             foreach (FileSystemInfo entry in directory.EnumerateFileSystemInfos())
             {
                 if (entry is DirectoryInfo child)
@@ -256,6 +286,7 @@ public static class EngineUninstaller
                 entry.Attributes &= ~FileAttributes.ReadOnly;
                 entry.Delete();
             }
+        }
 
         directory.Attributes &= ~FileAttributes.ReadOnly;
         directory.Delete(false);

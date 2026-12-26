@@ -51,7 +51,7 @@ public sealed class ConcurrentList<T>
             T old;
             lock (_writing)
             {
-                T[] items = (T[])_items.Clone();
+                var items = (T[])_items.Clone();
                 old = items[index];
                 items[index] = value;
                 _items = items;
@@ -118,7 +118,10 @@ public sealed class ConcurrentList<T>
     {
         ArgumentNullException.ThrowIfNull(items);
         T[] added = [.. items];
-        if (added.Length == 0) return;
+        if (added.Length == 0)
+        {
+            return;
+        }
 
         int start;
         lock (_writing)
@@ -128,8 +131,12 @@ public sealed class ConcurrentList<T>
         }
 
         if (Changed is { } changed)
+        {
             for (int i = 0; i < added.Length; i++)
+            {
                 changed(new CollectionChange<T>(ChangeKind.Added, added[i], start + i));
+            }
+        }
     }
 
     /// <summary>
@@ -161,7 +168,11 @@ public sealed class ConcurrentList<T>
         lock (_writing)
         {
             index = IndexOf(item);
-            if (index < 0) return false;
+            if (index < 0)
+            {
+                return false;
+            }
+
             removed = RemoveAtLocked(index);
         }
 
@@ -218,7 +229,11 @@ public sealed class ConcurrentList<T>
     {
         lock (_writing)
         {
-            if (_items.Length == 0) return;
+            if (_items.Length == 0)
+            {
+                return;
+            }
+
             _items = [];
         }
 
@@ -233,7 +248,7 @@ public sealed class ConcurrentList<T>
     {
         lock (_writing)
         {
-            T[] items = (T[])_items.Clone();
+            var items = (T[])_items.Clone();
             Array.Sort(items, comparer);
             _items = items;
         }
@@ -250,8 +265,12 @@ public sealed class ConcurrentList<T>
     {
         T[] items = _items;
         for (int i = 0; i < items.Length; i++)
+        {
             if (_comparer.Equals(items[i], item))
+            {
                 return i;
+            }
+        }
 
         return -1;
     }

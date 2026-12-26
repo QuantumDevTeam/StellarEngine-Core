@@ -107,8 +107,15 @@ public sealed class RuntimeHost
 
     private int ExitCode(IRuntimeStage? failed)
     {
-        if (failed?.CatchLevel == CatchLevel.Runtime) return RuntimeExitCodes.StartupFailure;
-        if (Context.RequestedExitCode is { } code) return code;
+        if (failed?.CatchLevel == CatchLevel.Runtime)
+        {
+            return RuntimeExitCodes.StartupFailure;
+        }
+
+        if (Context.RequestedExitCode is { } code)
+        {
+            return code;
+        }
 
         return failed is not null || Control.StopReason == StopReason.CriticalError
             ? RuntimeExitCodes.Failure
@@ -118,7 +125,10 @@ public sealed class RuntimeHost
     private void OnCancelKeyPress(object? sender, ConsoleCancelEventArgs arguments)
     {
         // The first Ctrl+C stops the engine properly, a second one kills the process
-        if (Control.IsStopRequested) return;
+        if (Control.IsStopRequested)
+        {
+            return;
+        }
 
         arguments.Cancel = true;
         Control.RequestStop(StopReason.Regular);
@@ -129,6 +139,9 @@ public sealed class RuntimeHost
         arguments.SetObserved();
 
         Failure? failure = Context.Catchers.MainLoop.Report(arguments.Exception, "an unobserved task");
-        if (RuntimeCatchers.MustStop(CatchLevel.MainLoop, failure)) Control.RequestStop(failure!);
+        if (RuntimeCatchers.MustStop(CatchLevel.MainLoop, failure))
+        {
+            Control.RequestStop(failure!);
+        }
     }
 }

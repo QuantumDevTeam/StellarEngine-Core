@@ -67,7 +67,7 @@ public static class RuntimeConfigurationReader
     /// <exception cref="InvalidDataException">Thrown if the format version is not supported.</exception>
     public static RuntimeConfiguration Read(string json)
     {
-        using JsonDocument document = JsonDocument.Parse(json);
+        using var document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
 
         int version = root.TryGetProperty(nameof(RuntimeConfiguration.SchemaVersion), out JsonElement versionElement)
@@ -75,20 +75,26 @@ public static class RuntimeConfigurationReader
             : 0;
 
         if (version != RuntimeConfiguration.CurrentSchemaVersion)
+        {
             throw new InvalidDataException(
-                $"Runtime configuration has format version {version}, " +
-                $"this build understands {RuntimeConfiguration.CurrentSchemaVersion}");
+                $"Runtime configuration has format version {version}, "
+                + $"this build understands {RuntimeConfiguration.CurrentSchemaVersion}");
+        }
 
         List<ConfigurationComponent> components = [];
 
         if (root.TryGetProperty(nameof(RuntimeConfiguration.Components), out JsonElement componentsElement))
+        {
             foreach (JsonElement element in componentsElement.EnumerateArray())
             {
                 string kind = element.GetProperty(nameof(ConfigurationComponent.Kind)).GetString() ?? string.Empty;
 
                 if (ComponentTypes.TryGetValue(kind, out Type? type))
+                {
                     components.Add((ConfigurationComponent)element.Deserialize(type, Options)!);
+                }
             }
+        }
 
         var configuration = new RuntimeConfiguration
         {
@@ -104,10 +110,14 @@ public static class RuntimeConfigurationReader
         };
 
         if (root.TryGetProperty(nameof(RuntimeConfiguration.Settings), out JsonElement settings))
+        {
             foreach (JsonProperty setting in settings.EnumerateObject())
+            {
                 configuration.Settings[setting.Name] = setting.Value.ValueKind == JsonValueKind.String
                     ? setting.Value.GetString() ?? string.Empty
                     : setting.Value.GetRawText();
+            }
+        }
 
         return configuration;
     }

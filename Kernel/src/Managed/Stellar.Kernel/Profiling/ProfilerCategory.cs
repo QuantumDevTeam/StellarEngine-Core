@@ -19,14 +19,29 @@ public readonly struct ProfilerCategory
     /// <exception cref="ArgumentException">Thrown for a name that is not valid.</exception>
     public ProfilerCategory(string name)
     {
-        if (name is null) throw new ArgumentNullException(nameof(name));
-        if (name.Length == 0) throw new ArgumentException("A category has a name", nameof(name));
+        if (name is null)
+        {
+            throw new ArgumentNullException(nameof(name));
+        }
+
+        if (name.Length == 0)
+        {
+            throw new ArgumentException("A category has a name", nameof(name));
+        }
 
         for (int i = 0; i < name.Length; i++)
         {
             char c = name[i];
-            if (c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9') continue;
-            if (i > 0 && c is '.' or '_' or '-') continue;
+            if (c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9')
+            {
+                continue;
+            }
+
+            if (i > 0 && c is '.' or '_' or '-')
+            {
+                continue;
+            }
+
             throw new ArgumentException(
                 $"'{name}' is not a valid name: a letter or a digit, then letters, digits, '.', '_' or '-'",
                 nameof(name));

@@ -18,7 +18,9 @@ public readonly record struct FourCC
     public FourCC(string text)
     {
         if (text.Length is 0 or > 4 || text.Any(symbol => symbol > 127))
+        {
             throw new ArgumentException("A FourCC is one to four ASCII characters", nameof(text));
+        }
 
         string padded = text.PadRight(4);
         Value = (uint)(padded[0] | (padded[1] << 8) | (padded[2] << 16) | (padded[3] << 24));
@@ -136,11 +138,15 @@ public static class ResourceContainer
         using var reader = new BinaryReader(stream, Encoding.UTF8, true);
 
         if (reader.ReadUInt32() != Magic.Value)
+        {
             throw new InvalidDataException("Not a Stellar resource container");
+        }
 
         ushort version = reader.ReadUInt16();
         if (version != FormatVersion)
+        {
             throw new InvalidDataException($"Unsupported container version {version}");
+        }
 
         reader.ReadUInt16();
 
@@ -150,7 +156,9 @@ public static class ResourceContainer
         ulong length = (ulong)stream.Length;
 
         if (HeaderSize + (ulong)count * TableEntrySize > length)
+        {
             throw new InvalidDataException("The chunk table is outside the container");
+        }
 
         List<(FourCC Tag, ulong Offset, ulong Size)> table = [];
         for (uint index = 0u; index < count; index++)
@@ -165,7 +173,9 @@ public static class ResourceContainer
         {
             // Compared this way round so that a forged offset or size cannot overflow past the check
             if (size > length || offset > length - size || size > int.MaxValue)
+            {
                 throw new InvalidDataException($"Chunk {tag} is outside the container");
+            }
 
             stream.Position = (long)offset;
             chunks.Add(new ResourceChunk(tag, reader.ReadBytes((int)size)));

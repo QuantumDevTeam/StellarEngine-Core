@@ -41,9 +41,11 @@ internal static unsafe class NativeListLock
         while (true)
         {
             int current = Volatile.Read(ref state);
-            if ((current & (Writer | Waiting)) == 0 &&
-                Interlocked.CompareExchange(ref state, current + 1, current) == current)
+            if ((current & (Writer | Waiting)) == 0
+                && Interlocked.CompareExchange(ref state, current + 1, current) == current)
+            {
                 return;
+            }
 
             Backoff(ref spins);
         }
@@ -63,7 +65,10 @@ internal static unsafe class NativeListLock
             int current = Volatile.Read(ref state);
             if ((current & ~Waiting) == 0)
             {
-                if (Interlocked.CompareExchange(ref state, Writer, current) == current) return;
+                if (Interlocked.CompareExchange(ref state, Writer, current) == current)
+                {
+                    return;
+                }
             }
             else if ((current & Waiting) == 0)
             {
@@ -84,8 +89,14 @@ internal static unsafe class NativeListLock
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Backoff(ref int spins)
     {
-        if (spins < 10) Thread.SpinWait(1 << spins);
-        else Thread.Yield();
+        if (spins < 10)
+        {
+            Thread.SpinWait(1 << spins);
+        }
+        else
+        {
+            Thread.Yield();
+        }
 
         spins++;
     }
@@ -108,7 +119,7 @@ internal static unsafe class NativeListStorage
 
         // The header is a block of the allocator: it holds a reference, so the allocator outlives its engine as long
         // as the list does
-        NativeListHeader* header =
+        var header =
             (NativeListHeader*)allocator.Allocate((nuint)sizeof(NativeListHeader), (nuint)IntPtr.Size);
         *header = default;
         header->ElementSize = elementSize;
@@ -136,7 +147,10 @@ internal static unsafe class NativeListStorage
 
     public static void Reserve(NativeAllocator allocator, NativeListHeader* header, int capacity)
     {
-        if (capacity <= header->Capacity) return;
+        if (capacity <= header->Capacity)
+        {
+            return;
+        }
 
         UIntPtr size = (nuint)header->ElementSize;
         header->Data = allocator.Reallocate(header->Data, size * (nuint)header->Capacity, size * (nuint)capacity,
@@ -147,7 +161,10 @@ internal static unsafe class NativeListStorage
 
     public static void TrimExcess(NativeAllocator allocator, NativeListHeader* header)
     {
-        if (header->Count == header->Capacity) return;
+        if (header->Count == header->Capacity)
+        {
+            return;
+        }
 
         UIntPtr size = (nuint)header->ElementSize;
         header->Data = allocator.Reallocate(header->Data, size * (nuint)header->Capacity, size * (nuint)header->Count,
@@ -159,7 +176,10 @@ internal static unsafe class NativeListStorage
     // Doubles, as List<T> does, and at least what is needed
     public static void Grow(NativeAllocator allocator, NativeListHeader* header, int needed)
     {
-        if (needed < 0) throw new OutOfMemoryException("A native list holds at most int.MaxValue elements");
+        if (needed < 0)
+        {
+            throw new OutOfMemoryException("A native list holds at most int.MaxValue elements");
+        }
 
         int doubled = header->Capacity < 4 ? 4 : (int)Math.Min((long)header->Capacity * 2, Array.MaxLength);
         Reserve(allocator, header, Math.Max(needed, doubled));
@@ -174,7 +194,10 @@ internal static unsafe class NativeListStorage
     public static void Add<T>(NativeAllocator allocator, NativeListHeader* header, in T item)
         where T : unmanaged
     {
-        if (header->Count == header->Capacity) Grow(allocator, header, header->Count + 1);
+        if (header->Count == header->Capacity)
+        {
+            Grow(allocator, header, header->Count + 1);
+        }
 
         ((T*)header->Data)[header->Count] = item;
         header->Count++;
@@ -183,10 +206,16 @@ internal static unsafe class NativeListStorage
     public static void AddRange<T>(NativeAllocator allocator, NativeListHeader* header, ReadOnlySpan<T> items)
         where T : unmanaged
     {
-        if (items.IsEmpty) return;
+        if (items.IsEmpty)
+        {
+            return;
+        }
 
         int needed = header->Count + items.Length;
-        if (needed > header->Capacity) Grow(allocator, header, needed);
+        if (needed > header->Capacity)
+        {
+            Grow(allocator, header, needed);
+        }
 
         items.CopyTo(new Span<T>((T*)header->Data + header->Count, items.Length));
         header->Count = needed;
@@ -195,10 +224,17 @@ internal static unsafe class NativeListStorage
     public static void Insert<T>(NativeAllocator allocator, NativeListHeader* header, int index, in T item)
         where T : unmanaged
     {
-        if ((uint)index > (uint)header->Count) throw new ArgumentOutOfRangeException(nameof(index));
-        if (header->Count == header->Capacity) Grow(allocator, header, header->Count + 1);
+        if ((uint)index > (uint)header->Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
 
-        T* items = (T*)header->Data;
+        if (header->Count == header->Capacity)
+        {
+            Grow(allocator, header, header->Count + 1);
+        }
+
+        var items = (T*)header->Data;
         new Span<T>(items + index, header->Count - index).CopyTo(new Span<T>(items + index + 1, header->Count - index));
         items[index] = item;
         header->Count++;
@@ -210,7 +246,7 @@ internal static unsafe class NativeListStorage
     {
         CheckIndex(header, index);
 
-        T* items = (T*)header->Data;
+        var items = (T*)header->Data;
         T removed = items[index];
         int after = header->Count - index - 1;
         new Span<T>(items + index + 1, after).CopyTo(new Span<T>(items + index, after));
@@ -224,7 +260,7 @@ internal static unsafe class NativeListStorage
     {
         CheckIndex(header, index);
 
-        T* items = (T*)header->Data;
+        var items = (T*)header->Data;
         T removed = items[index];
         items[index] = items[header->Count - 1];
         header->Count--;
@@ -241,6 +277,8 @@ internal static unsafe class NativeListStorage
     public static void CheckIndex(NativeListHeader* header, int index)
     {
         if ((uint)index >= (uint)header->Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(index), index, $"The list has {header->Count} elements");
+        }
     }
 }

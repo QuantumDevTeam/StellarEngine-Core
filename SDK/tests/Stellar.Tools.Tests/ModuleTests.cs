@@ -30,14 +30,15 @@ internal static class FakeCore
 
     public static string Module(
         TempDirectory directory, string folder, string id, string json = "",
-        bool withProject = true
-    )
+        bool withProject = true)
     {
         string body = json.Length == 0 ? string.Empty : ", " + json;
         directory.Write($"{folder}/{id}.stellar.module", $$"""{ "Id": "{{id}}"{{body}} }""");
 
         if (withProject)
+        {
             directory.Write($"{folder}/src/Managed/{id}/{id}.csproj", "<Project/>");
+        }
 
         return Path.Combine(directory.Path, folder);
     }

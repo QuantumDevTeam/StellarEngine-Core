@@ -27,7 +27,9 @@ public static unsafe class NativeExports
     public static void Check(NativeResult result, TextReader lastError)
     {
         if (result != NativeResult.Ok)
+        {
             throw new NativeCoreException(result, LastError(lastError));
+        }
     }
 
     /// <summary>
@@ -61,10 +63,14 @@ public static unsafe class NativeExports
             NativeResult result = reader(buffer, (nuint)stackBuffer.Length, &required);
 
             if (result == NativeResult.Ok)
+            {
                 return Encoding.UTF8.GetString(buffer, checked((int)required));
+            }
 
             if (result != NativeResult.BufferTooSmall)
+            {
                 throw new NativeCoreException(result, LastError(lastError));
+            }
 
             byte[] heapBuffer = new byte[checked((int)required + 1)];
 

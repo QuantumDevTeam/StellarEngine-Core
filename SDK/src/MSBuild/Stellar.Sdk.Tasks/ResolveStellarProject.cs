@@ -64,7 +64,7 @@ public sealed class ResolveStellarProject
     /// <inheritdoc/>
     protected override void Run()
     {
-        StellarProject? project = StellarProject.Load(ConfigurationFile);
+        var project = StellarProject.Load(ConfigurationFile);
         ResolvedProjectFiles files = ProjectFileResolver.Resolve(project);
 
         EntryPoint = project.ResolveEntryPoint(AssemblyName);

@@ -21,7 +21,11 @@ public static class FileSystemExtensions
     /// <exception cref="DomainNotFoundException">Thrown if the domain is not mounted.</exception>
     public static IDomain GetDomain(this IFileSystem fileSystem, FilePath path)
     {
-        if (path.IsEmpty) throw new ArgumentException("The empty path names no domain", nameof(path));
+        if (path.IsEmpty)
+        {
+            throw new ArgumentException("The empty path names no domain", nameof(path));
+        }
+
         return fileSystem.Domains.Get(path.Domain);
     }
 
@@ -33,16 +37,23 @@ public static class FileSystemExtensions
     /// <exception cref="InvalidOperationException">Thrown if another driver has the same scheme.</exception>
     public static void AddDriver(this IFileSystem fileSystem, IFileDriver driver)
     {
-        if (driver is null) throw new ArgumentNullException(nameof(driver));
+        if (driver is null)
+        {
+            throw new ArgumentNullException(nameof(driver));
+        }
+
         if (!fileSystem.Drivers.TryAdd(driver.Scheme, driver))
+        {
             throw new InvalidOperationException($"A driver of the scheme '{driver.Scheme}' is there already");
+        }
     }
 
     /// <inheritdoc cref="IDomain.Exists"/>
     public static bool Exists(this IFileSystem fileSystem, FilePath path)
     {
-        return !path.IsEmpty && fileSystem.Domains.TryGet(path.Domain, out IDomain? domain) &&
-               domain.Exists(path.Value);
+        return !path.IsEmpty
+               && fileSystem.Domains.TryGet(path.Domain, out IDomain? domain)
+               && domain.Exists(path.Value);
     }
 
     /// <inheritdoc cref="IDomain.TryGetEntry"/>
@@ -71,8 +82,7 @@ public static class FileSystemExtensions
     /// <inheritdoc cref="IDomain.Enumerate"/>
     public static IEnumerable<FileEntry> Enumerate(
         this IFileSystem fileSystem, FilePath directory,
-        string pattern = "*", bool recursive = false
-    )
+        string pattern = "*", bool recursive = false)
     {
         return fileSystem.GetDomain(directory).Enumerate(directory.Value, pattern, recursive);
     }
@@ -97,8 +107,7 @@ public static class FileSystemExtensions
     /// <inheritdoc cref="IDomain.OpenAsync"/>
     public static ValueTask<Stream> OpenAsync(
         this IFileSystem fileSystem, FilePath path, FileOpenOptions options,
-        CancellationToken cancellationToken = default
-    )
+        CancellationToken cancellationToken = default)
     {
         return fileSystem.GetDomain(path).OpenAsync(path.Value, options, cancellationToken);
     }
@@ -141,16 +150,18 @@ public static class FileSystemExtensions
     public static void Move(this IFileSystem fileSystem, FilePath source, FilePath destination, bool overwrite = false)
     {
         if (source.Domain != destination.Domain)
+        {
             throw new ArgumentException($"'{source}' and '{destination}' are in different domains",
                 nameof(destination));
+        }
+
         fileSystem.GetDomain(source).Move(source.Value, destination.Value, overwrite);
     }
 
     /// <inheritdoc cref="IDomain.Watch"/>
     public static IDisposable Watch(
         this IFileSystem fileSystem, FilePath directory, bool recursive,
-        Action<FileChange> handler
-    )
+        Action<FileChange> handler)
     {
         return fileSystem.GetDomain(directory).Watch(directory.Value, recursive, handler);
     }

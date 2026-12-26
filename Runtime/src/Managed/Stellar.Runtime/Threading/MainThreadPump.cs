@@ -34,7 +34,9 @@ public static class MainThreadPump
                 dispatcher.Drain(catcher, level);
 
                 if (!task.IsCompleted)
+                {
                     dispatcher.WaitForWork(Idle);
+                }
             }
 
             dispatcher.Drain(catcher, level);

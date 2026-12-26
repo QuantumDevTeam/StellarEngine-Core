@@ -23,7 +23,8 @@ namespace Stellar::Core::Modules
 
     internal:
         /// The registry of a context: only the context makes one.
-        ModuleRegistry(Stellar::Core::Native::CoreContext^ context) : _context(context) {}
+        ModuleRegistry(Stellar::Core::Native::CoreContext^ context)
+            : _context(context) {}
 
     public:
         /// <summary>Gets the number of loaded modules.</summary>

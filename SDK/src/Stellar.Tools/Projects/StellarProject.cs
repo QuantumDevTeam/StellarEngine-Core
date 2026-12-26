@@ -100,7 +100,9 @@ public sealed class StellarProject
     public static StellarProject Find(string directory)
     {
         if (!System.IO.Directory.Exists(directory))
+        {
             throw new ToolException($"No folder {Path.GetFullPath(directory)}");
+        }
 
         string[] candidates = System.IO.Directory.GetFiles(directory, "*" + ConfigurationExtension);
 

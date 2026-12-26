@@ -61,14 +61,20 @@ public sealed class ModuleStartJob(RuntimeContext context, LoadedModule module, 
     /// <param name="state">Which job ended, and how. A job canceled because an earlier one failed never ran.</param>
     public void OnEnded(JobState state)
     {
-        if (state.Job != UID) return;
+        if (state.Job != UID)
+        {
+            return;
+        }
 
         if (state.Status == JobStatus.Completed)
+        {
             _ready.SetResult();
+        }
         else
+        {
             _ready.SetException(
-                _failure ??
-                new ModuleLoadException($"The module {module.Id} did not start: {state.Describe()}")
+                _failure ?? new ModuleLoadException($"The module {module.Id} did not start: {state.Describe()}")
             );
+        }
     }
 }

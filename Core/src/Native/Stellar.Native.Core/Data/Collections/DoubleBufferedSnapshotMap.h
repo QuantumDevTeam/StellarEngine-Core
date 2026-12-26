@@ -36,8 +36,8 @@ namespace Stellar::Native::Core::Data::Collections
             uint64_t version = 0;
         };
 
-        DoubleBufferedSnapshotMap() :
-            _currentSnapshot(std::make_shared<const DataSnapshot>()) {}
+        DoubleBufferedSnapshotMap()
+            : _currentSnapshot(std::make_shared<const DataSnapshot>()) {}
 
         /// @brief Gets the current snapshot. Lock-free.
         [[nodiscard]] std::shared_ptr<const DataSnapshot> GetSnapshot() const

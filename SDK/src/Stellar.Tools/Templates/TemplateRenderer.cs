@@ -104,11 +104,12 @@ public sealed class TemplateRenderer
         string outputDirectory,
         IReadOnlyDictionary<string, string> values,
         TemplateConflict conflict = TemplateConflict.RequireEmpty,
-        bool engineFiles = true
-    )
+        bool engineFiles = true)
     {
         if (!Directory.Exists(templateDirectory))
+        {
             throw new ToolException($"Template not found: {templateDirectory}");
+        }
 
         TemplateManifest manifest = ReadManifest(templateDirectory);
         if (manifest.Base is { Length: > 0 } baseName)
@@ -144,21 +145,28 @@ public sealed class TemplateRenderer
     public static IReadOnlyDictionary<string, string> Preview(
         string templateDirectory,
         string outputDirectory,
-        IReadOnlyDictionary<string, string> values
-    )
+        IReadOnlyDictionary<string, string> values)
     {
         if (!Directory.Exists(templateDirectory))
+        {
             throw new ToolException($"Template not found: {templateDirectory}");
+        }
 
         Dictionary<string, string> files = new(StringComparer.Ordinal);
         TemplateManifest manifest = ReadManifest(templateDirectory);
         if (manifest.Base is { Length: > 0 } baseName)
+        {
             foreach (KeyValuePair<string, string> pair in Preview(BaseDirectory(templateDirectory, baseName),
                          outputDirectory, values))
+            {
                 files[pair.Key] = pair.Value;
+            }
+        }
 
         foreach ((string target, string content) in Plan(templateDirectory, outputDirectory, values))
+        {
             files[target] = content;
+        }
 
         return files;
     }
@@ -177,13 +185,14 @@ public sealed class TemplateRenderer
         string outputDirectory,
         IReadOnlyDictionary<string, string> values,
         TemplateConflict conflict,
-        string[]? skipped
-    )
+        string[]? skipped)
     {
         if (conflict == TemplateConflict.RequireEmpty
             && Directory.Exists(outputDirectory)
             && Directory.EnumerateFileSystemEntries(outputDirectory).Any())
+        {
             throw new ToolException($"{outputDirectory} already exists and is not empty");
+        }
 
         List<string> written = [];
 
@@ -207,23 +216,27 @@ public sealed class TemplateRenderer
         string templateDirectory,
         string outputDirectory,
         IReadOnlyDictionary<string, string> values,
-        string[]? skipped = null
-    )
+        string[]? skipped = null)
     {
-        string prefix = Path.GetFullPath(templateDirectory).TrimEnd(Path.DirectorySeparatorChar) +
-                        Path.DirectorySeparatorChar;
+        string prefix = Path.GetFullPath(templateDirectory).TrimEnd(Path.DirectorySeparatorChar)
+                        + Path.DirectorySeparatorChar;
 
         foreach (string source in Directory.GetFiles(templateDirectory, "*", SearchOption.AllDirectories)
                      .OrderBy(path => path, StringComparer.Ordinal))
         {
             string relative = Path.GetFullPath(source).Substring(prefix.Length);
             if (string.Equals(relative, TemplateManifest.FileName, StringComparison.Ordinal))
+            {
                 continue;
+            }
 
-            if (skipped is not null && skipped.Any(entry =>
+            if (skipped is not null
+                && skipped.Any(entry =>
                     string.Equals(relative.Replace('\\', '/'), entry, StringComparison.Ordinal)
                     || relative.Replace('\\', '/').StartsWith(entry.TrimEnd('/') + "/", StringComparison.Ordinal)))
+            {
                 continue;
+            }
 
             yield return (Path.Combine(outputDirectory, Substitute(relative, values, "__", "__")),
                 Substitute(File.ReadAllText(source), values, "{{", "}}"));
@@ -239,8 +252,7 @@ public sealed class TemplateRenderer
 
     private static string Substitute(
         string text, IReadOnlyDictionary<string, string> values, string opening,
-        string closing
-    )
+        string closing)
     {
         return values.Aggregate(text, (current, pair) => current.Replace(opening + pair.Key + closing, pair.Value));
     }

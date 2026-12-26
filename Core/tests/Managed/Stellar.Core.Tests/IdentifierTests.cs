@@ -26,7 +26,10 @@ public class IdentifierTests
 
         Parallel.For(0, 8, _ =>
         {
-            for (int i = 0; i < 5000; i++) made.Add(Identifier.New());
+            for (int i = 0; i < 5000; i++)
+            {
+                made.Add(Identifier.New());
+            }
         });
 
         made.Distinct().Should().HaveCount(40_000);

@@ -91,7 +91,9 @@ namespace Stellar::Native::Core::Memory
         void* STELLAR_CALL AbiReallocate(StellarAllocator* allocator, void* memory, size_t oldSize, size_t newSize,
                                          size_t alignment) noexcept
         {
-            return allocator ? Allocator::FromAbi(allocator)->Reallocate(memory, oldSize, newSize, alignment).get() : nullptr;
+            return allocator
+                       ? Allocator::FromAbi(allocator)->Reallocate(memory, oldSize, newSize, alignment).get()
+                       : nullptr;
         }
 
         void STELLAR_CALL AbiFree(StellarAllocator* allocator, void* memory, size_t size) noexcept

@@ -31,7 +31,11 @@ public static class ServiceCatalogExtensions
     public static void Set<TService>(this IServiceCatalog services, TService service)
         where TService : class
     {
-        if (service is null) throw new ArgumentNullException(nameof(service));
+        if (service is null)
+        {
+            throw new ArgumentNullException(nameof(service));
+        }
+
         services.Set(typeof(TService), service);
     }
 
@@ -57,8 +61,8 @@ public static class ServiceCatalogExtensions
     public static TService Get<TService>(this IServiceCatalog services)
         where TService : class
     {
-        return services.Find<TService>() ??
-               throw new InvalidOperationException($"Service {typeof(TService).Name} is not published");
+        return services.Find<TService>()
+               ?? throw new InvalidOperationException($"Service {typeof(TService).Name} is not published");
     }
 
     /// <summary>

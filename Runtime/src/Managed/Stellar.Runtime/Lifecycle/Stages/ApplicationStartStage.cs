@@ -29,7 +29,9 @@ public sealed class ApplicationStartStage
     public ValueTask StopAsync(RuntimeContext context)
     {
         if (context.Application is { } application && context.Started.Contains(application))
+        {
             ModuleStarter.Stop(context, application);
+        }
 
         return ValueTask.CompletedTask;
     }

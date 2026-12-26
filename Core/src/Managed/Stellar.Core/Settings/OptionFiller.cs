@@ -17,8 +17,7 @@ internal static class OptionFiller
         string Name,
         OptionKind Kind,
         string? Description,
-        Action<object, object?> Set
-    );
+        Action<object, object?> Set);
 
     public static void Fill(OptionSet target, ISettingsSource source, IOptionTarget problems, string path)
     {
@@ -30,13 +29,20 @@ internal static class OptionFiller
                 continue;
             }
 
-            if (!source.TryGetValue(option.Name, out string text) || string.IsNullOrWhiteSpace(text)) continue;
+            if (!source.TryGetValue(option.Name, out string text) || string.IsNullOrWhiteSpace(text))
+            {
+                continue;
+            }
 
             text = text.Trim();
             if (TryRead(option.Kind, option.Property.PropertyType, text, out object? value, out string expected))
+            {
                 option.Set(target, value);
+            }
             else
+            {
                 problems.AddProblem($"{path}{option.Name}: '{text}' is not {expected}");
+            }
         }
     }
 
@@ -49,8 +55,8 @@ internal static class OptionFiller
                 {
                     object? fallback = option.Property.GetValue(set);
                     IReadOnlyList<OptionInfo> inner = option.Kind == OptionKind.Section
-                        ? Describe((OptionSet?)fallback ??
-                                   (OptionSet)Activator.CreateInstance(option.Property.PropertyType)!)
+                        ? Describe((OptionSet?)fallback
+                                   ?? (OptionSet)Activator.CreateInstance(option.Property.PropertyType)!)
                         : [];
                     return new OptionInfo(option.Name, option.Kind, option.Property.PropertyType, fallback,
                         option.Description, inner);
@@ -60,15 +66,20 @@ internal static class OptionFiller
 
     private static void FillSection(
         OptionSet target, Declared option, ISettingsSource source, IOptionTarget problems,
-        string path
-    )
+        string path)
     {
         // Something under the name that is no object: told, and the keys Name:Inner may still give the section
-        if (source.TryGetValue(option.Name, out string text) && !string.IsNullOrWhiteSpace(text)
-                                                             && JsonSource.TryParse(text) is null)
+        if (source.TryGetValue(option.Name, out string text)
+            && !string.IsNullOrWhiteSpace(text)
+            && JsonSource.TryParse(text) is null)
+        {
             problems.AddProblem($"{path}{option.Name}: '{text.Trim()}' is not a JSON object");
+        }
 
-        if (source.GetSection(option.Name) is not { } section) return;
+        if (source.GetSection(option.Name) is not { } section)
+        {
+            return;
+        }
 
         OptionSet inner = (OptionSet?)option.Property.GetValue(target)
                           ?? (OptionSet)Activator.CreateInstance(option.Property.PropertyType)!;
@@ -80,7 +91,10 @@ internal static class OptionFiller
     {
         foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (property.GetCustomAttribute<OptionAttribute>() is not { } option) continue;
+            if (property.GetCustomAttribute<OptionAttribute>() is not { } option)
+            {
+                continue;
+            }
 
             OptionKind kind = option.Kind == OptionKind.Auto ? KindOf(property) : option.Kind;
             Check(property, kind);
@@ -106,43 +120,75 @@ internal static class OptionFiller
         };
 
         if (!fits)
+        {
             throw new InvalidOperationException(
                 $"The option {property.DeclaringType?.Name}.{property.Name} is a {type.Name}: {kind} cannot be read into it");
+        }
     }
 
     // A setter, init included, or the field behind a get-only auto-property: { get; } = fallback is enough
     private static Action<object, object?> SetterOf(PropertyInfo property)
     {
-        if (property.SetMethod is not null) return property.SetValue;
+        if (property.SetMethod is not null)
+        {
+            return property.SetValue;
+        }
 
         FieldInfo? field = property.DeclaringType?.GetField($"<{property.Name}>k__BackingField",
             BindingFlags.Instance | BindingFlags.NonPublic);
-        if (field is not null) return field.SetValue;
+        if (field is not null)
+        {
+            return field.SetValue;
+        }
 
         throw new InvalidOperationException(
-            $"The option {property.DeclaringType?.Name}.{property.Name} cannot be set: make it {{ get; }} = fallback, " +
-            "or give it a setter");
+            $"The option {property.DeclaringType?.Name}.{property.Name} cannot be set: make it {{ get; }} = fallback, "
+            + "or give it a setter");
     }
 
     private static OptionKind KindOf(PropertyInfo property)
     {
         Type type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-        if (type == typeof(bool)) return OptionKind.Boolean;
-        if (type == typeof(string)) return OptionKind.Text;
-        if (type.IsEnum) return OptionKind.Choice;
-        if (typeof(OptionSet).IsAssignableFrom(type)) return OptionKind.Section;
-        if (IsWhole(type)) return OptionKind.Integer;
-        if (IsFractional(type)) return OptionKind.Number;
+        if (type == typeof(bool))
+        {
+            return OptionKind.Boolean;
+        }
+
+        if (type == typeof(string))
+        {
+            return OptionKind.Text;
+        }
+
+        if (type.IsEnum)
+        {
+            return OptionKind.Choice;
+        }
+
+        if (typeof(OptionSet).IsAssignableFrom(type))
+        {
+            return OptionKind.Section;
+        }
+
+        if (IsWhole(type))
+        {
+            return OptionKind.Integer;
+        }
+
+        if (IsFractional(type))
+        {
+            return OptionKind.Number;
+        }
 
         throw new InvalidOperationException(
-            $"No kind of option reads {type.Name} ({property.DeclaringType?.Name}.{property.Name}): give one in " +
-            $"[{nameof(OptionAttribute)}]");
+            $"No kind of option reads {type.Name} ({property.DeclaringType?.Name}.{property.Name}): give one in "
+            + $"[{nameof(OptionAttribute)}]");
     }
 
     private static bool IsWhole(Type type)
     {
-        return !type.IsEnum && Type.GetTypeCode(type) is TypeCode.SByte or TypeCode.Byte or TypeCode.Int16
-            or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Int64 or TypeCode.UInt64;
+        return !type.IsEnum
+               && Type.GetTypeCode(type) is TypeCode.SByte or TypeCode.Byte or TypeCode.Int16
+                   or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Int64 or TypeCode.UInt64;
     }
 
     private static bool IsFractional(Type type)
@@ -152,8 +198,7 @@ internal static class OptionFiller
 
     private static bool TryRead(
         OptionKind kind, Type propertyType, string text, out object? value,
-        out string expected
-    )
+        out string expected)
     {
         Type type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
         value = null;
@@ -161,7 +206,11 @@ internal static class OptionFiller
         {
             case OptionKind.Boolean:
                 expected = "true or false";
-                if (!bool.TryParse(text, out bool boolean)) return false;
+                if (!bool.TryParse(text, out bool boolean))
+                {
+                    return false;
+                }
+
                 value = boolean;
                 return true;
 
@@ -191,7 +240,11 @@ internal static class OptionFiller
                 // Names only: Enum.TryParse alone takes any number, and lists of names
                 string? name = Enum.GetNames(type).FirstOrDefault(name =>
                     string.Equals(name, text, StringComparison.OrdinalIgnoreCase));
-                if (name is null) return false;
+                if (name is null)
+                {
+                    return false;
+                }
+
                 value = Enum.Parse(type, name);
                 return true;
 
@@ -205,17 +258,36 @@ internal static class OptionFiller
     {
         value = null;
         if (!decimal.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal whole))
+        {
             return false;
-        if (positive && whole <= 0) return false;
+        }
+
+        if (positive && whole <= 0)
+        {
+            return false;
+        }
+
         return TryConvert(whole, type, out value);
     }
 
     private static bool TryReadFractional(string text, Type type, bool positive, out object? value)
     {
         value = null;
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number)) return false;
-        if (double.IsNaN(number) || double.IsInfinity(number)) return false;
-        if (positive && number <= 0) return false;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number))
+        {
+            return false;
+        }
+
+        if (double.IsNaN(number) || double.IsInfinity(number))
+        {
+            return false;
+        }
+
+        if (positive && number <= 0)
+        {
+            return false;
+        }
+
         return TryConvert(number, type, out value);
     }
 
@@ -224,7 +296,11 @@ internal static class OptionFiller
         try
         {
             value = Convert.ChangeType(number, type, CultureInfo.InvariantCulture);
-            if (value is float single && float.IsInfinity(single)) value = null;
+            if (value is float single && float.IsInfinity(single))
+            {
+                value = null;
+            }
+
             return value is not null;
         }
         catch (Exception exception) when (exception is OverflowException or InvalidCastException)

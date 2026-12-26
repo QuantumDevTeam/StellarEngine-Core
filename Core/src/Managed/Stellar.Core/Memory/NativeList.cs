@@ -252,7 +252,10 @@ public sealed unsafe class NativeList<T>
     private void Free()
     {
         NativeListHeader* header = _header;
-        if (header == null) return;
+        if (header == null)
+        {
+            return;
+        }
 
         _header = null;
         NativeListStorage.Destroy(Allocator, header);
@@ -287,7 +290,9 @@ public sealed unsafe class NativeList<T>
         public bool MoveNext()
         {
             if (_header->Version != _version)
+            {
                 throw new InvalidOperationException("The native list changed during the enumeration");
+            }
 
             return ++_index < _header->Count;
         }

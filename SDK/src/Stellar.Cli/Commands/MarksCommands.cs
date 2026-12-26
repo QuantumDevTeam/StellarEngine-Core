@@ -43,7 +43,10 @@ public class MarksSettings
     {
         get
         {
-            if (!All) return [MarkRepository.Open(Directory)];
+            if (!All)
+            {
+                return [MarkRepository.Open(Directory)];
+            }
 
             // The core the directory lies in, even when another one is registered
             string core = MarkCatalog.FindRoots(Directory)
@@ -135,7 +138,11 @@ public sealed class ListMarksCommand
         foreach (MarkRepository repository in settings.Repositories)
         {
             MarkCatalog catalog = MarksSettings.Catalog(repository.Root);
-            foreach (KeyValuePair<string, MarkKind> pair in catalog.Kinds) kinds.TryAdd(pair.Key, pair.Value);
+            foreach (KeyValuePair<string, MarkKind> pair in catalog.Kinds)
+            {
+                kinds.TryAdd(pair.Key, pair.Value);
+            }
+
             found.AddRange(repository.ScanFiles(catalog.CreateScanner())
                 .Select(mark => (mark.Name, $"{Path.Combine(repository.Root, mark.File)}:{mark.Line}")));
         }
@@ -149,7 +156,10 @@ public sealed class ListMarksCommand
                 ? $"{kind.Level}: {kind.Description}"
                 : "unknown";
             Console.WriteLine($"{name} ({marks[name].Count()}) {about}");
-            foreach (string place in marks[name]) Console.WriteLine($"  {place}");
+            foreach (string place in marks[name])
+            {
+                Console.WriteLine($"  {place}");
+            }
         }
 
         return 0;
@@ -184,7 +194,9 @@ public sealed class UninstallMarksCommand
     public override int Execute(CommandContext context, MarksSettings settings)
     {
         foreach (MarkRepository repository in settings.Repositories)
+        {
             Console.WriteLine($"Removed {repository.RemoveHooks().Count} hook(s): {repository.Root}");
+        }
 
         return 0;
     }

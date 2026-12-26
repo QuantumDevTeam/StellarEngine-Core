@@ -31,7 +31,7 @@ public static class RuntimeModulePlanner
 {
     private static IReadOnlyList<RuntimeModuleData> Order(Dictionary<string, CatalogModule> modules)
     {
-        Dictionary<string, ModuleDescriptor> descriptors = modules.Values.ToDictionary(
+        var descriptors = modules.Values.ToDictionary(
             module => module.Id,
             module => new ModuleDescriptor
             {
@@ -45,7 +45,9 @@ public static class RuntimeModulePlanner
 
         ModuleGraphResult result = ModuleGraph.Sort(descriptors);
         if (!result.IsValid)
+        {
             throw new InvalidOperationException(string.Join("; ", result.Errors));
+        }
 
         return
         [
@@ -71,11 +73,13 @@ public static class RuntimeModulePlanner
     /// <exception cref="InvalidOperationException">Thrown if the modules depend on each other in a cycle.</exception>
     public static IReadOnlyList<RuntimeModuleData> Plan(
         IEnumerable<CatalogModule> catalog, IEnumerable<string> roots,
-        out IReadOnlyList<string> unknown
-    )
+        out IReadOnlyList<string> unknown)
     {
         Dictionary<string, CatalogModule> known = new(StringComparer.Ordinal);
-        foreach (CatalogModule module in catalog) known[module.Id] = module;
+        foreach (CatalogModule module in catalog)
+        {
+            known[module.Id] = module;
+        }
 
         SortedSet<string> missing = new(StringComparer.Ordinal);
         Dictionary<string, CatalogModule> needed = new(StringComparer.Ordinal);
@@ -84,7 +88,10 @@ public static class RuntimeModulePlanner
         while (pending.Count > 0)
         {
             string id = pending.Pop();
-            if (needed.ContainsKey(id)) continue;
+            if (needed.ContainsKey(id))
+            {
+                continue;
+            }
 
             if (!known.TryGetValue(id, out CatalogModule? module))
             {
@@ -93,7 +100,10 @@ public static class RuntimeModulePlanner
             }
 
             needed[id] = module;
-            foreach (string dependency in module.Dependencies) pending.Push(dependency);
+            foreach (string dependency in module.Dependencies)
+            {
+                pending.Push(dependency);
+            }
         }
 
         unknown = [.. missing];

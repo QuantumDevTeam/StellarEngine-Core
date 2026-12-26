@@ -147,7 +147,10 @@ public sealed unsafe class ConcurrentNativeList<T>
     public bool TrySet(int index, in T item)
     {
         using WriteScope scope = Write();
-        if ((uint)index >= (uint)scope.Count) return false;
+        if ((uint)index >= (uint)scope.Count)
+        {
+            return false;
+        }
 
         scope.Items[index] = item;
         return true;
@@ -216,7 +219,10 @@ public sealed unsafe class ConcurrentNativeList<T>
     public void Dispose()
     {
         IntPtr header = Volatile.Read(ref _header);
-        if (header == 0) return;
+        if (header == 0)
+        {
+            return;
+        }
 
         NativeListLock.EnterWrite((NativeListHeader*)header);
         Free();
@@ -235,7 +241,10 @@ public sealed unsafe class ConcurrentNativeList<T>
     private void Free()
     {
         IntPtr header = Interlocked.Exchange(ref _header, 0);
-        if (header != 0) NativeListStorage.Destroy(Allocator, (NativeListHeader*)header);
+        if (header != 0)
+        {
+            NativeListStorage.Destroy(Allocator, (NativeListHeader*)header);
+        }
     }
 
     /// <summary>
@@ -265,7 +274,10 @@ public sealed unsafe class ConcurrentNativeList<T>
         /// </summary>
         public void Dispose()
         {
-            if (_header == null) return;
+            if (_header == null)
+            {
+                return;
+            }
 
             NativeListLock.ExitRead(_header);
             _header = null;
@@ -357,7 +369,10 @@ public sealed unsafe class ConcurrentNativeList<T>
         /// </summary>
         public void Dispose()
         {
-            if (_header == null) return;
+            if (_header == null)
+            {
+                return;
+            }
 
             NativeListLock.ExitWrite(_header);
             _header = null;

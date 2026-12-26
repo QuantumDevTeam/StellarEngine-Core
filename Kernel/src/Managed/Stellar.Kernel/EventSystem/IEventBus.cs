@@ -49,8 +49,7 @@ public interface IEventBus
     /// </summary>
     Task EmitAsync<TContext, TEvent>(
         ref TContext context, ReadOnlySpan<TEvent> events,
-        CancellationToken cancellationToken = default
-    )
+        CancellationToken cancellationToken = default)
         where TEvent : struct, IEvent
         where TContext : IEventPostContext<TEvent>, allows ref struct;
 

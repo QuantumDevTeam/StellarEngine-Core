@@ -24,8 +24,7 @@ public sealed record ModuleBuildOptions(
     bool Managed = true,
     bool Tests = false,
     bool Pack = false,
-    string? NativeWrapper = null
-);
+    string? NativeWrapper = null);
 
 /// <summary>
 /// One program to run.
@@ -40,8 +39,7 @@ public sealed record BuildStep(
     string Description,
     string FileName,
     IReadOnlyList<string> Arguments,
-    bool IsPack = false
-);
+    bool IsPack = false);
 
 /// <summary>
 /// Turns modules into the steps that build them: for each module in load order, its native projects (MSBuild of
@@ -65,17 +63,18 @@ public static class ModuleBuildPlanner
         ModuleSet set,
         IReadOnlyCollection<string> selected,
         ModuleBuildOptions options,
-        string? msbuild
-    )
+        string? msbuild)
     {
-        Dictionary<string, ResolvedModule> byId =
+        var byId =
             set.LoadOrder.ToDictionary(module => module.Id, StringComparer.Ordinal);
         HashSet<string> wanted = new(StringComparer.Ordinal);
 
         foreach (string id in selected.Count == 0 ? byId.Keys : selected)
         {
             if (!byId.ContainsKey(id))
+            {
                 throw new ToolException($"Unknown module {id}. Known: {string.Join(", ", byId.Keys)}");
+            }
 
             AddWithDependencies(id);
         }
@@ -86,18 +85,23 @@ public static class ModuleBuildPlanner
         string root = $"-p:StellarRoot={installation.Root.Replace('\\', '/').TrimEnd('/')}/";
         List<string> properties = [$"-p:Configuration={options.Configuration}", root];
         if (options.NativeWrapper is { Length: > 0 } wrapper)
+        {
             properties.Add($"-p:StellarNativeWrapper={wrapper}");
+        }
 
         foreach (ResolvedModule module in
                  set.LoadOrder.Where(module => wanted.Contains(module.Id) && module.Directory is not null))
         {
             if (options.Native)
+            {
                 foreach (string project in module.NativeProjectPaths)
                 {
                     if (msbuild is null)
+                    {
                         throw new ToolException(
-                            $"{module.Id} has native projects, and the MSBuild of Visual Studio was not found. " +
-                            $"Install Visual Studio with the C++ workload, set {MSBuildLocator.EnvironmentVariable}, or build with --no-native.");
+                            $"{module.Id} has native projects, and the MSBuild of Visual Studio was not found. "
+                            + $"Install Visual Studio with the C++ workload, set {MSBuildLocator.EnvironmentVariable}, or build with --no-native.");
+                    }
 
                     steps.Add(new BuildStep(module.Id, $"native {Path.GetFileNameWithoutExtension(project)}", msbuild,
                     [
@@ -105,20 +109,29 @@ public static class ModuleBuildPlanner
                         "-m", "-nologo", "-v:minimal"
                     ]));
                 }
+            }
 
             if (options.Managed && module.ProjectPath is { } managed)
+            {
                 steps.Add(new BuildStep(module.Id, $"build {Path.GetFileNameWithoutExtension(managed)}", "dotnet",
                     ["build", managed, "-v", "minimal", "--nologo", .. properties]));
+            }
 
             if (options.Pack && module.ProjectPath is { } packed)
+            {
                 steps.Add(new BuildStep(module.Id, $"pack {Path.GetFileNameWithoutExtension(packed)}", "dotnet",
                     ["pack", packed, "-o", installation.Packages, "-v", "quiet", "--nologo", .. properties], true));
+            }
 
             if (options.Tests)
+            {
                 foreach (string tests in module.TestProjectPaths.Where(path =>
                              path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)))
+                {
                     steps.Add(new BuildStep(module.Id, $"test {Path.GetFileNameWithoutExtension(tests)}", "dotnet",
                         ["test", tests, "--nologo", .. properties]));
+                }
+            }
         }
 
         return steps;
@@ -126,10 +139,14 @@ public static class ModuleBuildPlanner
         void AddWithDependencies(string id)
         {
             if (!wanted.Add(id))
+            {
                 return;
+            }
 
             foreach (string dependency in byId[id].Descriptor.Dependencies.Where(byId.ContainsKey))
+            {
                 AddWithDependencies(dependency);
+            }
         }
     }
 }
@@ -171,10 +188,14 @@ public sealed class ModuleBuilder
 
             int exitCode = _runner.Run(step.FileName, step.Arguments, workingDirectory);
             if (exitCode != 0)
+            {
                 throw new ToolException($"{step.Module}: {step.Description} failed with exit code {exitCode}");
+            }
 
             if (step.IsPack)
+            {
                 _packed?.Invoke();
+            }
         }
 
         _logger.Info(steps.Count == 0

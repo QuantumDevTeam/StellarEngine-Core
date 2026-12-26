@@ -48,11 +48,16 @@ public static class Profiler
     {
         get
         {
-            if (Volatile.Read(ref _attached) == 0) return null;
+            if (Volatile.Read(ref _attached) == 0)
+            {
+                return null;
+            }
 
             IEngineInstance? engine = EngineScope.Current;
             if (_lastVersion == Volatile.Read(ref _version) && ReferenceEquals(engine, _lastEngine))
+            {
                 return _lastSession;
+            }
 
             return Refresh(engine);
         }
@@ -65,7 +70,11 @@ public static class Profiler
     /// <returns>The session, or <c>null</c>.</returns>
     public static IProfilerSession? SessionOf(IEngineInstance? engine)
     {
-        if (engine is null) return Volatile.Read(ref _detached);
+        if (engine is null)
+        {
+            return Volatile.Read(ref _detached);
+        }
+
         return Sessions.TryGetValue(engine, out IProfilerSession? session) ? session : null;
     }
 
@@ -78,15 +87,26 @@ public static class Profiler
     /// <exception cref="InvalidOperationException">Thrown if the engine has a session already.</exception>
     public static IDisposable Attach(IEngineInstance? engine, IProfilerSession session)
     {
-        if (session is null) throw new ArgumentNullException(nameof(session));
+        if (session is null)
+        {
+            throw new ArgumentNullException(nameof(session));
+        }
 
         lock (Gate)
         {
             if (SessionOf(engine) is not null)
+            {
                 throw new InvalidOperationException($"{engine?.Name ?? "Code outside any engine"} is recorded already");
+            }
 
-            if (engine is null) Volatile.Write(ref _detached, session);
-            else Sessions.Add(engine, session);
+            if (engine is null)
+            {
+                Volatile.Write(ref _detached, session);
+            }
+            else
+            {
+                Sessions.Add(engine, session);
+            }
 
             Interlocked.Increment(ref _attached);
             Interlocked.Increment(ref _version);
@@ -110,10 +130,19 @@ public static class Profiler
     {
         lock (Gate)
         {
-            if (!ReferenceEquals(SessionOf(engine), session)) return;
+            if (!ReferenceEquals(SessionOf(engine), session))
+            {
+                return;
+            }
 
-            if (engine is null) Volatile.Write(ref _detached, null);
-            else Sessions.Remove(engine);
+            if (engine is null)
+            {
+                Volatile.Write(ref _detached, null);
+            }
+            else
+            {
+                Sessions.Remove(engine);
+            }
 
             Interlocked.Decrement(ref _attached);
             Interlocked.Increment(ref _version);
@@ -127,7 +156,10 @@ public static class Profiler
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _disposed, 1) == 0) Detach(engine, session);
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                Detach(engine, session);
+            }
         }
     }
 }

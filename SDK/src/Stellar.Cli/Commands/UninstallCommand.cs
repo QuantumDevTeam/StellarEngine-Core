@@ -30,9 +30,7 @@ public sealed class UninstallSettings
     [Description("Keep the packages of this installation in the NuGet cache")]
     public bool KeepPackageCache { get; set; }
 
-    [CommandOption("--dry-run")]
-    [Description("Only tell what would be removed")]
-    public bool DryRun { get; set; }
+    [CommandOption("--dry-run")] [Description("Only tell what would be removed")] public bool DryRun { get; set; }
 }
 
 public sealed class UninstallCommand

@@ -94,7 +94,11 @@ public readonly struct FilePath
     {
         get
         {
-            if (_domain is null || Value.Length == 0) throw new InvalidOperationException($"'{this}' has no parent");
+            if (_domain is null || Value.Length == 0)
+            {
+                throw new InvalidOperationException($"'{this}' has no parent");
+            }
+
             int slash = Value.LastIndexOf('/');
             return new FilePath(_domain, slash < 0 ? string.Empty : Value.Substring(0, slash));
         }
@@ -152,15 +156,26 @@ public readonly struct FilePath
     public static bool TryParse(string? text, out FilePath path)
     {
         path = default;
-        if (text is null) return false;
+        if (text is null)
+        {
+            return false;
+        }
 
         int separator = text.IndexOf(DomainSeparator, StringComparison.Ordinal);
-        if (separator <= 0) return false;
+        if (separator <= 0)
+        {
+            return false;
+        }
 
         if (!FileSystemNames.TryNormalizeName(text.Substring(0, separator), out string domain))
+        {
             return false;
+        }
+
         if (!FileSystemNames.TryNormalizePath(text.Substring(separator + DomainSeparator.Length), out string value))
+        {
             return false;
+        }
 
         path = new FilePath(domain, value);
         return true;
@@ -175,9 +190,20 @@ public readonly struct FilePath
     /// <exception cref="InvalidOperationException">Thrown for the empty path.</exception>
     public FilePath Combine(string relative)
     {
-        if (_domain is null) throw new InvalidOperationException("The empty path cannot be combined");
-        if (relative is null) throw new ArgumentNullException(nameof(relative));
-        if (relative.Length == 0) return this;
+        if (_domain is null)
+        {
+            throw new InvalidOperationException("The empty path cannot be combined");
+        }
+
+        if (relative is null)
+        {
+            throw new ArgumentNullException(nameof(relative));
+        }
+
+        if (relative.Length == 0)
+        {
+            return this;
+        }
 
         bool rooted = relative[0] is '/' or '\\';
         string joined = rooted || Value.Length == 0 ? relative : Value + "/" + relative;
@@ -201,9 +227,20 @@ public readonly struct FilePath
     /// <returns><c>true</c> if this path is inside <paramref name="directory"/>, but not <paramref name="directory"/> itself.</returns>
     public bool IsInside(FilePath directory)
     {
-        if (_domain is null || directory._domain is null) return false;
-        if (!string.Equals(_domain, directory._domain, StringComparison.Ordinal)) return false;
-        if (directory.Value.Length == 0) return Value.Length > 0;
+        if (_domain is null || directory._domain is null)
+        {
+            return false;
+        }
+
+        if (!string.Equals(_domain, directory._domain, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (directory.Value.Length == 0)
+        {
+            return Value.Length > 0;
+        }
 
         return Value.Length > directory.Value.Length
                && Value[directory.Value.Length] == '/'
@@ -215,8 +252,8 @@ public readonly struct FilePath
     /// <inheritdoc/>
     public bool Equals(FilePath other)
     {
-        return string.Equals(_domain, other._domain, StringComparison.Ordinal) &&
-               string.Equals(Value, other.Value, StringComparison.Ordinal);
+        return string.Equals(_domain, other._domain, StringComparison.Ordinal)
+               && string.Equals(Value, other.Value, StringComparison.Ordinal);
     }
 
     /// <inheritdoc/>

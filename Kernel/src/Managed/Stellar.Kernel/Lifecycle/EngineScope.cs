@@ -68,8 +68,11 @@ public static class EngineScope
     {
         IEngineInstance? engine = CurrentEngine.Value;
         if (engine is null && Detached == DetachedPolicy.Throw)
+        {
             throw new InvalidOperationException(
                 "This code runs outside any engine: enter the scope of its engine (EngineScope.Enter) where it starts");
+        }
+
         return engine;
     }
 

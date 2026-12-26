@@ -17,12 +17,14 @@ public static class EngineManifestStore
     /// <exception cref="ToolException">Thrown if the file is missing, malformed or of an unknown format version.</exception>
     public static EngineManifest Load(string path)
     {
-        var manifest = StellarJson.Read<EngineManifest>(path);
+        EngineManifest manifest = StellarJson.Read<EngineManifest>(path);
 
         if (manifest.SchemaVersion != EngineManifest.CurrentSchemaVersion)
+        {
             throw new ToolException(
-                $"{path} has format version {manifest.SchemaVersion}, " +
-                $"this build understands {EngineManifest.CurrentSchemaVersion}");
+                $"{path} has format version {manifest.SchemaVersion}, "
+                + $"this build understands {EngineManifest.CurrentSchemaVersion}");
+        }
 
         return manifest;
     }

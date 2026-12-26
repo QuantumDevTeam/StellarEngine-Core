@@ -52,8 +52,10 @@ public static unsafe class NativeCore
         Exports.Check(Exports.stellar_core_get_abi_version(&version));
 
         if (!version.Satisfies(RequiredAbi))
+        {
             throw new Kernel.Interop.NativeCoreException(
                 Kernel.Interop.NativeResult.VersionMismatch,
                 $"Native exports are {version}, {RequiredAbi} is required");
+        }
     }
 }

@@ -25,8 +25,7 @@ public sealed record ProjectTemplateInfo(
     string Name,
     string? Description,
     string? AliasOf,
-    IReadOnlyList<string> ModuleTemplates
-);
+    IReadOnlyList<string> ModuleTemplates);
 
 /// <summary>
 /// Creates projects (games, libraries) from <c>Shared/Templates/Projects</c>.
@@ -87,7 +86,9 @@ public sealed class ProjectScaffolder
             templates.Add(new ProjectTemplateInfo(name, manifest.Description, null, ModuleTemplatesOf(manifest)));
 
             foreach (KeyValuePair<string, string> alias in manifest.Aliases ?? new Dictionary<string, string>())
+            {
                 aliases.Add(new ProjectTemplateInfo(alias.Key, null, alias.Value, []));
+            }
         }
 
         return [.. templates, .. aliases.OrderBy(alias => alias.Name, StringComparer.Ordinal)];
@@ -110,17 +111,23 @@ public sealed class ProjectScaffolder
 
         string templateDirectory = Path.Combine(_templatesDirectory, template);
         if (template.Length == 0 || !Directory.Exists(templateDirectory))
+        {
             throw new ToolException($"Unknown template '{template}'. Available: {string.Join(", ", ListTemplates())}");
+        }
 
         TemplateManifest manifest = TemplateRenderer.ReadManifest(templateDirectory);
         if (module is not null && manifest.ModuleTemplate is null)
+        {
             throw new ToolException($"{template} is made of no module template: '{spec}' means nothing");
+        }
 
         module ??= manifest.ModuleTemplate;
-        if (module is not null &&
-            (module.Length == 0 || !Directory.Exists(Path.Combine(ModuleTemplatesDirectory, module))))
+        if (module is not null
+            && (module.Length == 0 || !Directory.Exists(Path.Combine(ModuleTemplatesDirectory, module))))
+        {
             throw new ToolException(
                 $"Unknown module template '{module}'. Available: {string.Join(", ", TemplateRenderer.List(ModuleTemplatesDirectory))}");
+        }
 
         return (template, module);
     }
@@ -137,11 +144,12 @@ public sealed class ProjectScaffolder
     /// <param name="references">Reads the references of the project for its solution; MSBuild if <c>null</c>.</param>
     public void Create(
         string template, string projectName, string outputDirectory, StellarInstallation installation,
-        bool flat = false, IProjectReferenceReader? references = null
-    )
+        bool flat = false, IProjectReferenceReader? references = null)
     {
         if (!ProjectNamePattern.IsMatch(projectName))
+        {
             throw new ToolException($"'{projectName}' is not a valid project name");
+        }
 
         (string name, string? module) = Resolve(template);
         string templateDirectory = Path.Combine(_templatesDirectory, name);
@@ -156,15 +164,21 @@ public sealed class ProjectScaffolder
         };
         // #<{{Mark.WIP}}> in a template: no mark there, a mark in the project
         foreach (KeyValuePair<string, string> mark in MarkCatalog.TemplateValues(installation.Root))
+        {
             if (!values.ContainsKey(mark.Key))
+            {
                 values[mark.Key] = mark.Value;
+            }
+        }
 
         outputDirectory = Path.GetFullPath(outputDirectory);
         if (SolutionAt(outputDirectory) is { } solution)
         {
             if (flat)
+            {
                 throw new ToolException(
                     $"{outputDirectory} is in the solution {solution.Name}: a project there joins it. Leave out --flat");
+            }
 
             AddToSolution(solution, templateDirectory, module, projectName, outputDirectory, installation, values,
                 references);
@@ -210,11 +224,12 @@ public sealed class ProjectScaffolder
     private void CreateLibrary(
         string templateDirectory, string module, string projectName, string outputDirectory,
         StellarInstallation installation, Dictionary<string, string> values, bool flat,
-        IProjectReferenceReader? references
-    )
+        IProjectReferenceReader? references)
     {
         if (flat)
+        {
             throw new ToolException("A library is a module of its solution: it cannot be made flat");
+        }
 
         string libraryDirectory = Path.Combine(outputDirectory, projectName);
         bool exists = File.Exists(Path.Combine(libraryDirectory, ModuleConventions.DescriptorFileName(projectName)));
@@ -224,14 +239,14 @@ public sealed class ProjectScaffolder
         new ModuleScaffolder(installation, _logger).Create(
             new ModuleRequest(projectName, ModuleLevel.EndPoint, null, module, libraryDirectory, true));
 
-        StellarSolution solution =
+        var solution =
             StellarSolution.Load(Path.Combine(outputDirectory, projectName + StellarSolution.Extension));
         SolutionModules.Sync(solution, installation, _logger);
         solution.Sync(new SolutionGenerator(installation.Root, references ?? new MSBuildProjectReferenceReader(),
             _logger));
 
-        _logger.Info($"Solution {projectName} {(exists ? "updated" : "created")} in {outputDirectory}, " +
-                     $"its library ({module}) in {libraryDirectory}");
+        _logger.Info($"Solution {projectName} {(exists ? "updated" : "created")} in {outputDirectory}, "
+                     + $"its library ({module}) in {libraryDirectory}");
     }
 
     // A project in a solution that exists: its folder is the one given, or <solution>/<name> when the solution itself is
@@ -239,8 +254,7 @@ public sealed class ProjectScaffolder
     // template, rendered beside the solution and moved in. Then the catalog of the solution and its .sln follow.
     private void AddToSolution(
         StellarSolution solution, string templateDirectory, string? module, string projectName, string outputDirectory,
-        StellarInstallation installation, Dictionary<string, string> values, IProjectReferenceReader? references
-    )
+        StellarInstallation installation, Dictionary<string, string> values, IProjectReferenceReader? references)
     {
         string target = SamePath(outputDirectory, solution.Directory)
             ? Path.Combine(solution.Directory, projectName)
@@ -254,7 +268,9 @@ public sealed class ProjectScaffolder
         else
         {
             if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+            {
                 throw new ToolException($"{target} already exists and is not empty");
+            }
 
             // On the same drive as the solution, so the folder moves instead of being copied
             string scratch = Path.Combine(solution.Directory, SolutionModules.CatalogFolder,
@@ -264,16 +280,25 @@ public sealed class ProjectScaffolder
                 _renderer.Render(templateDirectory, scratch, values);
                 string project = Path.Combine(scratch, projectName);
                 if (!Directory.Exists(project))
+                {
                     throw new ToolException(
                         $"The template has no folder {projectName}: it makes a solution, not a project of one");
+                }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                if (Directory.Exists(target)) Directory.Delete(target);
+                if (Directory.Exists(target))
+                {
+                    Directory.Delete(target);
+                }
+
                 Directory.Move(project, target);
             }
             finally
             {
-                if (Directory.Exists(scratch)) Directory.Delete(scratch, true);
+                if (Directory.Exists(scratch))
+                {
+                    Directory.Delete(scratch, true);
+                }
             }
         }
 
@@ -287,7 +312,9 @@ public sealed class ProjectScaffolder
     {
         string? existing = directory;
         while (existing is not null && !Directory.Exists(existing))
+        {
             existing = Path.GetDirectoryName(existing);
+        }
 
         return existing is null ? null : StellarSolution.Find(existing);
     }
@@ -304,7 +331,9 @@ public sealed class ProjectScaffolder
         {
             TemplateManifest manifest = TemplateRenderer.ReadManifest(Path.Combine(_templatesDirectory, template));
             if (manifest.Aliases is { } aliases && aliases.TryGetValue(name, out string? target))
+            {
                 return target;
+            }
         }
 
         return null;
@@ -313,7 +342,9 @@ public sealed class ProjectScaffolder
     private IReadOnlyList<string> ModuleTemplatesOf(TemplateManifest manifest)
     {
         if (manifest.ModuleTemplate is not { } fallback)
+        {
             return [];
+        }
 
         return
         [
@@ -332,10 +363,18 @@ public sealed class ProjectScaffolder
         {
             string target = Path.Combine(outputDirectory, Path.GetFileName(entry));
             if (File.Exists(target) || Directory.Exists(target))
+            {
                 throw new ToolException($"The template has {Path.GetFileName(entry)} twice: it cannot be made flat");
+            }
 
-            if (Directory.Exists(entry)) Directory.Move(entry, target);
-            else File.Move(entry, target);
+            if (Directory.Exists(entry))
+            {
+                Directory.Move(entry, target);
+            }
+            else
+            {
+                File.Move(entry, target);
+            }
         }
 
         Directory.Delete(projectDirectory);

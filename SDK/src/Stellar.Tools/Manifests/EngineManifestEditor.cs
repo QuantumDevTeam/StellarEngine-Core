@@ -22,7 +22,9 @@ public static class EngineManifestEditor
         ModuleOverride? existing =
             manifest.Modules.FirstOrDefault(entry => string.Equals(entry.Id, id, StringComparison.Ordinal));
         if (existing is not null)
+        {
             return existing;
+        }
 
         var created = new ModuleOverride { Id = id };
         manifest.Modules = [.. manifest.Modules.Append(created).OrderBy(entry => entry.Id, StringComparer.Ordinal)];
@@ -48,10 +50,15 @@ public static class EngineManifestEditor
         manifest.Modules =
         [
             .. manifest.Modules.Where(entry =>
-                entry.Enabled is not null || entry.Path is not null || entry.Link is not null ||
-                entry.Version is not null
-                || entry.Level is not null || entry.Description is not null || entry.Project is not null
-                || entry.NativeProjects is not null || entry.Dependencies is not null)
+                entry.Enabled is not null
+                || entry.Path is not null
+                || entry.Link is not null
+                || entry.Version is not null
+                || entry.Level is not null
+                || entry.Description is not null
+                || entry.Project is not null
+                || entry.NativeProjects is not null
+                || entry.Dependencies is not null)
         ];
     }
 }

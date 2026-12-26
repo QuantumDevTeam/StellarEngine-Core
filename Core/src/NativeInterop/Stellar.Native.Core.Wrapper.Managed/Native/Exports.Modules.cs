@@ -15,8 +15,7 @@ internal static unsafe partial class Exports
     [LibraryImport(Library)]
     internal static partial NativeResult stellar_module_get_name(
         nint context, NativeHandle module, byte* buffer,
-        nuint capacity, nuint* required
-    );
+        nuint capacity, nuint* required);
 
     [LibraryImport(Library)]
     internal static partial NativeResult stellar_module_count(nint context, nuint* count);

@@ -62,14 +62,19 @@ public readonly struct ContentType
     /// <exception cref="ArgumentException">Thrown if <paramref name="mediaType"/> is not <c>type/subtype</c>.</exception>
     public ContentType(string mediaType, ContentKind kind, string? charset = null)
     {
-        if (mediaType is null) throw new ArgumentNullException(nameof(mediaType));
+        if (mediaType is null)
+        {
+            throw new ArgumentNullException(nameof(mediaType));
+        }
 
         int slash = mediaType.IndexOf('/');
         if (slash <= 0
             || slash == mediaType.Length - 1
             || mediaType.IndexOf('/', slash + 1) >= 0
             || mediaType.IndexOf(' ') >= 0)
+        {
             throw new ArgumentException($"'{mediaType}' is not a media type: expected type/subtype", nameof(mediaType));
+        }
 
         _mediaType = mediaType.ToLowerInvariant();
         Kind = kind;

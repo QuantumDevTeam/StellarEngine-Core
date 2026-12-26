@@ -14,11 +14,13 @@ public sealed class DoctorCommand
 {
     public override int Execute(CommandContext context)
     {
-        StellarInstallation? installation = StellarInstallation.TryLocate();
+        var installation = StellarInstallation.TryLocate();
         bool healthy = Report("Installation found", installation is not null, installation?.Root);
 
         if (installation is null)
+        {
             return 1;
+        }
 
         healthy &= Report("Sources of the core present", installation.HasCoreSources, installation.Root);
         healthy &= Report("Installed ('stellar install' ran)", installation.IsInstalled, installation.EngineManifest);
@@ -34,6 +36,7 @@ public sealed class DoctorCommand
             MSBuildLocator.Find() ?? MSBuildLocator.EnvironmentVariable, true);
 
         if (installation.IsInstalled)
+        {
             try
             {
                 ModuleSet set = ModuleSynchronizer.Load(installation);
@@ -41,12 +44,15 @@ public sealed class DoctorCommand
                     $"{set.LoadOrder.Count} module(s), {set.Resolution.Disabled.Count} disabled");
 
                 foreach (string warning in set.Resolution.Warnings)
+                {
                     Report(warning, false, null, true);
+                }
             }
             catch (ToolException exception)
             {
                 healthy &= Report("Modules are consistent", false, exception.Message);
             }
+        }
 
         healthy &= ReportTools();
 
@@ -61,6 +67,7 @@ public sealed class DoctorCommand
         try
         {
             foreach (RegisteredTool tool in ToolRegistry.ForCurrentUser().List())
+            {
                 try
                 {
                     Report($"Tool {tool.Name}", true, tool.ResolveEntry(), true);
@@ -69,6 +76,7 @@ public sealed class DoctorCommand
                 {
                     Report($"Tool {tool.Name}", false, exception.Message, true);
                 }
+            }
 
             return true;
         }

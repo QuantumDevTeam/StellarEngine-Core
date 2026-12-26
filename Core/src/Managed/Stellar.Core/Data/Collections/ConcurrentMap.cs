@@ -36,10 +36,13 @@ public class ConcurrentMap<TKey, TValue>
     public ConcurrentMap(IEqualityComparer<TKey>? comparer = null)
     {
         _items = new ConcurrentDictionary<TKey, TValue>(comparer ?? EqualityComparer<TKey>.Default);
-        _normalizes = GetType() != typeof(ConcurrentMap<TKey, TValue>) && NormalizingTypes.GetOrAdd(GetType(),
-            static type => type.GetMethod(nameof(NormalizeKey), BindingFlags.Instance | BindingFlags.NonPublic,
-                    [typeof(TKey)])!
-                .DeclaringType != typeof(ConcurrentMap<TKey, TValue>));
+        _normalizes = GetType() != typeof(ConcurrentMap<TKey, TValue>)
+                      && NormalizingTypes.GetOrAdd(GetType(),
+                          static type => type.GetMethod(nameof(NormalizeKey),
+                                                 BindingFlags.Instance | BindingFlags.NonPublic,
+                                                 [typeof(TKey)])!
+                                             .DeclaringType
+                                         != typeof(ConcurrentMap<TKey, TValue>));
     }
 
     /// <summary>
@@ -88,7 +91,10 @@ public class ConcurrentMap<TKey, TValue>
     /// <returns><c>true</c> if the map has a value for the key.</returns>
     public bool TryGet(TKey key, [MaybeNullWhen(false)] out TValue value)
     {
-        if (TryNormalize(key, out TKey? normalized)) return _items.TryGetValue(normalized, out value);
+        if (TryNormalize(key, out TKey? normalized))
+        {
+            return _items.TryGetValue(normalized, out value);
+        }
 
         value = default;
         return false;
@@ -119,12 +125,20 @@ public class ConcurrentMap<TKey, TValue>
         {
             if (_items.TryGetValue(normalized, out TValue? old))
             {
-                if (!_items.TryUpdate(normalized, value, old)) continue;
+                if (!_items.TryUpdate(normalized, value, old))
+                {
+                    continue;
+                }
+
                 OnChanged(new MapChange<TKey, TValue>(ChangeKind.Replaced, normalized, value, old));
                 return;
             }
 
-            if (!_items.TryAdd(normalized, value)) continue;
+            if (!_items.TryAdd(normalized, value))
+            {
+                continue;
+            }
+
             OnChanged(new MapChange<TKey, TValue>(ChangeKind.Added, normalized, value));
             return;
         }
@@ -140,7 +154,10 @@ public class ConcurrentMap<TKey, TValue>
     {
         TKey normalized = NormalizeKey(key);
         Validate(normalized, value);
-        if (!_items.TryAdd(normalized, value)) return false;
+        if (!_items.TryAdd(normalized, value))
+        {
+            return false;
+        }
 
         OnChanged(new MapChange<TKey, TValue>(ChangeKind.Added, normalized, value));
         return true;
@@ -156,7 +173,10 @@ public class ConcurrentMap<TKey, TValue>
     {
         ArgumentNullException.ThrowIfNull(factory);
         TKey normalized = NormalizeKey(key);
-        if (_items.TryGetValue(normalized, out TValue? existing)) return existing;
+        if (_items.TryGetValue(normalized, out TValue? existing))
+        {
+            return existing;
+        }
 
         TValue value = factory(normalized);
         Validate(normalized, value);
@@ -196,7 +216,10 @@ public class ConcurrentMap<TKey, TValue>
     /// </summary>
     public void Clear()
     {
-        if (_items.IsEmpty) return;
+        if (_items.IsEmpty)
+        {
+            return;
+        }
 
         _items.Clear();
         OnChanged(new MapChange<TKey, TValue>(ChangeKind.Cleared, default!, default!));
@@ -271,7 +294,10 @@ public class ConcurrentMap<TKey, TValue>
     {
         int version = Volatile.Read(ref _version);
         View? view = _view;
-        if (view is not null && view.Version == version) return view;
+        if (view is not null && view.Version == version)
+        {
+            return view;
+        }
 
         view = new View(version, [.. _items]);
         _view = view;
@@ -316,10 +342,17 @@ public class ConcurrentMap<TKey, TValue>
 
         private static T[] Project<T>(KeyValuePair<TKey, TValue>[] pairs, Func<KeyValuePair<TKey, TValue>, T> part)
         {
-            if (pairs.Length == 0) return [];
+            if (pairs.Length == 0)
+            {
+                return [];
+            }
 
-            T[] items = new T[pairs.Length];
-            for (int i = 0; i < pairs.Length; i++) items[i] = part(pairs[i]);
+            var items = new T[pairs.Length];
+            for (int i = 0; i < pairs.Length; i++)
+            {
+                items[i] = part(pairs[i]);
+            }
+
             return items;
         }
     }

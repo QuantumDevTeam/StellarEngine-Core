@@ -20,18 +20,28 @@ internal static class JsonTextLocator
         string searchKey = $"\"{jsonKey}\"";
 
         int keyIndex = content.IndexOf(searchKey, System.StringComparison.Ordinal);
-        if (keyIndex < 0) return Location.None;
+        if (keyIndex < 0)
+        {
+            return Location.None;
+        }
 
         // Skip past the key token itself
         int pos = keyIndex + searchKey.Length;
 
         // Skip whitespace and the colon separator
         pos = SkipWhitespace(content, pos);
-        if (pos >= content.Length || content[pos] != ':') return Location.None;
+        if (pos >= content.Length || content[pos] != ':')
+        {
+            return Location.None;
+        }
+
         pos++; // consume ':'
         pos = SkipWhitespace(content, pos);
 
-        if (pos >= content.Length) return Location.None;
+        if (pos >= content.Length)
+        {
+            return Location.None;
+        }
 
         int valueStart;
         int valueEnd;
@@ -41,7 +51,11 @@ internal static class JsonTextLocator
             // String value — include the quotes so the whole token is underlined.
             valueStart = pos;
             int closingQuote = FindClosingQuote(content, pos + 1);
-            if (closingQuote < 0) return Location.None;
+            if (closingQuote < 0)
+            {
+                return Location.None;
+            }
+
             valueEnd = closingQuote + 1; // exclusive
         }
         else
@@ -53,14 +67,19 @@ internal static class JsonTextLocator
                    && content[pos] != '}'
                    && content[pos] != '\n'
                    && content[pos] != '\r')
+            {
                 pos++;
+            }
 
             valueEnd = pos;
         }
 
-        if (valueEnd <= valueStart) return Location.None;
+        if (valueEnd <= valueStart)
+        {
+            return Location.None;
+        }
 
-        TextSpan span = TextSpan.FromBounds(valueStart, valueEnd);
+        var span = TextSpan.FromBounds(valueStart, valueEnd);
         LinePositionSpan lineSpan = sourceText.Lines.GetLinePositionSpan(span);
 
         return Location.Create(filePath, span, lineSpan);
@@ -71,9 +90,13 @@ internal static class JsonTextLocator
     private static int SkipWhitespace(string text, int pos)
     {
         while (pos < text.Length
-               && (text[pos] == ' ' || text[pos] == '\t'
-                                    || text[pos] == '\r' || text[pos] == '\n'))
+               && (text[pos] == ' '
+                   || text[pos] == '\t'
+                   || text[pos] == '\r'
+                   || text[pos] == '\n'))
+        {
             pos++;
+        }
 
         return pos;
     }
@@ -92,7 +115,11 @@ internal static class JsonTextLocator
                 continue;
             } // skip escaped char
 
-            if (text[pos] == '"') return pos;
+            if (text[pos] == '"')
+            {
+                return pos;
+            }
+
             pos++;
         }
 

@@ -76,7 +76,9 @@ public sealed class InstallationRegistry
     public InstallationRegistry(string directory)
     {
         if (string.IsNullOrWhiteSpace(directory))
+        {
             throw new ArgumentException("The registry directory must not be empty", nameof(directory));
+        }
 
         Directory = Path.GetFullPath(directory);
     }
@@ -139,7 +141,9 @@ public sealed class InstallationRegistry
     public void Register(string orchesterVersion, StellarInstallation installation)
     {
         if (string.IsNullOrWhiteSpace(orchesterVersion))
+        {
             throw new ArgumentException("The orchestra version must not be empty", nameof(orchesterVersion));
+        }
 
         InstallationRegistryFile file = Read();
         file.Installations.RemoveAll(entry =>
@@ -164,7 +168,9 @@ public sealed class InstallationRegistry
         ];
 
         if (removed.Count == 0)
+        {
             return [];
+        }
 
         file.Installations.RemoveAll(removed.Contains);
         Write(file);
@@ -189,9 +195,12 @@ public sealed class InstallationRegistry
             // Nothing registered: the registry leaves nothing behind, and an empty folder goes with it
             Delete(File);
             Delete(MSBuildFile);
-            if (System.IO.Directory.Exists(Directory) &&
-                !System.IO.Directory.EnumerateFileSystemEntries(Directory).Any())
+            if (System.IO.Directory.Exists(Directory)
+                && !System.IO.Directory.EnumerateFileSystemEntries(Directory).Any())
+            {
                 System.IO.Directory.Delete(Directory);
+            }
+
             return;
         }
 
@@ -231,6 +240,8 @@ public sealed class InstallationRegistry
     private static void Delete(string path)
     {
         if (System.IO.File.Exists(path))
+        {
             System.IO.File.Delete(path);
+        }
     }
 }

@@ -22,15 +22,21 @@ public static class MSBuildLocator
     {
         string? explicitPath = System.Environment.GetEnvironmentVariable(EnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(explicitPath) && File.Exists(explicitPath))
+        {
             return explicitPath;
+        }
 
         string? programFiles = System.Environment.GetEnvironmentVariable("ProgramFiles(x86)");
         if (string.IsNullOrEmpty(programFiles))
+        {
             return null;
+        }
 
         string vswhere = Path.Combine(programFiles, "Microsoft Visual Studio", "Installer", "vswhere.exe");
         if (!File.Exists(vswhere))
+        {
             return null;
+        }
 
         var start = new ProcessStartInfo(vswhere,
             "-latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe")
@@ -40,9 +46,11 @@ public static class MSBuildLocator
             CreateNoWindow = true
         };
 
-        using Process? process = Process.Start(start);
+        using var process = Process.Start(start);
         if (process is null)
+        {
             return null;
+        }
 
         string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();

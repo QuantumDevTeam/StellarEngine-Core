@@ -28,7 +28,11 @@ public static class FileSystemNames
     /// <exception cref="ArgumentException">Thrown if <paramref name="name"/> is not a valid name.</exception>
     public static string NormalizeName(string name, string parameter = "name")
     {
-        if (name is null) throw new ArgumentNullException(parameter);
+        if (name is null)
+        {
+            throw new ArgumentNullException(parameter);
+        }
+
         return TryNormalizeName(name, out string normalized)
             ? normalized
             : throw new ArgumentException(
@@ -44,7 +48,10 @@ public static class FileSystemNames
     public static bool TryNormalizeName(string? name, out string normalized)
     {
         normalized = string.Empty;
-        if (string.IsNullOrEmpty(name)) return false;
+        if (string.IsNullOrEmpty(name))
+        {
+            return false;
+        }
 
         bool lower = true;
         for (int i = 0; i < name.Length; i++)
@@ -56,8 +63,16 @@ public static class FileSystemNames
                 continue;
             }
 
-            if (c is >= 'a' and <= 'z' or >= '0' and <= '9') continue;
-            if (i > 0 && c is '.' or '_' or '-') continue;
+            if (c is >= 'a' and <= 'z' or >= '0' and <= '9')
+            {
+                continue;
+            }
+
+            if (i > 0 && c is '.' or '_' or '-')
+            {
+                continue;
+            }
+
             return false;
         }
 
@@ -75,12 +90,19 @@ public static class FileSystemNames
             return false;
         }
 
-        if (path.Length == 0) return true;
+        if (path.Length == 0)
+        {
+            return true;
+        }
 
         // Most paths are in their form already: check them without allocating
         if (IsNormalized(path, out error))
         {
-            if (error.Length != 0) return false;
+            if (error.Length != 0)
+            {
+                return false;
+            }
+
             normalized = path;
             return true;
         }
@@ -90,7 +112,10 @@ public static class FileSystemNames
         int start = 0;
         for (int i = 0; i <= path.Length; i++)
         {
-            if (i < path.Length && path[i] is not ('/' or '\\')) continue;
+            if (i < path.Length && path[i] is not ('/' or '\\'))
+            {
+                continue;
+            }
 
             int length = i - start;
             if (length == 0 || (length == 1 && path[start] == '.'))
@@ -112,7 +137,11 @@ public static class FileSystemNames
                 continue;
             }
 
-            if (!IsValidSegment(path, start, length, out error)) return false;
+            if (!IsValidSegment(path, start, length, out error))
+            {
+                return false;
+            }
+
             segments[count++] = path.Substring(start, length);
             start = i + 1;
         }
@@ -130,7 +159,11 @@ public static class FileSystemNames
     /// <exception cref="ArgumentException">Thrown if <paramref name="path"/> is not a valid path.</exception>
     public static string NormalizePath(string path, string parameter = "path")
     {
-        if (path is null) throw new ArgumentNullException(parameter);
+        if (path is null)
+        {
+            throw new ArgumentNullException(parameter);
+        }
+
         return TryNormalizePath(path, out string normalized, out string error)
             ? normalized
             : throw new ArgumentException($"'{path}' is not a valid path: {error}", parameter);
@@ -156,14 +189,30 @@ public static class FileSystemNames
         {
             if (i < path.Length && path[i] != '/')
             {
-                if (path[i] == '\\') return false;
+                if (path[i] == '\\')
+                {
+                    return false;
+                }
+
                 continue;
             }
 
             int length = i - start;
-            if (length == 0) return false;
-            if (path[start] == '.' && (length == 1 || (length == 2 && path[start + 1] == '.'))) return false;
-            if (!IsValidSegment(path, start, length, out error)) return true;
+            if (length == 0)
+            {
+                return false;
+            }
+
+            if (path[start] == '.' && (length == 1 || (length == 2 && path[start + 1] == '.')))
+            {
+                return false;
+            }
+
+            if (!IsValidSegment(path, start, length, out error))
+            {
+                return true;
+            }
+
             start = i + 1;
         }
 

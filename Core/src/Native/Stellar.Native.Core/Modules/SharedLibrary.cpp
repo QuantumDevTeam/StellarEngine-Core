@@ -20,8 +20,8 @@ namespace Stellar::Native::Core::Modules
         Close();
     }
 
-    SharedLibrary::SharedLibrary(SharedLibrary&& other) noexcept :
-        _handle(std::exchange(other._handle, nullptr)) {}
+    SharedLibrary::SharedLibrary(SharedLibrary&& other) noexcept
+        : _handle(std::exchange(other._handle, nullptr)) {}
 
     SharedLibrary& SharedLibrary::operator=(SharedLibrary&& other) noexcept
     {
@@ -53,7 +53,8 @@ namespace Stellar::Native::Core::Modules
         library._handle = ::dlopen(std::string(path).c_str(), RTLD_NOW);
 
         if (!library._handle)
-            throw Failures::NativeException(std::format("Cannot load {}: {}", path, ::dlerror()), STELLAR_RESULT_NOT_FOUND);
+            throw Failures::NativeException(std::format("Cannot load {}: {}", path, ::dlerror()),
+                                            STELLAR_RESULT_NOT_FOUND);
 #endif
 
         return library;

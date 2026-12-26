@@ -41,8 +41,7 @@ public readonly record struct MapChange<TKey, TValue>(
     ChangeKind Kind,
     TKey Key,
     TValue Value,
-    TValue OldValue = default!
-);
+    TValue OldValue = default!);
 
 /// <summary>
 /// An array that stays valid until the collection changes: built once per change, then shared by every reader.
@@ -69,7 +68,10 @@ internal sealed class SnapshotCache<T>(Func<T[]> build)
     {
         int version = Volatile.Read(ref _version);
         Holder? holder = _holder;
-        if (holder is not null && holder.Version == version) return holder.Items;
+        if (holder is not null && holder.Version == version)
+        {
+            return holder.Items;
+        }
 
         // Built after reading the version: a change in between only makes the next reader build again
         T[] items = build();
@@ -109,7 +111,10 @@ public struct SnapshotEnumerator<T>
     public bool MoveNext()
     {
         int next = _index + 1;
-        if (next >= _items.Length) return false;
+        if (next >= _items.Length)
+        {
+            return false;
+        }
 
         _index = next;
         return true;

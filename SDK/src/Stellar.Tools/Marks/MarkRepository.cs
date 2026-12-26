@@ -59,16 +59,22 @@ public sealed class MarkRepository
         {
             if (Path.GetFileName(path) != "*")
             {
-                if (!IsRepository(path)) throw new ToolException($"{path} is not a repository");
+                if (!IsRepository(path))
+                {
+                    throw new ToolException($"{path} is not a repository");
+                }
+
                 directories.Add(path);
                 continue;
             }
 
             string area = Path.GetDirectoryName(path)!;
             if (Directory.Exists(area))
+            {
                 directories.AddRange(Directory.GetDirectories(area)
                     .Where(IsRepository)
                     .OrderBy(directory => directory, StringComparer.Ordinal));
+            }
         }
 
         return
@@ -137,12 +143,14 @@ public sealed class MarkRepository
     public IReadOnlyList<string> InstallHooks()
     {
         string hooks = HooksDirectory();
-        Dictionary<string, string> paths = HookNames.ToDictionary(name => name, name => Path.Combine(hooks, name));
+        var paths = HookNames.ToDictionary(name => name, name => Path.Combine(hooks, name));
 
         string? foreign = paths.Values.FirstOrDefault(path => File.Exists(path) && !IsOurs(path));
         if (foreign is not null)
+        {
             throw new ToolException(
                 $"{foreign} is not a hook of 'stellar marks': add 'stellar marks check' to it by hand");
+        }
 
         Directory.CreateDirectory(hooks);
         foreach (KeyValuePair<string, string> pair in paths)
@@ -153,9 +161,13 @@ public sealed class MarkRepository
                 $"#!/bin/sh\n{HookMark}\nstellar marks check {what} || {{\n  echo \"Stopped by the marks of the code (stellar marks check {what})\" >&2\n  exit 1\n}}\n");
 #if NET
             if (!OperatingSystem.IsWindows())
+            {
                 File.SetUnixFileMode(pair.Value,
-                    File.GetUnixFileMode(pair.Value) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute |
-                    UnixFileMode.OtherExecute);
+                    File.GetUnixFileMode(pair.Value)
+                    | UnixFileMode.UserExecute
+                    | UnixFileMode.GroupExecute
+                    | UnixFileMode.OtherExecute);
+            }
 #endif
         }
 
@@ -232,7 +244,7 @@ public sealed class MarkRepository
 
         using (process)
         {
-            Task<string> error = Task.Run(() => process.StandardError.ReadToEnd());
+            var error = Task.Run(() => process.StandardError.ReadToEnd());
             string output = process.StandardOutput.ReadToEnd();
             process.WaitForExit();
 

@@ -24,7 +24,10 @@ public readonly struct Label
     /// <exception cref="ArgumentException">Thrown if the name is empty or blank.</exception>
     public Label(Identifier identifier, string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A label has a name", nameof(name));
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("A label has a name", nameof(name));
+        }
 
         UID = identifier;
         _name = name;

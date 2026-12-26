@@ -21,8 +21,11 @@ public sealed class JsonSource
     public JsonSource(JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.Object)
+        {
             throw new ArgumentException($"Settings are read from a JSON object, not from {value.ValueKind}",
                 nameof(value));
+        }
+
         _object = value.Clone();
     }
 
@@ -32,10 +35,14 @@ public sealed class JsonSource
     /// <returns>The source; <c>null</c> when the text is not a JSON object.</returns>
     public static JsonSource? TryParse(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json)) return null;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
         try
         {
-            using JsonDocument document = JsonDocument.Parse(json);
+            using var document = JsonDocument.Parse(json);
             return document.RootElement.ValueKind == JsonValueKind.Object ? new JsonSource(document.RootElement) : null;
         }
         catch (JsonException)
@@ -69,7 +76,11 @@ public sealed class JsonSource
     {
         foreach (JsonProperty member in _object.EnumerateObject())
         {
-            if (!string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             value = member.Value;
             return true;
         }

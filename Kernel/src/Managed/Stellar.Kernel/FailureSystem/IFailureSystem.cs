@@ -73,8 +73,7 @@ public interface IFailureHandler
 /// <param name="Kind">The one kind heard; <c>null</c> for every kind.</param>
 public readonly record struct FailureFilter(
     FailureLevel MinimumLevel = FailureLevel.NonCritical,
-    FailureKind? Kind = null
-)
+    FailureKind? Kind = null)
 {
     /// <summary>
     /// Gets whether a failure passes the filter.

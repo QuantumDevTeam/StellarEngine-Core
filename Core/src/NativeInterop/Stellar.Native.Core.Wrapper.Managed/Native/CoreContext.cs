@@ -62,7 +62,8 @@ public sealed unsafe class CoreContext
     /// freed.
     /// </summary>
     public NativeAllocator Allocator =>
-        _allocator ?? Interlocked.CompareExchange(ref _allocator, new NativeAllocator(AllocatorOf(Handle), false), null)
+        _allocator
+        ?? Interlocked.CompareExchange(ref _allocator, new NativeAllocator(AllocatorOf(Handle), false), null)
         ?? _allocator;
 
     /// <summary>The handle the exports take; 0 for the default context.</summary>
@@ -82,7 +83,10 @@ public sealed unsafe class CoreContext
     /// <returns>Whether it had one.</returns>
     public static bool Release(IEngineInstance engine)
     {
-        if (engine is null || !Engines.TryGetValue(engine, out CoreContext? context)) return false;
+        if (engine is null || !Engines.TryGetValue(engine, out CoreContext? context))
+        {
+            return false;
+        }
 
         Engines.Remove(engine);
         context.Dispose();
@@ -112,9 +116,15 @@ public sealed unsafe class CoreContext
 
     private void Destroy()
     {
-        if (!_owned) return;
+        if (!_owned)
+        {
+            return;
+        }
 
         IntPtr handle = Interlocked.Exchange(ref _handle, 0);
-        if (handle != 0) Exports.stellar_core_context_destroy(handle);
+        if (handle != 0)
+        {
+            Exports.stellar_core_context_destroy(handle);
+        }
     }
 }

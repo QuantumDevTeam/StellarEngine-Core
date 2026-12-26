@@ -15,7 +15,8 @@ namespace Stellar::Core::Modules
 
     NativeHandle ModuleRegistry::Load(String^ path)
     {
-        return NativeConvert::ToManaged(NativeCall<&NativeRegistry::Load>(_context->Native().Modules(), NativeConvert::ToNative(path)));
+        return NativeConvert::ToManaged(
+            NativeCall<&NativeRegistry::Load>(_context->Native().Modules(), NativeConvert::ToNative(path)));
     }
 
     bool ModuleRegistry::Unload(NativeHandle module)
@@ -25,7 +26,8 @@ namespace Stellar::Core::Modules
 
     String^ ModuleRegistry::GetName(NativeHandle module)
     {
-        const auto name = NativeCall<&NativeRegistry::GetName>(_context->Native().Modules(), NativeConvert::ToNative(module));
+        const auto name = NativeCall<&NativeRegistry::GetName>(_context->Native().Modules(),
+                                                               NativeConvert::ToNative(module));
 
         if (!name.has_value())
             throw gcnew NativeCoreException(NativeResult::InvalidHandle, "The module handle is stale");

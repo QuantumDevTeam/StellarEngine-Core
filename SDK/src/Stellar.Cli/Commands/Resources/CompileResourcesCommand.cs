@@ -25,16 +25,20 @@ public sealed class CompileResourcesCommand
 {
     public override int Execute(CommandContext context, CompileResourcesSettings settings)
     {
-        StellarProject project = StellarProject.Find(settings.Directory ?? Environment.CurrentDirectory);
+        var project = StellarProject.Find(settings.Directory ?? Environment.CurrentDirectory);
         string output = settings.Output ?? Path.Combine(project.Directory, "obj", "stellar", "resources");
 
         var compilers = ResourceCompilerRegistry.CreateDefault();
 
         if (StellarInstallation.TryLocate(project.Directory) is { } home)
+        {
             compilers.AddFromDirectory(home.ResourceCompilers, ConsoleToolLogger.Instance);
+        }
 
         foreach (string assembly in project.Configuration.Resources?.Compilers ?? [])
+        {
             compilers.AddFrom(Path.Combine(project.Directory, assembly), ConsoleToolLogger.Instance);
+        }
 
         new ResourcePipeline(compilers, ConsoleToolLogger.Instance)
             .Compile(ProjectFileResolver.Resolve(project).Resources, output);

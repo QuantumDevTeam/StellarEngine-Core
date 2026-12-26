@@ -37,7 +37,9 @@ public sealed class StellarInstallation
     public StellarInstallation(string root)
     {
         if (string.IsNullOrWhiteSpace(root))
+        {
             throw new ArgumentException("The installation root must not be empty", nameof(root));
+        }
 
         Root = Path.GetFullPath(root);
     }
@@ -127,7 +129,9 @@ public sealed class StellarInstallation
     {
         string? fromVariable = System.Environment.GetEnvironmentVariable(EnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(fromVariable))
+        {
             return new StellarInstallation(fromVariable!);
+        }
 
         for (var directory = new DirectoryInfo(startDirectory ?? System.Environment.CurrentDirectory);
              directory is not null;
@@ -135,7 +139,9 @@ public sealed class StellarInstallation
         {
             var candidate = new StellarInstallation(directory.FullName);
             if (candidate.IsInstalled)
+            {
                 return candidate;
+            }
         }
 
         return (registry ?? InstallationRegistry.ForCurrentUser()).Find(StellarVersions.Orchester);
@@ -148,7 +154,8 @@ public sealed class StellarInstallation
     /// <returns>The installation.</returns>
     public static StellarInstallation Locate(string? startDirectory = null)
     {
-        return TryLocate(startDirectory) ?? throw new Diagnostics.ToolException(
-            $"StellarEngine installation not found. Set {EnvironmentVariable}, or run 'stellar install' in a checkout of StellarEngine-Core to register it.");
+        return TryLocate(startDirectory)
+               ?? throw new Diagnostics.ToolException(
+                   $"StellarEngine installation not found. Set {EnvironmentVariable}, or run 'stellar install' in a checkout of StellarEngine-Core to register it.");
     }
 }

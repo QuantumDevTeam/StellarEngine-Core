@@ -21,8 +21,8 @@ namespace Stellar::Native::Core::Data::Collections
     {
     public:
         /// @brief Creates an empty container with a new identifier.
-        DataContainer() :
-            Identifiable(Identifier::Create()) {}
+        DataContainer()
+            : Identifiable(Identifier::Create()) {}
     };
 
     /// @brief A container whose content is fixed at creation.
@@ -34,8 +34,8 @@ namespace Stellar::Native::Core::Data::Collections
     public:
         /// @brief Creates a container with a new identifier.
         /// @param content The content.
-        ConstantDataContainer(std::initializer_list<std::pair<Identifier, TValue>> content) :
-            Identifiable(Identifier::Create())
+        ConstantDataContainer(std::initializer_list<std::pair<Identifier, TValue>> content)
+            : Identifiable(Identifier::Create())
         {
             for (const auto& [key, value] : content)
                 Base::TryAdd(key, value);

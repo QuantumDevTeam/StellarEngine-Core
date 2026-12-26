@@ -41,13 +41,23 @@ public static class ProfilerMarkers
     /// <returns>The number, from 1.</returns>
     public static int Register(string name, ProfilerCategory category = default)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A marker has a name", nameof(name));
-        if (Numbers.TryGetValue(name, out int known)) return known;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("A marker has a name", nameof(name));
+        }
+
+        if (Numbers.TryGetValue(name, out int known))
+        {
+            return known;
+        }
 
         int number;
         lock (Gate)
         {
-            if (Numbers.TryGetValue(name, out known)) return known;
+            if (Numbers.TryGetValue(name, out known))
+            {
+                return known;
+            }
 
             Entry[] entries = _entries;
             number = entries.Length;
@@ -82,8 +92,12 @@ public static class ProfilerMarkers
     public static IReadOnlyList<(int Number, string Name, ProfilerCategory Category)> All()
     {
         Entry[] entries = Volatile.Read(ref _entries);
-        (int, string, ProfilerCategory)[] all = new (int, string, ProfilerCategory)[entries.Length - 1];
-        for (int i = 1; i < entries.Length; i++) all[i - 1] = (i, entries[i].Name, entries[i].Category);
+        var all = new (int, string, ProfilerCategory)[entries.Length - 1];
+        for (int i = 1; i < entries.Length; i++)
+        {
+            all[i - 1] = (i, entries[i].Name, entries[i].Category);
+        }
+
         return all;
     }
 

@@ -89,8 +89,7 @@ public sealed class Catcher
     /// <param name="sender">The object its failures happen in, if any.</param>
     public Catcher(
         IFailureSystem system,
-        FailureKind kind = default, FailureLevel level = FailureLevel.Error, IQuantumObject? sender = null
-    )
+        FailureKind kind = default, FailureLevel level = FailureLevel.Error, IQuantumObject? sender = null)
         : this(kind, level, sender)
     {
         _system = system ?? throw new ArgumentNullException(nameof(system));
@@ -105,8 +104,7 @@ public sealed class Catcher
     /// <param name="sender">The object its failures happen in, if any.</param>
     public Catcher(
         Func<Failure, FailureReaction> report,
-        FailureKind kind = default, FailureLevel level = FailureLevel.Error, IQuantumObject? sender = null
-    )
+        FailureKind kind = default, FailureLevel level = FailureLevel.Error, IQuantumObject? sender = null)
         : this(kind, level, sender)
     {
         _report = report ?? throw new ArgumentNullException(nameof(report));
@@ -145,7 +143,10 @@ public sealed class Catcher
         where TException : Exception
     {
         if (handler is null)
+        {
             throw new ArgumentNullException(nameof(handler));
+        }
+
         AddRule(new Rule(typeof(TException), exception => handler((TException)exception), null));
         return this;
     }
@@ -170,33 +171,48 @@ public sealed class Catcher
         while (true)
         {
             Rule[] current = Volatile.Read(ref _rules);
-            if (Interlocked.CompareExchange(ref _rules, [.. current, rule], current) == current) return;
+            if (Interlocked.CompareExchange(ref _rules, [.. current, rule], current) == current)
+            {
+                return;
+            }
         }
     }
 
     private void ThrowIfDisposed()
     {
         if (_disposed)
+        {
             throw new ObjectDisposedException(nameof(Catcher));
+        }
     }
 
     private static void ThrowIfStops(Failure? failure, Exception exception)
     {
-        if (failure?.Reaction is not { } reaction || !reaction.Stops()) return;
+        if (failure?.Reaction is not { } reaction || !reaction.Stops())
+        {
+            return;
+        }
 
         // The exception of the engine as it was thrown; any other inside a failure of the engine
-        if (exception is FailureException) ExceptionDispatchInfo.Capture(exception).Throw();
+        if (exception is FailureException)
+        {
+            ExceptionDispatchInfo.Capture(exception).Throw();
+        }
+
         throw new FailureException(failure);
     }
 
     private Failure? Handle(
         Exception exception, string? operation, FailureLevel? level, FailureKind? kind,
-        IQuantumObject? sender, FramePhase? phase
-    )
+        IQuantumObject? sender, FramePhase? phase)
     {
         foreach (Rule rule in Volatile.Read(ref _rules))
         {
-            if (!rule.Type.IsInstanceOfType(exception)) continue;
+            if (!rule.Type.IsInstanceOfType(exception))
+            {
+                continue;
+            }
+
             if (rule.Handler is { } handler)
             {
                 handler(exception);
@@ -207,7 +223,7 @@ public sealed class Catcher
             break;
         }
 
-        Failure failure = Failure.From(exception, kind ?? Kind, level ?? Level, sender ?? Sender, operation, phase);
+        var failure = Failure.From(exception, kind ?? Kind, level ?? Level, sender ?? Sender, operation, phase);
         Record(failure);
         return failure;
     }
@@ -230,7 +246,10 @@ public sealed class Catcher
                 next[_keeps - 1] = failure;
             }
 
-            if (Interlocked.CompareExchange(ref _failures, next, current) == current) return;
+            if (Interlocked.CompareExchange(ref _failures, next, current) == current)
+            {
+                return;
+            }
         }
     }
 
@@ -238,14 +257,29 @@ public sealed class Catcher
     private void Record(Failure failure)
     {
         Interlocked.Increment(ref _failureCount);
-        if (_keeps > 0) Keep(failure);
-        if (failure.IsReported) return;
+        if (_keeps > 0)
+        {
+            Keep(failure);
+        }
+
+        if (failure.IsReported)
+        {
+            return;
+        }
 
         FailureReaction reaction;
-        if (_report is not null) reaction = _report(failure);
+        if (_report is not null)
+        {
+            reaction = _report(failure);
+        }
         else if ((_system ?? EngineScope.Current?.Services?.Find<IFailureSystem>()) is { } system)
+        {
             reaction = system.Report(failure);
-        else reaction = FailureReactions.Default(failure.Level);
+        }
+        else
+        {
+            reaction = FailureReactions.Default(failure.Level);
+        }
 
         failure.MarkReported(reaction);
     }
@@ -260,7 +294,10 @@ public sealed class Catcher
     public bool Run(Action action, string? operation = null)
     {
         if (action is null)
+        {
             throw new ArgumentNullException(nameof(action));
+        }
+
         ThrowIfDisposed();
 
         try
@@ -287,7 +324,10 @@ public sealed class Catcher
     public bool Try<T>(Func<T> function, out T value, string? operation = null)
     {
         if (function is null)
+        {
             throw new ArgumentNullException(nameof(function));
+        }
+
         ThrowIfDisposed();
 
         try
@@ -327,7 +367,10 @@ public sealed class Catcher
     public async ValueTask<bool> RunAsync(Func<ValueTask> action, string? operation = null)
     {
         if (action is null)
+        {
             throw new ArgumentNullException(nameof(action));
+        }
+
         ThrowIfDisposed();
 
         try
@@ -354,7 +397,10 @@ public sealed class Catcher
     public async ValueTask<T> TryAsync<T>(Func<ValueTask<T>> function, T fallback, string? operation = null)
     {
         if (function is null)
+        {
             throw new ArgumentNullException(nameof(function));
+        }
+
         ThrowIfDisposed();
 
         try
@@ -380,11 +426,12 @@ public sealed class Catcher
     public Failure? Guard(
         Action action, string? operation = null,
         FailureKind? kind = null,
-        IQuantumObject? sender = null, FramePhase? phase = null
-    )
+        IQuantumObject? sender = null, FramePhase? phase = null)
     {
         if (action is null)
+        {
             throw new ArgumentNullException(nameof(action));
+        }
 
         try
         {
@@ -408,8 +455,7 @@ public sealed class Catcher
     public async ValueTask<Failure?> GuardAsync(
         Func<ValueTask> action, string? operation = null,
         FailureKind? kind = null,
-        IQuantumObject? sender = null
-    )
+        IQuantumObject? sender = null)
     {
         ArgumentNullException.ThrowIfNull(action);
 
@@ -437,8 +483,7 @@ public sealed class Catcher
     public Failure? Report(
         Exception exception, string? operation = null, FailureLevel? level = null,
         FailureKind? kind = null,
-        IQuantumObject? sender = null, FramePhase? phase = null
-    )
+        IQuantumObject? sender = null, FramePhase? phase = null)
     {
         return exception is null
             ? throw new ArgumentNullException(nameof(exception))
@@ -466,10 +511,17 @@ public sealed class Catcher
     public void ThrowIfFailed()
     {
         Failure[] failures = Volatile.Read(ref _failures);
-        if (failures.Length == 0) return;
+        if (failures.Length == 0)
+        {
+            return;
+        }
 
         Failure worst = failures.OrderByDescending(failure => failure.Level).First();
-        if (worst.Exception is FailureException engine) ExceptionDispatchInfo.Capture(engine).Throw();
+        if (worst.Exception is FailureException engine)
+        {
+            ExceptionDispatchInfo.Capture(engine).Throw();
+        }
+
         throw new FailureException(worst);
     }
 

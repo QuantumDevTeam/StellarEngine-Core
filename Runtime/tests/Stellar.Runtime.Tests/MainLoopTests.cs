@@ -76,7 +76,11 @@ public sealed class MainLoopTests : IDisposable
         int asked = 0;
         Loop.JobSystem = () => RecordingScheduler.System(_ =>
         {
-            if (++asked == 3) _control.RequestStop(StopReason.Regular);
+            if (++asked == 3)
+            {
+                _control.RequestStop(StopReason.Regular);
+            }
+
             return false;
         });
 
@@ -201,7 +205,11 @@ public sealed class MainLoopTests : IDisposable
         {
             OnUpdate = frame =>
             {
-                if (frame != 0) return;
+                if (frame != 0)
+                {
+                    return;
+                }
+
                 Loop.Remove(first!).Should().BeTrue();
                 Loop.Add(second);
             }
@@ -366,7 +374,10 @@ public sealed class MainLoopTests : IDisposable
         {
             OnUpdate = frame =>
             {
-                if (frame == 5) Task.Run(() => _control.RequestStop(StopReason.Regular)).Wait();
+                if (frame == 5)
+                {
+                    Task.Run(() => _control.RequestStop(StopReason.Regular)).Wait();
+                }
             }
         });
 
@@ -387,7 +398,10 @@ public sealed class MainLoopTests : IDisposable
         {
             OnUpdate = frame =>
             {
-                if (frame == 1) Task.Run(() => _dispatcher.Post(() => posted++));
+                if (frame == 1)
+                {
+                    Task.Run(() => _dispatcher.Post(() => posted++));
+                }
             }
         });
 
@@ -406,7 +420,7 @@ public sealed class MainLoopTests : IDisposable
         int mainThread = Environment.CurrentManagedThreadId;
         int ranOn = 0;
 
-        Task invoked = Task.Run(() => _dispatcher.InvokeAsync(() => ranOn = Environment.CurrentManagedThreadId));
+        var invoked = Task.Run(() => _dispatcher.InvokeAsync(() => ranOn = Environment.CurrentManagedThreadId));
 
         while (!invoked.IsCompleted)
         {
@@ -531,8 +545,15 @@ public sealed class MainLoopTests : IDisposable
         // Participants of the update group only record Update itself, to keep the expectations short
         private void Record(Phases group, in FrameContext context)
         {
-            if ((phases & group) == 0) return;
-            if (group == Phases.Update && context.Phase != FramePhase.Update && phases != Phases.All) return;
+            if ((phases & group) == 0)
+            {
+                return;
+            }
+
+            if (group == Phases.Update && context.Phase != FramePhase.Update && phases != Phases.All)
+            {
+                return;
+            }
 
             calls.Add($"{name} {context.Phase} {context.FrameIndex} {context.DeltaTime:0.###}");
         }

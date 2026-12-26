@@ -41,10 +41,14 @@ public sealed class ListModulesCommand
         AnsiConsole.Write(table);
 
         foreach (string id in set.Resolution.Disabled)
+        {
             AnsiConsole.MarkupLineInterpolated($"[grey]disabled: {id}[/]");
+        }
 
         foreach (string warning in set.Resolution.Warnings)
+        {
             AnsiConsole.MarkupLineInterpolated($"[yellow]{warning}[/]");
+        }
 
         return 0;
     }
@@ -80,8 +84,12 @@ public sealed class ModuleLevelConverter
         string text = value as string ?? string.Empty;
 
         foreach (ModuleLevel level in ModuleLevels)
+        {
             if (string.Equals(level.ToString(), text, StringComparison.OrdinalIgnoreCase))
+            {
                 return level;
+            }
+        }
 
         string core = Enum.TryParse(text, true, out ModuleLevel other) ? $": {other} is the core itself" : string.Empty;
         throw new ToolException($"'{text}' is not a level of a module{core}. Use {string.Join(", ", ModuleLevels)}");
@@ -120,17 +128,21 @@ public sealed class NewModuleCommand
 {
     public override int Execute(CommandContext context, NewModuleSettings settings)
     {
-        StellarInstallation installation = StellarInstallation.Locate();
+        var installation = StellarInstallation.Locate();
         string directory = new ModuleScaffolder(installation, ConsoleToolLogger.Instance)
             .Create(new ModuleRequest(settings.Id, settings.Level, settings.Description, settings.Template,
                 settings.Output));
 
         // Outside the searched folders the installation would not find it: point the manifest at it
         if (settings.Output is not null)
+        {
             ManifestChanges.Apply(installation,
                 manifest => EngineManifestEditor.Entry(manifest, settings.Id).Path = directory);
+        }
         else
+        {
             ModuleSynchronizer.Synchronize(installation, ConsoleToolLogger.Instance);
+        }
 
         return 0;
     }
@@ -144,8 +156,10 @@ public sealed class ListModuleTemplatesCommand
         var scaffolder = new ModuleScaffolder(StellarInstallation.Locate(), ConsoleToolLogger.Instance);
 
         foreach (string template in scaffolder.ListTemplates())
+        {
             AnsiConsole.MarkupLineInterpolated(
                 $"- {template} [grey]{scaffolder.DescribeTemplate(template) ?? string.Empty}[/]");
+        }
 
         return 0;
     }
@@ -186,15 +200,19 @@ public sealed class AddModuleCommand
         ModuleOverride? entry =
             manifest.Modules.FirstOrDefault(module => string.Equals(module.Id, id, StringComparison.Ordinal));
         if (entry?.Path is { } path && !SameDirectory(installation.Resolve(path), directory))
+        {
             throw new ToolException(
-                $"{id} is already added from {installation.Resolve(path)}. " +
-                $"'stellar modules reset {id}' forgets that folder, then add this one");
+                $"{id} is already added from {installation.Resolve(path)}. "
+                + $"'stellar modules reset {id}' forgets that folder, then add this one");
+        }
 
         ResolvedModule? discovered = ModuleResolver.Resolve(installation, manifest).Modules
             .FirstOrDefault(module => module.Id == id && module.Source == ModuleSource.Discovered);
         if (discovered?.Directory is { } other && !SameDirectory(other, directory))
+        {
             ConsoleToolLogger.Instance.Log(ToolMessageLevel.Warning,
                 $"{id} of {other} is replaced by {directory}: 'stellar modules reset {id}' takes it back");
+        }
     }
 
     public override int Execute(CommandContext context, AddModuleSettings settings)
@@ -203,7 +221,7 @@ public sealed class AddModuleCommand
         string file = ModuleDescriptorFile.Find(directory)
                       ?? throw new ToolException($"{directory} is not a module: it has no .stellar.module file");
         ModuleDescriptor descriptor = ModuleDescriptorFile.Read(file);
-        StellarInstallation installation = StellarInstallation.Locate();
+        var installation = StellarInstallation.Locate();
 
         CheckFreeId(installation, descriptor.Id, directory);
 
@@ -222,9 +240,7 @@ public sealed class AddModuleCommand
 public sealed class ModuleIdSettings
     : CommandSettings
 {
-    [CommandArgument(0, "<ID>")]
-    [Description("The module identifier")]
-    public string Id { get; set; } = string.Empty;
+    [CommandArgument(0, "<ID>")] [Description("The module identifier")] public string Id { get; set; } = string.Empty;
 }
 
 public sealed class ResetModuleCommand
@@ -235,7 +251,9 @@ public sealed class ResetModuleCommand
         ManifestChanges.Apply(StellarInstallation.Locate(), manifest =>
         {
             if (!EngineManifestEditor.Reset(manifest, settings.Id))
+            {
                 throw new ToolException($"The manifest has no entry for {settings.Id}");
+            }
         });
 
         return 0;
@@ -279,21 +297,15 @@ public sealed class BuildModulesSettings
     [Description("The wrapper of the native core: Cli or Managed. The default of the SDK when omitted")]
     public string? Wrapper { get; set; }
 
-    [CommandOption("--no-native")]
-    [Description("Skip the native projects")]
-    public bool NoNative { get; set; }
+    [CommandOption("--no-native")] [Description("Skip the native projects")] public bool NoNative { get; set; }
 
-    [CommandOption("--tests")]
-    [Description("Also run the managed tests")]
-    public bool Tests { get; set; }
+    [CommandOption("--tests")] [Description("Also run the managed tests")] public bool Tests { get; set; }
 
     [CommandOption("--pack")]
     [Description("Also put the packages into the local feed")]
     public bool Pack { get; set; }
 
-    [CommandOption("--plan")]
-    [Description("Only show what would run")]
-    public bool Plan { get; set; }
+    [CommandOption("--plan")] [Description("Only show what would run")] public bool Plan { get; set; }
 }
 
 public sealed class BuildModulesCommand
@@ -301,7 +313,7 @@ public sealed class BuildModulesCommand
 {
     public override int Execute(CommandContext context, BuildModulesSettings settings)
     {
-        StellarInstallation installation = StellarInstallation.Locate();
+        var installation = StellarInstallation.Locate();
         ModuleSet set = ModuleSynchronizer.Synchronize(installation, ConsoleToolLogger.Instance);
         var options = new ModuleBuildOptions(settings.Configuration, !settings.NoNative, true, settings.Tests,
             settings.Pack, settings.Wrapper);
@@ -311,8 +323,10 @@ public sealed class BuildModulesCommand
         if (settings.Plan)
         {
             foreach (BuildStep step in steps)
+            {
                 AnsiConsole.MarkupLineInterpolated(
                     $"{step.Module}: [grey]{step.FileName} {string.Join(" ", step.Arguments)}[/]");
+            }
 
             return 0;
         }
@@ -332,8 +346,7 @@ internal static class ManifestChanges
 {
     public static void Apply(
         StellarInstallation installation,
-        Action<EngineManifest> change
-    )
+        Action<EngineManifest> change)
     {
         string original = File.ReadAllText(installation.EngineManifest);
         EngineManifest manifest = EngineManifestStore.Load(installation.EngineManifest);
@@ -357,18 +370,14 @@ internal static class ManifestChanges
 public sealed class RemoveModuleSettings
     : CommandSettings
 {
-    [CommandArgument(0, "<ID>")]
-    [Description("The module identifier")]
-    public string Id { get; set; } = string.Empty;
+    [CommandArgument(0, "<ID>")] [Description("The module identifier")] public string Id { get; set; } = string.Empty;
 
     [CommandOption("--delete-files")]
     [Description(
         "Also delete its folder, its build output and its packages. Without it only the installation forgets the module")]
     public bool DeleteFiles { get; set; }
 
-    [CommandOption("-y|--yes")]
-    [Description("Do not ask before deleting a folder")]
-    public bool Yes { get; set; }
+    [CommandOption("-y|--yes")] [Description("Do not ask before deleting a folder")] public bool Yes { get; set; }
 }
 
 /// <summary>
@@ -379,13 +388,14 @@ public sealed class RemoveModuleCommand
 {
     public override int Execute(CommandContext context, RemoveModuleSettings settings)
     {
-        StellarInstallation installation = StellarInstallation.Locate();
+        var installation = StellarInstallation.Locate();
         ModuleRemoval removal = ModuleRemover.Plan(installation, settings.Id, settings.DeleteFiles);
 
-        if (removal.DeletesFolder && !settings.Yes
-                                  && !AnsiConsole.Confirm(
-                                      $"Delete {removal.Directory!.EscapeMarkup()} with everything in it? It cannot be undone",
-                                      false))
+        if (removal.DeletesFolder
+            && !settings.Yes
+            && !AnsiConsole.Confirm(
+                $"Delete {removal.Directory!.EscapeMarkup()} with everything in it? It cannot be undone",
+                false))
         {
             AnsiConsole.MarkupLine("[grey]Nothing removed[/]");
             return 1;

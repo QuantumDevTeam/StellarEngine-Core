@@ -48,7 +48,10 @@ namespace Stellar::Core::Native
         property IntPtr Handle { IntPtr get(); }
 
         /// <summary>Gets what it holds now and held so far.</summary>
-        property Stellar::Kernel::Interop::NativeMemoryStats Stats { Stellar::Kernel::Interop::NativeMemoryStats get(); }
+        property Stellar::Kernel::Interop::NativeMemoryStats Stats
+        {
+            Stellar::Kernel::Interop::NativeMemoryStats get();
+        }
 
         /// <summary>Gives a block: 0 for a size of 0.</summary>
         /// <param name="size">Its size in bytes.</param>

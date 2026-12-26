@@ -114,11 +114,11 @@ public class OptionReaderTests
         ISettingsSource file = SettingsSource.FromJson("""{ "Threads": 3, "Title": "File", "Pool": { "Size": 7 } }""");
         ISettingsSource line = SettingsSource.From(new Dictionary<string, string> { ["Title"] = "Line" });
 
-        var fromFile = OptionReader.Read<Sample>(file);
+        Sample fromFile = OptionReader.Read<Sample>(file);
         fromFile.Threads.Should().Be(3);
         fromFile.Pool.Size.Should().Be(7);
 
-        var layered = OptionReader.Read<Sample>(SettingsSource.Layered(file, line));
+        Sample layered = OptionReader.Read<Sample>(SettingsSource.Layered(file, line));
         layered.Title.Should().Be("Line", "the last layer wins");
         layered.Threads.Should().Be(3, "what it does not have comes from below");
         layered.Pool.Size.Should().Be(7);
@@ -142,8 +142,9 @@ public class OptionReaderTests
     {
         IReadOnlyList<OptionInfo> options = OptionReader.Describe<Sample>();
 
-        options.Should().Contain(option => option.Name == "Folder" && option.Kind == OptionKind.Text
-                                                                   && Equals(option.Fallback, "logs"));
+        options.Should().Contain(option => option.Name == "Folder"
+                                           && option.Kind == OptionKind.Text
+                                           && Equals(option.Fallback, "logs"));
         options.Single(option => option.Name == "Pool").Options.Should().ContainSingle()
             .Which.Fallback.Should().Be(2u);
         options.Should().NotContain(option => option.Name == "NotAnOption");

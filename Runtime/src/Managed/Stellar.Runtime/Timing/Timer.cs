@@ -15,7 +15,10 @@ public sealed class Timer
 
     internal Timer(IClock clock, double dueTime, double period, Action callback)
     {
-        if (period < 0 || double.IsNaN(period)) throw new ArgumentOutOfRangeException(nameof(period));
+        if (period < 0 || double.IsNaN(period))
+        {
+            throw new ArgumentOutOfRangeException(nameof(period));
+        }
 
         Clock = clock;
         DueTime = dueTime;
@@ -61,6 +64,9 @@ public sealed class Timer
         }
 
         DueTime += Period;
-        if (DueTime <= time) DueTime = time + Period;
+        if (DueTime <= time)
+        {
+            DueTime = time + Period;
+        }
     }
 }

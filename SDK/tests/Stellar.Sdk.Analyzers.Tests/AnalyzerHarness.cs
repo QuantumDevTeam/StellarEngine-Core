@@ -42,7 +42,9 @@ internal static class AnalyzerHarness
         using var stream = new MemoryStream();
         EmitResult result = compilation.Emit(stream);
         if (!result.Success)
+        {
             throw new InvalidOperationException(string.Join("\n", result.Diagnostics));
+        }
 
         return MetadataReference.CreateFromImage(stream.ToArray());
     }
@@ -52,8 +54,7 @@ internal static class AnalyzerHarness
         IReadOnlyDictionary<string, string> properties,
         IEnumerable<MetadataReference>? references = null,
         string assemblyName = "Stellar.Subject",
-        params (string Path, string Text)[] additionalFiles
-    )
+        params (string Path, string Text)[] additionalFiles)
     {
         var compilation = CSharpCompilation.Create(assemblyName,
             [CSharpSyntaxTree.ParseText("namespace Subject { public static class Code { } }")],

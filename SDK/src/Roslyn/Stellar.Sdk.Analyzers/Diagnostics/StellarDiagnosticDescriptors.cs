@@ -17,9 +17,9 @@ internal static class StellarDiagnosticDescriptors
         true,
         customTags: WellKnownDiagnosticTags.CompilationEnd,
         description:
-        "The fully-qualified type name written in .stellar.project[Project][StellarEntryPoint] " +
-        "must exist in the current module. " +
-        "If you want the default convention ({AssemblyName}.EntryPoint), use the value \"default\"."
+        "The fully-qualified type name written in .stellar.project[Project][StellarEntryPoint] "
+        + "must exist in the current module. "
+        + "If you want the default convention ({AssemblyName}.EntryPoint), use the value \"default\"."
     );
 
     // ── STLR0102 ─────────────────────────────────────────────────────────
@@ -27,8 +27,8 @@ internal static class StellarDiagnosticDescriptors
     internal static readonly DiagnosticDescriptor EntryPointMissingInheritance = new(
         StellarDiagnosticIds.EntryPointMissingInheritance,
         "Entry-point must inherit StellarEntryPoint",
-        "Type '{0}' is configured as the module entry point but does not inherit " +
-        "'Stellar.Kernel.EntryPoint.StellarEntryPoint'",
+        "Type '{0}' is configured as the module entry point but does not inherit "
+        + "'Stellar.Kernel.EntryPoint.StellarEntryPoint'",
         EntryPointCategory,
         DiagnosticSeverity.Error,
         true,
@@ -42,8 +42,7 @@ internal static class StellarDiagnosticDescriptors
     internal static readonly DiagnosticDescriptor EntryPointMissingAttribute = new(
         StellarDiagnosticIds.EntryPointMissingAttribute,
         "Entry-point missing [StellarEntryPoint] attribute",
-        "Type '{0}' is configured as the module entry point but is not decorated " +
-        "with [StellarEntryPoint]",
+        "Type '{0}' is configured as the module entry point but is not decorated " + "with [StellarEntryPoint]",
         EntryPointCategory,
         DiagnosticSeverity.Error,
         true,
@@ -63,8 +62,8 @@ internal static class StellarDiagnosticDescriptors
         true,
         customTags: WellKnownDiagnosticTags.CompilationEnd,
         description:
-        "Every Stellar module must declare exactly one entry-point — a class that inherits " +
-        "StellarEntryPoint and is marked with [StellarEntryPoint]."
+        "Every Stellar module must declare exactly one entry-point — a class that inherits "
+        + "StellarEntryPoint and is marked with [StellarEntryPoint]."
     );
 
     private const string ModulesCategory = "Stellar.Modules";
@@ -81,9 +80,9 @@ internal static class StellarDiagnosticDescriptors
         true,
         customTags: WellKnownDiagnosticTags.CompilationEnd,
         description:
-        "The levels of the engine are Kernel, Core, CoreModule, Runtime, HighLevel and EndPoint. A module may depend " +
-        "only on lower levels; the runtime may reach up, and end-user code may build on end-user code. " +
-        "See Docs/Architecture/Core.md."
+        "The levels of the engine are Kernel, Core, CoreModule, Runtime, HighLevel and EndPoint. A module may depend "
+        + "only on lower levels; the runtime may reach up, and end-user code may build on end-user code. "
+        + "See Docs/Architecture/Core.md."
     );
 
     // ── STLR0202 ─────────────────────────────────────────────────────────
@@ -97,8 +96,8 @@ internal static class StellarDiagnosticDescriptors
         true,
         customTags: WellKnownDiagnosticTags.CompilationEnd,
         description:
-        "The descriptor is what the installation, the load order and the runtime know about a module. A reference " +
-        "added by hand works for the build, but the engine does not know about it: list the module in Dependencies."
+        "The descriptor is what the installation, the load order and the runtime know about a module. A reference "
+        + "added by hand works for the build, but the engine does not know about it: list the module in Dependencies."
     );
 
     // ── STLR0203 ─────────────────────────────────────────────────────────
@@ -112,8 +111,8 @@ internal static class StellarDiagnosticDescriptors
         true,
         customTags: WellKnownDiagnosticTags.CompilationEnd,
         description:
-        "The Id of a .stellar.module file is the assembly and the package name of the module. Set StellarModuleId " +
-        "in the project if the project is named otherwise."
+        "The Id of a .stellar.module file is the assembly and the package name of the module. Set StellarModuleId "
+        + "in the project if the project is named otherwise."
     );
 
     // ── STLR0301 ─────────────────────────────────────────────────────────

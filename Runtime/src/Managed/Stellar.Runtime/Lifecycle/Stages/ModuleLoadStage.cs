@@ -29,8 +29,8 @@ public sealed class ModuleLoadStage
     /// <inheritdoc/>
     public ValueTask StartAsync(RuntimeContext context)
     {
-        ModulePlan plan = context.Plan ??
-                          throw new InvalidOperationException("The modules are loaded after the configuration");
+        ModulePlan plan = context.Plan
+                          ?? throw new InvalidOperationException("The modules are loaded after the configuration");
         RuntimeConfiguration configuration = context.Configuration!;
 
         var contexts = new ModuleContexts(new ApplicationAssemblyResolver(context.Launch.ApplicationPath),
@@ -48,15 +48,19 @@ public sealed class ModuleLoadStage
             Dependencies = [.. plan.Modules.Select(module => module.Id)]
         };
 
-        foreach (RuntimeModuleData module in plan.Modules) contexts.Register(module);
+        foreach (RuntimeModuleData module in plan.Modules)
+        {
+            contexts.Register(module);
+        }
+
         contexts.Register(application);
 
         List<string> missing = [];
 
         foreach (RuntimeModuleData module in plan.Modules)
         {
-            if (!ModuleContexts.IsLoadedInDefault(module.AssemblyName) &&
-                contexts.Resolver.ResolveAssembly(new AssemblyName(module.AssemblyName)) is null)
+            if (!ModuleContexts.IsLoadedInDefault(module.AssemblyName)
+                && contexts.Resolver.ResolveAssembly(new AssemblyName(module.AssemblyName)) is null)
             {
                 missing.Add(module.Id);
                 continue;
@@ -67,8 +71,10 @@ public sealed class ModuleLoadStage
         }
 
         if (missing.Count > 0)
+        {
             throw new ModuleLoadException(
                 $"Modules missing from {contexts.Resolver.Directory}: {string.Join(", ", missing)}");
+        }
 
         Assembly applicationAssembly = contexts.Load(application);
         Type entryPoint = EntryPointLocator.Find(applicationAssembly, configuration.EntryPoint)
@@ -77,7 +83,9 @@ public sealed class ModuleLoadStage
         context.Application = new LoadedModule(application, applicationAssembly, entryPoint, true);
 
         foreach (LoadedModule module in context.Modules.Append(context.Application))
+        {
             context.Log.Step($"Loaded {module} into {module.LoadContext?.Name}");
+        }
 
         return ValueTask.CompletedTask;
     }

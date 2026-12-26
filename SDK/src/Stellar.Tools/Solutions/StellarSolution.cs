@@ -137,7 +137,10 @@ public sealed class StellarSolution
 
             .. natives.Select(path => new SolutionProject(path))
         ];
-        if (projects.Count == 0) throw new ToolException($"No project in {Directory}");
+        if (projects.Count == 0)
+        {
+            throw new ToolException($"No project in {Directory}");
+        }
 
         string path = Path.Combine(Directory, Name + SolutionFile.Extension);
         generator.Generate(path, projects);
@@ -152,7 +155,9 @@ public sealed class StellarSolution
              current = Path.GetDirectoryName(current))
         {
             if (System.IO.Directory.GetFiles(current, "*" + ModuleDescriptor.FileExtension).Length == 0)
+            {
                 continue;
+            }
 
             string prefix = current.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             return [.. natives.Where(native => native.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))];
@@ -173,9 +178,15 @@ public sealed class StellarSolution
              current = current.Parent)
         {
             FileInfo[] files = current.GetFiles("*" + Extension);
-            if (files.Length == 1) return Load(files[0].FullName);
+            if (files.Length == 1)
+            {
+                return Load(files[0].FullName);
+            }
+
             if (files.Length > 1)
+            {
                 throw new ToolException($"Several solutions in {current.FullName}: name the one to use");
+            }
         }
 
         return null;

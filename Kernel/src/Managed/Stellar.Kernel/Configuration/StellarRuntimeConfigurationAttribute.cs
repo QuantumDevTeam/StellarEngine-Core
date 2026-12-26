@@ -42,8 +42,12 @@ public sealed class StellarRuntimeConfigurationAttribute
     private static RuntimeConfigurationSource Parse(string source)
     {
         foreach (RuntimeConfigurationSource value in Enum.GetValues(typeof(RuntimeConfigurationSource)))
+        {
             if (string.Equals(value.ToString(), source, StringComparison.OrdinalIgnoreCase))
+            {
                 return value;
+            }
+        }
 
         throw new ArgumentException($"Unknown runtime configuration source '{source}'", nameof(source));
     }

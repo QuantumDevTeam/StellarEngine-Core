@@ -15,5 +15,4 @@ public readonly record struct NativeMemoryStats(
     ulong AllocatedBytes,
     ulong LiveAllocations,
     ulong TotalAllocations,
-    ulong PeakBytes
-);
+    ulong PeakBytes);

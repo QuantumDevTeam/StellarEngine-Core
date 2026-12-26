@@ -19,7 +19,24 @@ namespace Stellar::Native::Core
     {
         // Text position of every byte. The first three groups of a GUID are little-endian in memory, so
         // the text and the memory order differ: this is what makes the form match System.Guid.
-        constexpr std::array<std::size_t, 16> kBytePosition = {6, 4, 2, 0, 11, 9, 16, 14, 19, 21, 24, 26, 28, 30, 32, 34};
+        constexpr std::array<std::size_t, 16> kBytePosition = {
+            6,
+            4,
+            2,
+            0,
+            11,
+            9,
+            16,
+            14,
+            19,
+            21,
+            24,
+            26,
+            28,
+            30,
+            32,
+            34
+        };
         constexpr std::size_t kTextLength = 36;
     }
 

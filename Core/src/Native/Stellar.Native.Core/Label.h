@@ -27,13 +27,13 @@ namespace Stellar::Native::Core
         constexpr Label() noexcept = default;
 
         /// @brief Creates an unbound label.
-        constexpr explicit Label(std::string_view name) noexcept :
-            _name(name) {}
+        constexpr explicit Label(std::string_view name) noexcept
+            : _name(name) {}
 
         /// @brief Creates a label bound to an identifier.
-        constexpr Label(std::string_view name, Link<const Identifier> uid) noexcept :
-            Identifiable(uid),
-            _name(name) {}
+        constexpr Label(std::string_view name, Link<const Identifier> uid) noexcept
+            : Identifiable(uid),
+              _name(name) {}
 
         /// @brief Gets the name.
         [[nodiscard]] constexpr std::string_view GetName() const noexcept { return _name; }

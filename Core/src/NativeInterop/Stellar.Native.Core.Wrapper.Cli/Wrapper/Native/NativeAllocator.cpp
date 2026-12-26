@@ -9,8 +9,8 @@ using Stellar::Kernel::Interop::NativeMemoryStats;
 
 namespace Stellar::Core::Native
 {
-    NativeAllocator::NativeAllocator(nc::Memory::Allocator* native, bool adopt) :
-        _native(native)
+    NativeAllocator::NativeAllocator(nc::Memory::Allocator* native, bool adopt)
+        : _native(native)
     {
         if (_native == nullptr)
             throw gcnew OutOfMemoryException("The native core could not make an allocator");
@@ -19,8 +19,8 @@ namespace Stellar::Core::Native
             _native->Acquire();
     }
 
-    NativeAllocator::NativeAllocator() :
-        NativeAllocator(nc::Memory::Allocator::Create().get(), true) {}
+    NativeAllocator::NativeAllocator()
+        : NativeAllocator(nc::Memory::Allocator::Create().get(), true) {}
 
     NativeAllocator::!NativeAllocator()
     {
@@ -51,7 +51,8 @@ namespace Stellar::Core::Native
     {
         const auto value = static_cast<size_t>(alignment.ToUInt64());
         if (value == 0 || (value & (value - 1)) != 0)
-            throw gcnew ArgumentException(String::Format("An alignment is a power of two, not {0}", alignment), "alignment");
+            throw gcnew ArgumentException(String::Format("An alignment is a power of two, not {0}", alignment),
+                                          "alignment");
     }
 
     IntPtr NativeAllocator::Allocate(UIntPtr size, UIntPtr alignment)
@@ -87,6 +88,7 @@ namespace Stellar::Core::Native
     String^ NativeAllocator::ToString()
     {
         const StellarMemoryStats stats = _native->GetStats();
-        return String::Format("Native allocator ({0} bytes in {1} blocks)", stats.allocatedBytes, stats.liveAllocations);
+        return String::Format("Native allocator ({0} bytes in {1} blocks)", stats.allocatedBytes,
+                              stats.liveAllocations);
     }
 }

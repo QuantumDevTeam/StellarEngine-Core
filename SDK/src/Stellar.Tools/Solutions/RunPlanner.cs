@@ -70,17 +70,18 @@ public static class RunPlanner
     /// <returns>The plan.</returns>
     public static RunPlan Plan(
         string directory, string? target = null, string? configuration = null,
-        IReadOnlyList<string>? arguments = null, bool noBuild = false
-    )
+        IReadOnlyList<string>? arguments = null, bool noBuild = false)
     {
         arguments ??= [];
-        StellarSolution? solution = StellarSolution.Find(directory);
+        var solution = StellarSolution.Find(directory);
 
         if (solution is null)
         {
             string project = ProjectAbove(directory);
             if (target is not null && !NameOf(project).Equals(target, StringComparison.OrdinalIgnoreCase))
+            {
                 throw new ToolException($"No solution here, and the project is {NameOf(project)}, not {target}");
+            }
 
             return Make(NameOf(project), [project], new RunProfile(), configuration, arguments, noBuild);
         }
@@ -88,24 +89,36 @@ public static class RunPlanner
         IReadOnlyList<string> projects = ProjectsIn(solution.Directory);
         IReadOnlyList<string> natives = noBuild ? [] : NativeProjectsIn(solution.Directory);
         List<string> executables = [.. projects.Where(IsExecutable)];
-        Dictionary<string, RunProfile> profiles = solution.File.Run?.Profiles ??
-                                                  new Dictionary<string, RunProfile>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, RunProfile> profiles = solution.File.Run?.Profiles
+                                                  ?? new Dictionary<string, RunProfile>(
+                                                      StringComparer.OrdinalIgnoreCase);
         string? name = target ?? solution.File.Run?.Default;
 
         if (name is null)
         {
-            if (profiles.Count == 1) name = profiles.Keys.Single();
-            else if (profiles.Count == 0 && executables.Count == 1) name = NameOf(executables[0]);
+            if (profiles.Count == 1)
+            {
+                name = profiles.Keys.Single();
+            }
+            else if (profiles.Count == 0 && executables.Count == 1)
+            {
+                name = NameOf(executables[0]);
+            }
             else
+            {
                 throw new ToolException(
                     $"Name what to run: {Choices(profiles, executables)}, or set Run.Default in {solution.Name}{StellarSolution.Extension}");
+            }
         }
 
         if (profiles.TryGetValue(name, out RunProfile? profile))
         {
             List<string> entries =
                 profile.Projects.Count > 0 ? profile.Projects : profile.Project is { } one ? [one] : [];
-            if (entries.Count == 0) throw new ToolException($"The profile {name} names no project");
+            if (entries.Count == 0)
+            {
+                throw new ToolException($"The profile {name} names no project");
+            }
 
             return WithNatives(Make(name, [.. entries.Select(entry => Resolve(solution, projects, entry))], profile,
                 configuration, arguments, noBuild), natives);
@@ -129,8 +142,7 @@ public static class RunPlanner
 
     private static RunPlan Make(
         string name, IReadOnlyList<string> projects, RunProfile profile, string? configuration,
-        IReadOnlyList<string> arguments, bool noBuild
-    )
+        IReadOnlyList<string> arguments, bool noBuild)
     {
         string chosen = configuration ?? profile.Configuration ?? "Debug";
         List<string> properties = [.. profile.Properties.Select(pair => $"-p:{pair.Key}={pair.Value}")];
@@ -146,8 +158,16 @@ public static class RunPlanner
             .. projects.Select(project =>
             {
                 List<string> command = ["run", "--project", project, "-c", chosen, .. properties];
-                if (noBuild || buildFirst) command.Add("--no-build");
-                if (application.Count > 0) command.AddRange(["--", .. application]);
+                if (noBuild || buildFirst)
+                {
+                    command.Add("--no-build");
+                }
+
+                if (application.Count > 0)
+                {
+                    command.AddRange(["--", .. application]);
+                }
+
                 return (IReadOnlyList<string>)command;
             })
         ];
@@ -201,7 +221,9 @@ public static class RunPlanner
     private static RunPlan WithNatives(RunPlan plan, IReadOnlyList<string> natives)
     {
         if (natives.Count == 0)
+        {
             return plan;
+        }
 
         string msbuild = Building.MSBuildLocator.Find()
                          ?? throw new ToolException(
@@ -236,8 +258,12 @@ public static class RunPlanner
             string current = pending.Pop();
             found.AddRange(Directory.GetFiles(current, pattern));
             foreach (string child in Directory.GetDirectories(current))
+            {
                 if (!Skipped.Contains(Path.GetFileName(child), StringComparer.OrdinalIgnoreCase))
+                {
                     pending.Push(child);
+                }
+            }
         }
 
         return [.. found.OrderBy(path => path, StringComparer.OrdinalIgnoreCase)];
@@ -250,10 +276,16 @@ public static class RunPlanner
              current = current.Parent)
         {
             FileInfo[] files = current.GetFiles("*.csproj");
-            if (files.Length == 1) return files[0].FullName;
+            if (files.Length == 1)
+            {
+                return files[0].FullName;
+            }
+
             if (files.Length > 1)
+            {
                 throw new ToolException(
                     $"Several projects in {current.FullName} and no {StellarSolution.Extension}: name one in a solution file");
+            }
         }
 
         throw new ToolException($"No project in {directory} or above it");
@@ -291,13 +323,19 @@ public static class RunExecutor
         foreach (IReadOnlyList<string> build in plan.NativeBuilds)
         {
             int code = Start(plan.MSBuild!, build, plan.Environment, workingDirectory).WaitAndGet();
-            if (code != 0) return code;
+            if (code != 0)
+            {
+                return code;
+            }
         }
 
         foreach (IReadOnlyList<string> build in plan.Builds)
         {
             int code = Start(build, plan.Environment, workingDirectory).WaitAndGet();
-            if (code != 0) return code;
+            if (code != 0)
+            {
+                return code;
+            }
         }
 
         List<Process> processes = [.. plan.Runs.Select(run => Start(run, plan.Environment, workingDirectory))];
@@ -307,16 +345,14 @@ public static class RunExecutor
 
     private static Process Start(
         IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment,
-        string workingDirectory
-    )
+        string workingDirectory)
     {
         return Start("dotnet", arguments, environment, workingDirectory);
     }
 
     private static Process Start(
         string executable, IReadOnlyList<string> arguments,
-        IReadOnlyDictionary<string, string> environment, string workingDirectory
-    )
+        IReadOnlyDictionary<string, string> environment, string workingDirectory)
     {
         var start = new ProcessStartInfo(executable, string.Join(" ", arguments.Select(Quote)))
         {
@@ -324,7 +360,11 @@ public static class RunExecutor
             UseShellExecute = false
         };
 
-        foreach (KeyValuePair<string, string> pair in environment) start.Environment[pair.Key] = pair.Value;
+        foreach (KeyValuePair<string, string> pair in environment)
+        {
+            start.Environment[pair.Key] = pair.Value;
+        }
+
         return Process.Start(start) ?? throw new ToolException($"Cannot start {executable}");
     }
 

@@ -74,9 +74,11 @@ public static class RuntimeConfigurationBuilder
         Dictionary<string, string> settings = new();
 
         foreach (KeyValuePair<string, JToken> pair in project.File.Runtime ?? new Dictionary<string, JToken>())
+        {
             settings[pair.Key] = pair.Value.Type == JTokenType.String
                 ? pair.Value.Value<string>()!
                 : pair.Value.ToString(Newtonsoft.Json.Formatting.None);
+        }
 
         return settings;
     }
@@ -89,8 +91,7 @@ public static class RuntimeConfigurationBuilder
     /// <param name="input">The build-time facts.</param>
     /// <returns>The configuration, ready to be serialized.</returns>
     public static RuntimeConfiguration Build(
-        StellarProject project, ResolvedProjectFiles files, RuntimeConfigurationInput input
-    )
+        StellarProject project, ResolvedProjectFiles files, RuntimeConfigurationInput input)
     {
         Func<string, string> embeddedName = input.EmbeddedName ?? (path => EmbeddedNameFor(project.Name, path));
 

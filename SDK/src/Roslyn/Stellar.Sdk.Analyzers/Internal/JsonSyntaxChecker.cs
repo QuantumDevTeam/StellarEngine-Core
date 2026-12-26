@@ -32,7 +32,9 @@ internal sealed class JsonSyntaxChecker
             checker.SkipWhitespace();
 
             if (checker._position != text.Length)
+            {
                 throw new JsonSyntaxError(checker._position, "Unexpected text after the end of the document");
+            }
 
             position = 0;
             message = string.Empty;
@@ -49,7 +51,9 @@ internal sealed class JsonSyntaxChecker
     private void Value()
     {
         if (_position >= _text.Length)
+        {
             throw new JsonSyntaxError(_position, "Unexpected end of the document");
+        }
 
         switch (_text[_position])
         {
@@ -78,7 +82,9 @@ internal sealed class JsonSyntaxChecker
         {
             SkipWhitespace();
             if (Peek() != '"')
+            {
                 throw new JsonSyntaxError(_position, "A property name in double quotes is expected");
+            }
 
             String();
             SkipWhitespace();
@@ -134,11 +140,17 @@ internal sealed class JsonSyntaxChecker
         {
             char c = _text[_position++];
             if (c == '\\')
+            {
                 _position++;
+            }
             else if (c == '"')
+            {
                 return;
+            }
             else if (c == '\n')
+            {
                 break;
+            }
         }
 
         throw new JsonSyntaxError(start, "The string is not closed");
@@ -147,7 +159,9 @@ internal sealed class JsonSyntaxChecker
     private void Literal(string literal)
     {
         if (string.CompareOrdinal(_text, _position, literal, 0, literal.Length) != 0)
+        {
             throw new JsonSyntaxError(_position, $"'{literal}' is expected");
+        }
 
         _position += literal.Length;
     }
@@ -157,16 +171,22 @@ internal sealed class JsonSyntaxChecker
         int start = _position;
 
         while (_position < _text.Length && "+-0123456789.eE".IndexOf(_text[_position]) >= 0)
+        {
             _position++;
+        }
 
         if (_position == start)
+        {
             throw new JsonSyntaxError(_position, $"Unexpected character '{_text[_position]}'");
+        }
     }
 
     private void Expect(char expected)
     {
         if (Peek() != expected)
+        {
             throw new JsonSyntaxError(_position, $"'{expected}' is expected");
+        }
 
         _position++;
     }
@@ -179,7 +199,9 @@ internal sealed class JsonSyntaxChecker
     private void SkipWhitespace()
     {
         while (_position < _text.Length && char.IsWhiteSpace(_text[_position]))
+        {
             _position++;
+        }
     }
 
     private sealed class JsonSyntaxError(int position, string message) : System.Exception(message)

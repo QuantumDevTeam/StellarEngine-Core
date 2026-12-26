@@ -68,7 +68,11 @@ public class NativeListTests
     {
         using NativeList<int> list = new(allocator: new NativeAllocator());
 
-        for (int i = 0; i < 100; i++) list.Add(i);
+        for (int i = 0; i < 100; i++)
+        {
+            list.Add(i);
+        }
+
         list.Insert(0, -1);
         list.RemoveAt(1).Should().Be(0);
         list.RemoveAtSwapBack(0).Should().Be(-1);
@@ -87,7 +91,11 @@ public class NativeListTests
         using NativeList<Particle> list = new(allocator: new NativeAllocator());
         list.AddRange([new Particle { Life = 1 }, new Particle { Life = 2 }]);
 
-        foreach (ref Particle particle in list) particle.Life -= 0.5f;
+        foreach (ref Particle particle in list)
+        {
+            particle.Life -= 0.5f;
+        }
+
         list[0].X = 10;
 
         list.ToArray().Select(p => p.Life).Should().Equal(0.5f, 1.5f);
@@ -102,7 +110,10 @@ public class NativeListTests
 
         Action grow = () =>
         {
-            foreach (ref int item in list) list.Add(item);
+            foreach (ref int item in list)
+            {
+                list.Add(item);
+            }
         };
 
         grow.Should().Throw<InvalidOperationException>();
@@ -170,7 +181,10 @@ public class ConcurrentNativeListTests
 
         Parallel.For(0, 8, worker =>
         {
-            for (int i = 0; i < 10_000; i++) list.Add(worker * 10_000 + i);
+            for (int i = 0; i < 10_000; i++)
+            {
+                list.Add(worker * 10_000 + i);
+            }
         });
 
         list.Count.Should().Be(80_000);
@@ -184,7 +198,7 @@ public class ConcurrentNativeListTests
         int torn = 0;
 
         // A writer always adds pairs; a reader must never see half of one
-        Task writer = Task.Run(() =>
+        var writer = Task.Run(() =>
         {
             for (int i = 0; i < 20_000; i++)
             {
@@ -194,12 +208,15 @@ public class ConcurrentNativeListTests
             }
         });
 
-        Task reader = Task.Run(() =>
+        var reader = Task.Run(() =>
         {
             while (!writer.IsCompleted)
             {
                 using ConcurrentNativeList<long>.ReadScope scope = list.Read();
-                if (scope.Count % 2 != 0) Interlocked.Increment(ref torn);
+                if (scope.Count % 2 != 0)
+                {
+                    Interlocked.Increment(ref torn);
+                }
             }
         });
 
@@ -237,7 +254,7 @@ public class ConcurrentNativeListTests
         list.Add(1);
 
         ConcurrentNativeList<int>.ReadScope scope = list.Read();
-        Task disposing = Task.Run(list.Dispose);
+        var disposing = Task.Run(list.Dispose);
         disposing.Wait(100).Should().BeFalse();
 
         scope.Dispose();

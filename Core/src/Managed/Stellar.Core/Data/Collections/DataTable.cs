@@ -23,8 +23,15 @@ public class DataTable<TRow>
     public DataTable(IEnumerable<KeyValuePair<string, TRow>>? rows = null, MetaQuant? meta = null)
         : base(meta, StringComparer.Ordinal)
     {
-        if (rows is null) return;
-        foreach ((string name, TRow row) in rows) Add(name, row);
+        if (rows is null)
+        {
+            return;
+        }
+
+        foreach ((string name, TRow row) in rows)
+        {
+            Add(name, row);
+        }
     }
 
     /// <summary>
@@ -71,7 +78,11 @@ public class DataTable<TRow>
 
     private static string NameOf(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A row has a name", nameof(name));
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("A row has a name", nameof(name));
+        }
+
         return name;
     }
 }

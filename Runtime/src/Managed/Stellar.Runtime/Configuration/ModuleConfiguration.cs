@@ -26,23 +26,33 @@ public static class ModuleConfiguration
     /// <exception cref="RuntimeConfigurationException">The module carries a configuration that cannot be read.</exception>
     public static RuntimeConfiguration For(
         RuntimeConfiguration application, LoadedModule module,
-        RuntimeConfigurationLocator locator
-    )
+        RuntimeConfigurationLocator locator)
     {
-        if (module.IsApplication) return application;
+        if (module.IsApplication)
+        {
+            return application;
+        }
 
         string location = module.Assembly.Location;
         RuntimeConfiguration? own = string.IsNullOrEmpty(location) ? null : locator.TryRead(location);
 
         Dictionary<string, string> settings = new(StringComparer.OrdinalIgnoreCase);
         if (own is not null)
+        {
             foreach ((string key, string value) in own.Settings)
+            {
                 settings[key] = value;
+            }
+        }
 
         string prefix = module.Id + ":";
         foreach ((string key, string value) in application.Settings)
+        {
             if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
                 settings[key[prefix.Length..]] = value;
+            }
+        }
 
         return new RuntimeConfiguration
         {

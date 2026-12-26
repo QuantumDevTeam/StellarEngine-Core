@@ -21,16 +21,20 @@ public static class ModuleDescriptorFile
     /// <exception cref="ToolException">Thrown if the file is missing, malformed or disagrees with its name.</exception>
     public static ModuleDescriptor Read(string path)
     {
-        var descriptor = StellarJson.Read<ModuleDescriptor>(path);
+        ModuleDescriptor descriptor = StellarJson.Read<ModuleDescriptor>(path);
         string expected = Path.GetFileName(path);
 
         // The file name is the identifier: a folder of modules can be listed without opening any file
         if (string.IsNullOrWhiteSpace(descriptor.Id))
+        {
             throw new ToolException($"{path} has no Id");
+        }
 
         if (!string.Equals(ModuleConventions.DescriptorFileName(descriptor.Id), expected, StringComparison.Ordinal))
+        {
             throw new ToolException(
                 $"{path} describes {descriptor.Id}: the file must be named {ModuleConventions.DescriptorFileName(descriptor.Id)}");
+        }
 
         return descriptor;
     }
@@ -44,7 +48,9 @@ public static class ModuleDescriptorFile
     public static string? Find(string directory)
     {
         if (!Directory.Exists(directory))
+        {
             return null;
+        }
 
         string[] files =
             Directory.GetFiles(directory, "*" + ModuleDescriptor.FileExtension, SearchOption.TopDirectoryOnly);

@@ -21,8 +21,7 @@ public sealed record ModuleResolution(
     IReadOnlyList<ResolvedModule> Modules,
     IReadOnlyList<string> Disabled,
     IReadOnlyList<string> Errors,
-    IReadOnlyList<string> Warnings
-)
+    IReadOnlyList<string> Warnings)
 {
     /// <summary>Gets a value indicating whether the set can be used.</summary>
     public bool IsValid => Errors.Count == 0;
@@ -55,16 +54,26 @@ public static class ModuleResolver
                 .Ordinal);
 
         foreach (string file in ModuleDiscovery.Discover(installation, manifest.Discovery))
+        {
             TryAdd(file, ModuleSource.Discovered);
+        }
 
         Dictionary<string, ModuleOverride> overrides = new(StringComparer.Ordinal);
         foreach (ModuleOverride entry in manifest.Modules)
+        {
             if (string.IsNullOrWhiteSpace(entry.Id))
+            {
                 errors.Add("A module entry of the manifest has no Id");
+            }
             else if (overrides.ContainsKey(entry.Id))
+            {
                 errors.Add($"The manifest has two entries for {entry.Id}");
+            }
             else
+            {
                 overrides.Add(entry.Id, entry);
+            }
+        }
 
         HashSet<string> gone = new(StringComparer.Ordinal);
 
@@ -78,8 +87,8 @@ public static class ModuleResolver
             {
                 gone.Add(entry.Id);
                 warnings.Add(
-                    $"{entry.Id}: the manifest points at {directory}, which does not exist any more: the module is left out. " +
-                    $"'stellar modules reset {entry.Id}' removes it from the manifest");
+                    $"{entry.Id}: the manifest points at {directory}, which does not exist any more: the module is left out. "
+                    + $"'stellar modules reset {entry.Id}' removes it from the manifest");
                 continue;
             }
 
@@ -134,18 +143,24 @@ public static class ModuleResolver
                 modules.Add(new ResolvedModule(descriptor, null, ModuleSource.Package, ModuleLink.Package));
 
                 if (entry.Link == ModuleLink.Sources)
+                {
                     warnings.Add(
                         $"{id}: Link is Sources, but the module has no sources here; it is taken as a package");
+                }
             }
         }
 
         foreach (ResolvedModule module in modules)
         {
             foreach (string dependency in module.Descriptor.Dependencies.Where(disabled.Contains))
+            {
                 errors.Add($"{module.Id} depends on {dependency}, which the manifest turned off");
+            }
 
             foreach (string dependency in module.Descriptor.Dependencies.Where(CoreModules.Contains))
+            {
                 warnings.Add($"{module.Id}: {dependency} is implicit, it need not be listed in Dependencies");
+            }
 
             module.Descriptor.Dependencies =
             [
@@ -154,10 +169,14 @@ public static class ModuleResolver
             ];
 
             if (module.Directory is not null && module.ProjectPath is null && module.NativeProjectPaths.Length == 0)
+            {
                 warnings.Add($"{module.Id}: no managed and no native project found in {module.Directory}");
+            }
 
             if (module.ProjectPath is { } project && !File.Exists(project))
+            {
                 errors.Add($"{module.Id}: the project {project} does not exist");
+            }
         }
 
         return new ModuleResolution(modules, disabled, errors, warnings);
@@ -190,7 +209,9 @@ public static class ModuleResolver
     private static ModuleDescriptor Apply(ModuleDescriptor descriptor, ModuleOverride? entry)
     {
         if (entry is null)
+        {
             return descriptor;
+        }
 
         descriptor.Version = entry.Version ?? descriptor.Version;
         descriptor.Level = entry.Level ?? descriptor.Level;

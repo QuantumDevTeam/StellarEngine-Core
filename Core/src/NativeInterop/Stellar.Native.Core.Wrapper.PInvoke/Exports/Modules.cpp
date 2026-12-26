@@ -7,7 +7,8 @@
 using namespace Stellar::Native::Core;
 using Failures::Guard;
 
-StellarResult STELLAR_CALL stellar_module_load(Ptr<StellarCoreContext> context, StellarStringView path, Ptr<StellarHandle> module)
+StellarResult STELLAR_CALL stellar_module_load(Ptr<StellarCoreContext> context, StellarStringView path,
+                                               Ptr<StellarHandle> module)
 {
     STELLAR_REQUIRE(module)
 
@@ -18,14 +19,16 @@ StellarResult STELLAR_CALL stellar_module_load(Ptr<StellarCoreContext> context, 
     });
 }
 
-StellarResult STELLAR_CALL stellar_module_unload(Ptr<StellarCoreContext> context, StellarHandle module, Ptr<int32_t> unloaded)
+StellarResult STELLAR_CALL stellar_module_unload(Ptr<StellarCoreContext> context, StellarHandle module,
+                                                 Ptr<int32_t> unloaded)
 {
     STELLAR_REQUIRE(unloaded)
 
     return Guard([&] { return Interop::Answer(unloaded, Interop::ContextOf(context).Modules().Unload(module)); });
 }
 
-StellarResult STELLAR_CALL stellar_module_get_name(Ptr<StellarCoreContext> context, StellarHandle module, Ptr<char> buffer, size_t capacity, Ptr<size_t> required)
+StellarResult STELLAR_CALL stellar_module_get_name(Ptr<StellarCoreContext> context, StellarHandle module,
+                                                   Ptr<char> buffer, size_t capacity, Ptr<size_t> required)
 {
     return Guard([&]
     {

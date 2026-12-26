@@ -59,7 +59,10 @@ public readonly struct ProfilerMarker
     /// <returns>The scope; disposing it ends the span.</returns>
     public ProfilerScope Auto(IProfilerSession? session)
     {
-        if (session is null || Id == 0) return default;
+        if (session is null || Id == 0)
+        {
+            return default;
+        }
 
         session.Write(ProfilerEvent.Now(Id, ProfilerEventKind.Begin));
         return new ProfilerScope(session, Id);
@@ -71,7 +74,10 @@ public readonly struct ProfilerMarker
     /// <param name="value">What the moment carries.</param>
     public void Instant(long value = 0)
     {
-        if (Id != 0) Profiler.Current?.Write(ProfilerEvent.Now(Id, ProfilerEventKind.Instant, value));
+        if (Id != 0)
+        {
+            Profiler.Current?.Write(ProfilerEvent.Now(Id, ProfilerEventKind.Instant, value));
+        }
     }
 
     /// <inheritdoc/>
@@ -130,6 +136,9 @@ public readonly struct ProfilerCounter(string name, ProfilerCategory category = 
     /// </summary>
     public void Set(IProfilerSession? session, long value)
     {
-        if (Id != 0) session?.Write(ProfilerEvent.Now(Id, ProfilerEventKind.Counter, value));
+        if (Id != 0)
+        {
+            session?.Write(ProfilerEvent.Now(Id, ProfilerEventKind.Counter, value));
+        }
     }
 }

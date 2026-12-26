@@ -24,14 +24,18 @@ public static class ToolLibrary
     public static bool IsLibrary(string assembly)
     {
         if (!assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
 #if NET
         try
         {
             using var reader = new PEReader(File.OpenRead(assembly));
             if (reader.PEHeaders.CorHeader is { } header)
+            {
                 return header.EntryPointTokenOrRelativeVirtualAddress == 0;
+            }
         }
         catch (BadImageFormatException)
         {
@@ -90,7 +94,9 @@ public static class ToolLibrary
         {
             // The contract must be the same type on both sides. null: the one of the host
             if (name.Name is "Stellar.Tools" or "Stellar.Kernel")
+            {
                 return null;
+            }
 
             return _resolver.ResolveAssemblyToPath(name) is { } assembly ? LoadFromAssemblyPath(assembly) : null;
         }

@@ -52,7 +52,8 @@ namespace Stellar::Native::Core::Data::Collections
     template <typename F, typename T, typename TKey, typename TValue>
     concept CIterationInvoking =
             std::invocable<F, Link<const TKey>, Link<const TValue>> &&
-            std::same_as<typename INTERNAL::IsOptional<std::invoke_result_t<F, Link<const TKey>, Link<const TValue>>>::value_type, T>;
+            std::same_as<typename INTERNAL::IsOptional<std::invoke_result_t<
+                             F, Link<const TKey>, Link<const TValue>>>::value_type, T>;
 
     /// @brief Satisfied by a predicate over a pair.
     template <typename F, typename TKey, typename TValue>

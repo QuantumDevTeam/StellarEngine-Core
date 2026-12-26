@@ -14,4 +14,5 @@
 STELLAR_PINVOKE_API StellarResult STELLAR_CALL stellar_memory_get_api(Ptr<Ptr<const StellarMemoryApi>> api);
 
 /// @brief Gets the allocator of a context, without a reference: acquire it to keep it.
-STELLAR_PINVOKE_API StellarResult STELLAR_CALL stellar_core_context_get_allocator(Ptr<StellarCoreContext> context, Ptr<Ptr<StellarAllocator>> allocator);
+STELLAR_PINVOKE_API StellarResult STELLAR_CALL stellar_core_context_get_allocator(
+    Ptr<StellarCoreContext> context, Ptr<Ptr<StellarAllocator>> allocator);

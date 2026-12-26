@@ -50,10 +50,15 @@ public sealed class MSBuildProjectReferenceReader
         process.WaitForExit();
 
         if (process.ExitCode != 0)
+        {
             throw new ToolException($"MSBuild could not read {projectPath}: {output}{error.Result}".Trim());
+        }
 
         string json = output.Substring(Math.Max(0, output.IndexOf('{')));
-        if (JObject.Parse(json)["Items"]?["ProjectReference"] is not JArray references) return [];
+        if (JObject.Parse(json)["Items"]?["ProjectReference"] is not JArray references)
+        {
+            return [];
+        }
 
         return
         [
@@ -119,7 +124,10 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
 
             foreach (string reference in referenced)
             {
-                if (!known.Add(Normalize(reference)) || !File.Exists(reference)) continue;
+                if (!known.Add(Normalize(reference)) || !File.Exists(reference))
+                {
+                    continue;
+                }
 
                 all.Add(new SolutionProject(reference, FolderOf(reference), FolderOf(reference) is null));
                 pending.Enqueue(reference);
@@ -134,7 +142,10 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
     private string? FolderOf(string project)
     {
         string path = Normalize(project);
-        if (!path.StartsWith(_root, StringComparison.OrdinalIgnoreCase)) return null;
+        if (!path.StartsWith(_root, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
 
         return path.Substring(_root.Length)
             .StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)

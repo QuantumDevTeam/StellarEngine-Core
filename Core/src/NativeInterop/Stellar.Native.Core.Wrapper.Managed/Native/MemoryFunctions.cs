@@ -26,8 +26,10 @@ internal static unsafe class MemoryFunctions
         Exports.Check(Exports.stellar_memory_get_api(&api));
 
         if (api->StructSize < (uint)sizeof(Table) || !api->Contract.Satisfies(Required))
+        {
             throw new NativeCoreException(NativeResult.VersionMismatch,
                 $"The memory contract of the native core is {api->Contract}, {Required} is required");
+        }
 
         return api;
     }

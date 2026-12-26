@@ -91,9 +91,14 @@ public sealed class ResourceCompilerRegistry
     /// <param name="logger">The output.</param>
     public void AddFromDirectory(string directory, IToolLogger logger)
     {
-        if (!Directory.Exists(directory)) return;
+        if (!Directory.Exists(directory))
+        {
+            return;
+        }
 
         foreach (string assembly in Directory.GetFiles(directory, "*.dll"))
+        {
             AddFrom(assembly, logger);
+        }
     }
 }

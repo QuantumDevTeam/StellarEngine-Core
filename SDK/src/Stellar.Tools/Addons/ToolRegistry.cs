@@ -36,7 +36,9 @@ public sealed class RegisteredTool
         string entry = IsDescriptor(Source) ? ToolDescriptor.Read(Source).Entry : Source;
 
         if (!File.Exists(entry))
+        {
             throw new ToolException($"The tool '{Name}' has nothing to run: {entry} does not exist");
+        }
 
         return entry;
     }
@@ -97,7 +99,9 @@ public sealed class ToolRegistry
     public ToolRegistry(string directory)
     {
         if (string.IsNullOrWhiteSpace(directory))
+        {
             throw new ArgumentException("The registry directory must not be empty", nameof(directory));
+        }
 
         Directory = Path.GetFullPath(directory);
     }
@@ -140,10 +144,14 @@ public sealed class ToolRegistry
     {
         string source = Path.GetFullPath(path);
         if (System.IO.Directory.Exists(source))
+        {
             source = ToolDescriptor.Find(source);
+        }
 
         if (!System.IO.File.Exists(source))
+        {
             throw new ToolException($"There is no tool at {source}");
+        }
 
         var tool = new RegisteredTool { Name = name ?? NameOf(source), Source = source };
         CheckName(tool.Name);
@@ -152,12 +160,16 @@ public sealed class ToolRegistry
         ToolRegistryFile file = Read();
         RegisteredTool? existing = Find(file, tool.Name);
         if (existing is not null && !SamePath(existing.Source, source))
+        {
             throw new ToolException(
-                $"'{existing.Name}' is already {existing.Source}. " +
-                $"'stellar tool remove {existing.Name}' frees the name, or give another one with --name");
+                $"'{existing.Name}' is already {existing.Source}. "
+                + $"'stellar tool remove {existing.Name}' frees the name, or give another one with --name");
+        }
 
         if (existing is not null)
+        {
             file.Tools.Remove(existing);
+        }
 
         file.Tools.Add(tool);
         Write(file);
@@ -182,17 +194,23 @@ public sealed class ToolRegistry
     private static void CheckName(string name)
     {
         if (!NamePattern.IsMatch(name))
+        {
             throw new ToolException(
                 $"'{name}' cannot be the name of a tool: use letters, digits, '.', '_' and '-'. Give one with --name");
+        }
 
         if (ReservedNames.Contains(name, StringComparer.OrdinalIgnoreCase))
+        {
             throw new ToolException($"'{name}' is a command of 'stellar tool'. Give another name with --name");
+        }
     }
 
     private static string NameOf(string source)
     {
         if (RegisteredTool.IsDescriptor(source))
+        {
             return ToolDescriptor.Read(source).Name;
+        }
 
         return (IsProject(source) ? CommandOf(source) : null) ?? Path.GetFileNameWithoutExtension(source);
     }
@@ -204,7 +222,7 @@ public sealed class ToolRegistry
     {
         try
         {
-            XDocument document = XDocument.Load(project);
+            var document = XDocument.Load(project);
             return new[] { "ToolCommandName", "AssemblyName" }
                 .Select(property => document.Descendants()
                     .FirstOrDefault(element => element.Name.LocalName == property)?.Value.Trim())

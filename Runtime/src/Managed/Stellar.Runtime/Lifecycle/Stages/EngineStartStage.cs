@@ -30,8 +30,7 @@ public sealed class EngineStartStage
 
     private static async Task StartAsJobs(
         IJobSystem system,
-        RuntimeContext context, List<LoadedModule> modules
-    )
+        RuntimeContext context, List<LoadedModule> modules)
     {
         Dictionary<string, ModuleStartJob> jobs = new();
 
@@ -48,30 +47,40 @@ public sealed class EngineStartStage
         }
 
         // describe
-        foreach (ModuleStartJob job in jobs.Values) system.Ended += job.OnEnded;
+        foreach (ModuleStartJob job in jobs.Values)
+        {
+            system.Ended += job.OnEnded;
+        }
 
         try
         {
             // schedule
-            foreach (ModuleStartJob job in jobs.Values) system.Scheduler.Schedule(job);
+            foreach (ModuleStartJob job in jobs.Values)
+            {
+                system.Scheduler.Schedule(job);
+            }
 
             // wait. Everyone first: nothing may still be starting when the engine stops because of a failure
             await Task.WhenAll(jobs.Values.Select(job => job.Ready)).ConfigureAwait(
                 ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
 
             // Then in order: WhenAll throws whichever ended first, perhaps a canceled module instead of the cause
-            foreach (ModuleStartJob job in jobs.Values) await job.Ready;
+            foreach (ModuleStartJob job in jobs.Values)
+            {
+                await job.Ready;
+            }
         }
         finally
         {
             // undescribe
-            foreach (ModuleStartJob job in jobs.Values) system.Ended -= job.OnEnded;
+            foreach (ModuleStartJob job in jobs.Values)
+            {
+                system.Ended -= job.OnEnded;
+            }
         }
     }
 
-    private static async Task StartAsTasks(
-        RuntimeContext context, List<LoadedModule> modules
-    )
+    private static async Task StartAsTasks(RuntimeContext context, List<LoadedModule> modules)
     {
         using var slots = new SemaphoreSlim(context.Settings.ModuleInitializationParallelism);
         Dictionary<string, Task> started = new();
@@ -145,7 +154,10 @@ public sealed class EngineStartStage
                      .GroupBy(module => module.Data.Level)
                      .OrderBy(group => group.Key))
         {
-            if (context.Control.IsStopRequested) return;
+            if (context.Control.IsStopRequested)
+            {
+                return;
+            }
 
             List<LoadedModule> modules = [.. level];
 
@@ -154,7 +166,11 @@ public sealed class EngineStartStage
                 || modules.Count == 1
                 || level.Key <= ModuleLevel.Core)
             {
-                foreach (LoadedModule module in modules) ModuleStarter.Start(context, module);
+                foreach (LoadedModule module in modules)
+                {
+                    ModuleStarter.Start(context, module);
+                }
+
                 continue;
             }
 
@@ -177,7 +193,9 @@ public sealed class EngineStartStage
         foreach (LoadedModule module in context.Started
                      .Where(module => !module.IsApplication)
                      .Reverse())
+        {
             ModuleStarter.Stop(context, module);
+        }
 
         // stop loop and exit
         context.Loops?.Stop();

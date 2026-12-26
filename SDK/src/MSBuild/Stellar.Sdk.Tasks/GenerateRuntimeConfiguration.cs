@@ -87,7 +87,9 @@ public sealed class GenerateRuntimeConfiguration
             Dependencies.Select(item => item.ItemSpec), out IReadOnlyList<string> unknown);
 
         foreach (string module in unknown)
+        {
             Log.LogWarning($"The module {module} is not in the catalog: the runtime will not load it");
+        }
 
         return plan;
     }
@@ -95,7 +97,7 @@ public sealed class GenerateRuntimeConfiguration
     /// <inheritdoc/>
     protected override void Run()
     {
-        StellarProject project = StellarProject.Load(ConfigurationFile);
+        var project = StellarProject.Load(ConfigurationFile);
 
         RuntimeConfiguration configuration = RuntimeConfigurationBuilder.Build(project,
             ProjectFileResolver.Resolve(project),

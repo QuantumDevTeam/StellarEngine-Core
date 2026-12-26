@@ -140,7 +140,10 @@ public class ConcurrentMapTests
         Parallel.For(0, 2000, i =>
         {
             map.Set(i, i);
-            if (i % 3 == 0) map.Remove(i);
+            if (i % 3 == 0)
+            {
+                map.Remove(i);
+            }
         });
 
         map.Count.Should().Be(2000 - (2000 + 2) / 3);
@@ -278,7 +281,7 @@ public class DataContainerTests
         var player = new Player();
         roster.Add(player);
 
-        var found = Engine.Registry.DataContainers.Get<Roster<Actor>>(roster.UID)!.Get<Player>(player.UID);
+        Player? found = Engine.Registry.DataContainers.Get<Roster<Actor>>(roster.UID)!.Get<Player>(player.UID);
 
         found.Should().BeSameAs(player);
     }

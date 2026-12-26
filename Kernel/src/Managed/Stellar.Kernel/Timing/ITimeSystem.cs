@@ -17,12 +17,12 @@ public interface ITimeSystem
     /// <summary>
     /// The name of the system clock.
     /// </summary>
-    public const string SystemClockName = "System";
+    const string SystemClockName = "System";
 
     /// <summary>
     /// The name of the engine clock.
     /// </summary>
-    public const string EngineClockName = "Engine";
+    const string EngineClockName = "Engine";
 
     /// <summary>
     /// Gets where the time comes from.

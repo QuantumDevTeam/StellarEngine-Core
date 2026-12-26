@@ -82,13 +82,13 @@ namespace Stellar::Native::Types
 
         /// @brief Wraps a raw pointer without taking ownership.
         /// @param ptr Pointer to observe; may be null.
-        constexpr Ptr(T* ptr) noexcept :
-            _ptr(ptr) {}
+        constexpr Ptr(T* ptr) noexcept
+            : _ptr(ptr) {}
 
         /// @brief Wraps a raw uintptr pointer without taking ownership.
         /// @param ptr Pointer to observe; may be null.
-        constexpr Ptr(uintptr_t ptr) noexcept :
-            _ptr(reinterpret_cast<T*>(ptr)) {}
+        constexpr Ptr(uintptr_t ptr) noexcept
+            : _ptr(reinterpret_cast<T*>(ptr)) {}
 
         /// @brief Creates a pointer to an existing object.
         ///
@@ -100,16 +100,16 @@ namespace Stellar::Native::Types
         template <typename U = T> requires (!std::is_void_v<U>
                                             && !std::is_pointer_v<std::remove_cvref_t<U>>
                                             && !IsPtr<std::remove_cvref_t<U>>::value)
-        constexpr Ptr(U& ptr) noexcept :
-            _ptr(&ptr) {}
+        constexpr Ptr(U& ptr) noexcept
+            : _ptr(&ptr) {}
 
         /// @brief Converting constructor from a related Ptr.
         /// @tparam U Source pointee type, convertible to @p T.
         /// @param other Source pointer; may be null.
         template <typename U> requires (!std::is_same_v<U, T>
                                         && std::is_convertible_v<U*, T*>)
-        constexpr Ptr(Ptr<U> other) noexcept :
-            _ptr(other.get()) {}
+        constexpr Ptr(Ptr<U> other) noexcept
+            : _ptr(other.get()) {}
 
         /// @brief Copies the pointer value.
         constexpr Ptr(const Ptr&) noexcept = default;

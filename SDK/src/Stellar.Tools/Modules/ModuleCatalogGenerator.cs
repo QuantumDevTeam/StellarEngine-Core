@@ -30,8 +30,7 @@ public static class ModuleCatalogGenerator
     /// <param name="origin">What the file was generated from, for its header.</param>
     public static string Render(
         IEnumerable<ResolvedModule> modules,
-        string origin = "'stellar modules sync' from the module descriptors and manifests/engine.manifest.json"
-    )
+        string origin = "'stellar modules sync' from the module descriptors and manifests/engine.manifest.json")
     {
         List<ResolvedModule> sorted = [.. modules.OrderBy(module => module.Id, System.StringComparer.Ordinal)];
         var project = new XElement("Project");
@@ -48,19 +47,29 @@ public static class ModuleCatalogGenerator
                 new XAttribute("Dependencies", string.Join(";", module.Descriptor.Dependencies)));
 
             if (module.Descriptor.After.Length > 0)
+            {
                 item.Add(new XAttribute("After", string.Join(";", module.Descriptor.After)));
+            }
 
             if (module.ProjectPath is { } path)
+            {
                 item.Add(new XAttribute("ProjectPath", path));
+            }
 
             if (module.Directory is { } directory)
+            {
                 item.Add(new XAttribute("ModuleDirectory", EnsureTrailingSeparator(directory)));
+            }
 
             if (ManagedWrapper(module) is { } managedWrapper)
+            {
                 item.Add(new XAttribute("ManagedWrapper", managedWrapper));
+            }
 
             if (ModuleConventions.FindCliWrapper(module.NativeProjectPaths) is { } cliWrapper)
+            {
                 item.Add(new XAttribute("CliWrapper", cliWrapper));
+            }
 
             items.Add(item);
         }
@@ -82,10 +91,14 @@ public static class ModuleCatalogGenerator
                     string.Join(";", module.NativeProjectPaths.Select(Path.GetFileNameWithoutExtension))));
 
             if (!string.IsNullOrEmpty(module.Descriptor.Description))
+            {
                 group.Add(Fill("StellarModuleDescription", module.Descriptor.Description!));
+            }
 
             if (!string.IsNullOrEmpty(module.Descriptor.Repository))
+            {
                 group.Add(Fill("StellarModuleRepository", module.Descriptor.Repository!));
+            }
 
             if (module.Directory is { } directory)
             {
@@ -94,10 +107,14 @@ public static class ModuleCatalogGenerator
             }
 
             if (ManagedWrapper(module) is { } managedWrapper)
+            {
                 group.Add(Fill("StellarModuleManagedWrapper", managedWrapper));
+            }
 
             if (ModuleConventions.FindCliWrapper(module.NativeProjectPaths) is { } cliWrapper)
+            {
                 group.Add(Fill("StellarModuleCliWrapper", cliWrapper));
+            }
 
             project.Add(group);
         }

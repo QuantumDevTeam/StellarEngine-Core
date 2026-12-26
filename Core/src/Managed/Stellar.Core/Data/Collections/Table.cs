@@ -24,8 +24,15 @@ public class Table<T>
     public Table(IEnumerable<T>? items = null, MetaQuant? meta = null)
         : base(meta)
     {
-        if (items is null) return;
-        foreach (T item in items) Add(item);
+        if (items is null)
+        {
+            return;
+        }
+
+        foreach (T item in items)
+        {
+            Add(item);
+        }
     }
 
     /// <summary>

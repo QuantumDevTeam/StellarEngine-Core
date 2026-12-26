@@ -10,8 +10,8 @@ public sealed class InfoCommand
 {
     public override int Execute(CommandContext context)
     {
-        InstallationRegistry registry = InstallationRegistry.ForCurrentUser();
-        StellarInstallation? home = StellarInstallation.TryLocate(registry: registry);
+        var registry = InstallationRegistry.ForCurrentUser();
+        var home = StellarInstallation.TryLocate(registry: registry);
 
         Table table = new Table().AddColumn("Key").AddColumn("Value");
         table.AddRow("Orchester version", StellarVersions.Orchester.EscapeMarkup());
@@ -21,11 +21,15 @@ public sealed class InfoCommand
 
         IReadOnlyList<RegisteredInstallation> installations = registry.List();
         if (installations.Count == 0)
+        {
             return 0;
+        }
 
         Table registered = new Table().AddColumn("Orchestra").AddColumn("Root");
         foreach (RegisteredInstallation installation in installations)
+        {
             registered.AddRow(installation.OrchesterVersion.EscapeMarkup(), installation.Root.EscapeMarkup());
+        }
 
         AnsiConsole.Write(registered);
         return 0;

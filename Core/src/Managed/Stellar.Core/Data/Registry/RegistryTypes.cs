@@ -29,8 +29,12 @@ public static class RegistryTypes
         {
             List<Type> classes = [];
             for (Type? current = type; current is not null; current = current.BaseType)
+            {
                 if (IsMarked(current))
+                {
                     classes.Add(current);
+                }
+            }
 
             IOrderedEnumerable<Type> contracts = type.GetInterfaces().Where(IsMarked)
                 .OrderBy(contract => contract.FullName, StringComparer.Ordinal);
@@ -46,11 +50,14 @@ public static class RegistryTypes
     public static void Validate(Type type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        if (!typeof(IRegistrableQuantumObject).IsAssignableFrom(type) || type.IsValueType ||
-            type.ContainsGenericParameters)
+        if (!typeof(IRegistrableQuantumObject).IsAssignableFrom(type)
+            || type.IsValueType
+            || type.ContainsGenericParameters)
+        {
             throw new ArgumentException(
                 $"{type.Name} cannot have a registry: it must be a class or a contract of IRegistrableQuantumObject",
                 nameof(type));
+        }
     }
 
     private static bool IsMarked(Type type)

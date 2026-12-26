@@ -84,8 +84,8 @@ namespace Stellar::Native::Core::Memory
 
     public:
         /// @brief Takes over a reference the caller holds already (from Allocator::Create).
-        explicit AllocatorReference(Ptr<Allocator> allocator) noexcept :
-            _allocator(allocator) {}
+        explicit AllocatorReference(Ptr<Allocator> allocator) noexcept
+            : _allocator(allocator) {}
 
         ~AllocatorReference()
         {

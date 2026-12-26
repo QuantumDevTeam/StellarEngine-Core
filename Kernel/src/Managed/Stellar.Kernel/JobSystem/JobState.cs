@@ -27,8 +27,7 @@ public readonly record struct JobState(
     Identifier Cause = default,
     NativeResult Code = NativeResult.Ok,
     string? Message = null,
-    Exception? Exception = null
-)
+    Exception? Exception = null)
 {
     /// <summary>
     /// Gets whether the job has ended: completed, failed or canceled.

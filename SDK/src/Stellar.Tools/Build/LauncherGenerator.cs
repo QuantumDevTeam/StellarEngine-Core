@@ -65,7 +65,9 @@ public static class LauncherGenerator
         builder.AppendLine();
 
         foreach ((string name, string value) in attributes.Where(attribute => !string.IsNullOrEmpty(attribute.Value)))
+        {
             builder.AppendLine($"[assembly: global::System.Reflection.{name}(\"{Escape(value)}\")]");
+        }
 
         builder.AppendLine();
         builder.AppendLine("namespace Stellar.Generated;");

@@ -48,27 +48,47 @@ public static class ModuleGraph
         Dictionary<string, ModuleDescriptor> byId = new(StringComparer.Ordinal);
 
         foreach (ModuleDescriptor module in modules)
+        {
             if (string.IsNullOrWhiteSpace(module.Id))
+            {
                 errors.Add("A module has no Id");
+            }
             else if (byId.ContainsKey(module.Id))
+            {
                 errors.Add($"Module {module.Id} is declared twice");
+            }
             else
+            {
                 byId.Add(module.Id, module);
+            }
+        }
 
         foreach (ModuleDescriptor module in byId.Values)
         foreach (string dependencyId in module.Dependencies)
+        {
             if (!byId.TryGetValue(dependencyId, out ModuleDescriptor? dependency))
+            {
                 errors.Add($"{module.Id} depends on unknown module {dependencyId}");
+            }
             else if (module.Level != ModuleLevel.Runtime && dependency.Level >= module.Level)
+            {
                 errors.Add($"{module.Id} ({module.Level}) must not depend on {dependencyId} ({dependency.Level})");
+            }
+        }
 
         foreach (ModuleDescriptor module in byId.Values)
         foreach (string earlierId in module.After)
+        {
             if (byId.TryGetValue(earlierId, out ModuleDescriptor? earlier) && earlier.Level > module.Level)
+            {
                 errors.Add($"{module.Id} ({module.Level}) cannot start after {earlierId} ({earlier.Level})");
+            }
+        }
 
         if (errors.Count != 0)
+        {
             return new ModuleGraphResult([], errors);
+        }
 
         return Sort(byId);
     }
@@ -80,13 +100,15 @@ public static class ModuleGraph
     /// </summary>
     internal static ModuleGraphResult Sort(Dictionary<string, ModuleDescriptor> byId)
     {
-        Dictionary<string, int> pendingDependencies =
+        var pendingDependencies =
             byId.Values.ToDictionary(module => module.Id, module => StartsAfter(module, byId).Count());
-        Dictionary<string, List<string>> dependents = byId.Keys.ToDictionary(id => id, _ => new List<string>());
+        var dependents = byId.Keys.ToDictionary(id => id, _ => new List<string>());
 
         foreach (ModuleDescriptor module in byId.Values)
         foreach (string dependencyId in StartsAfter(module, byId))
+        {
             dependents[dependencyId].Add(module.Id);
+        }
 
         // Ties are broken by level and then by name, so the order never depends on the manifest layout.
         SortedSet<ModuleDescriptor> ready = new(
@@ -102,12 +124,18 @@ public static class ModuleGraph
             order.Add(next);
 
             foreach (string dependentId in dependents[next.Id])
+            {
                 if (--pendingDependencies[dependentId] == 0)
+                {
                     ready.Add(byId[dependentId]);
+                }
+            }
         }
 
         if (order.Count == byId.Count)
+        {
             return new ModuleGraphResult(order, []);
+        }
 
         IOrderedEnumerable<string> cycle = pendingDependencies.Where(pair => pair.Value > 0).Select(pair => pair.Key)
             .OrderBy(id => id, StringComparer.Ordinal);

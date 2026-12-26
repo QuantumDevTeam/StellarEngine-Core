@@ -28,10 +28,16 @@ public static class AssemblyFile
         foreach (CustomAttributeHandle handle in metadata.GetAssemblyDefinition().GetCustomAttributes())
         {
             CustomAttribute attribute = metadata.GetCustomAttribute(handle);
-            if (!IsConfigurationAttribute(metadata, attribute)) continue;
+            if (!IsConfigurationAttribute(metadata, attribute))
+            {
+                continue;
+            }
 
             BlobReader blob = metadata.GetBlobReader(attribute.Value);
-            if (blob.ReadUInt16() != 1) continue;
+            if (blob.ReadUInt16() != 1)
+            {
+                continue;
+            }
 
             string name = blob.ReadSerializedString() ?? string.Empty;
             string source = blob.ReadSerializedString() ?? string.Empty;
@@ -57,7 +63,10 @@ public static class AssemblyFile
         {
             ManifestResource resource = metadata.GetManifestResource(handle);
 
-            if (!resource.Implementation.IsNil || !metadata.StringComparer.Equals(resource.Name, name)) continue;
+            if (!resource.Implementation.IsNil || !metadata.StringComparer.Equals(resource.Name, name))
+            {
+                continue;
+            }
 
             DirectoryEntry directory = pe.PEHeaders.CorHeader!.ResourcesDirectory;
             BlobReader reader = pe.GetSectionData(directory.RelativeVirtualAddress).GetReader();
@@ -96,13 +105,13 @@ public static class AssemblyFile
 
     private static bool Matches(MetadataReader metadata, TypeReference type)
     {
-        return metadata.StringComparer.Equals(type.Name, AttributeName) &&
-               metadata.StringComparer.Equals(type.Namespace, AttributeNamespace);
+        return metadata.StringComparer.Equals(type.Name, AttributeName)
+               && metadata.StringComparer.Equals(type.Namespace, AttributeNamespace);
     }
 
     private static bool Matches(MetadataReader metadata, TypeDefinition type)
     {
-        return metadata.StringComparer.Equals(type.Name, AttributeName) &&
-               metadata.StringComparer.Equals(type.Namespace, AttributeNamespace);
+        return metadata.StringComparer.Equals(type.Name, AttributeName)
+               && metadata.StringComparer.Equals(type.Namespace, AttributeNamespace);
     }
 }

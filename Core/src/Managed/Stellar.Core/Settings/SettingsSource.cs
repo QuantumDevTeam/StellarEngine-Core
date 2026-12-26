@@ -16,7 +16,11 @@ public static class SettingsSource
     /// </summary>
     public static ISettingsSource From(RuntimeConfiguration configuration)
     {
-        if (configuration is null) throw new ArgumentNullException(nameof(configuration));
+        if (configuration is null)
+        {
+            throw new ArgumentNullException(nameof(configuration));
+        }
+
         return new DictionarySource(configuration.Settings);
     }
 

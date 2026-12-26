@@ -23,7 +23,10 @@ public sealed class Clock
 
     internal Clock(TimeSystem system, string name, Clock? parent, double scale, double now)
     {
-        if (scale < 0 || double.IsNaN(scale)) throw new ArgumentOutOfRangeException(nameof(scale));
+        if (scale < 0 || double.IsNaN(scale))
+        {
+            throw new ArgumentOutOfRangeException(nameof(scale));
+        }
 
         _system = system;
         Name = name;
@@ -48,8 +51,15 @@ public sealed class Clock
         get => _scale;
         set
         {
-            if (value < 0 || double.IsNaN(value)) throw new ArgumentOutOfRangeException(nameof(value));
-            if (ParentClock is null) throw new InvalidOperationException("The system clock runs at real time");
+            if (value < 0 || double.IsNaN(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            if (ParentClock is null)
+            {
+                throw new InvalidOperationException("The system clock runs at real time");
+            }
 
             lock (_system.Gate)
             {
@@ -91,8 +101,12 @@ public sealed class Clock
             lock (_system.Gate)
             {
                 for (Clock? clock = this; clock is not null; clock = clock.ParentClock)
+                {
                     if (clock._paused)
+                    {
                         return false;
+                    }
+                }
 
                 return true;
             }
@@ -105,7 +119,11 @@ public sealed class Clock
         get => _fixedStep;
         set
         {
-            if (value < 0 || double.IsNaN(value)) throw new ArgumentOutOfRangeException(nameof(value));
+            if (value < 0 || double.IsNaN(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
             _fixedStep = value;
         }
     }
@@ -116,8 +134,12 @@ public sealed class Clock
         get
         {
             for (Clock? clock = this; clock is not null; clock = clock.ParentClock)
+            {
                 if (clock._fixedStep > 0)
+                {
                     return clock._fixedStep;
+                }
+            }
 
             return 0;
         }
@@ -172,11 +194,17 @@ public sealed class Clock
 
     private void SetPaused(bool paused)
     {
-        if (ParentClock is null) throw new InvalidOperationException("The system clock cannot be paused");
+        if (ParentClock is null)
+        {
+            throw new InvalidOperationException("The system clock cannot be paused");
+        }
 
         lock (_system.Gate)
         {
-            if (_paused == paused) return;
+            if (_paused == paused)
+            {
+                return;
+            }
 
             Anchor(_system.Source.Now);
             _paused = paused;
@@ -189,6 +217,9 @@ public sealed class Clock
         _anchorTime += (now - _anchorReal) * RateUnlocked;
         _anchorReal = now;
 
-        foreach (Clock child in _children) child.Anchor(now);
+        foreach (Clock child in _children)
+        {
+            child.Anchor(now);
+        }
     }
 }

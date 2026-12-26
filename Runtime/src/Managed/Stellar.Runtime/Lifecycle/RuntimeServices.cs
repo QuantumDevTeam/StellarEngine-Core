@@ -22,9 +22,20 @@ public static class RuntimeServices
         services.Set<IMainThreadDispatcher>(context.Dispatcher);
         services.Set<ITimeSystem>(context.Time);
 
-        if (context.Engine is { } engine) services.Set<IEngineInstance>(engine);
-        if (context.Loops is { } loops) services.Set<IMainLoops>(loops);
-        if (context.MainLoop is { } mainLoop) services.Set<IMainLoop>(mainLoop);
+        if (context.Engine is { } engine)
+        {
+            services.Set<IEngineInstance>(engine);
+        }
+
+        if (context.Loops is { } loops)
+        {
+            services.Set<IMainLoops>(loops);
+        }
+
+        if (context.MainLoop is { } mainLoop)
+        {
+            services.Set<IMainLoop>(mainLoop);
+        }
     }
 
     /// <summary>

@@ -166,7 +166,7 @@ public class RuntimeConfigurationTests
         directory.Write("Assets/b.txt");
         directory.Write("Loc/en.stellar.loc.index");
 
-        StellarProject project = StellarProject.Load(directory.Write("Demo.stellar.project", """
+        var project = StellarProject.Load(directory.Write("Demo.stellar.project", """
             {
               "Project": {
                 "Assets": { "Include": ["Assets/a.txt"], "Embedded": ["Assets/b.txt"] },
@@ -240,7 +240,7 @@ public class RuntimeConfigurationTests
             new LauncherAssembly("Game.Launcher", "1.0.0"),
             [new LauncherAssembly("Stellar.Runtime", "0.7.0"), new LauncherAssembly("Stellar.Kernel", "0.7.0")]);
 
-        JObject document = JObject.Parse(json);
+        var document = JObject.Parse(json);
         document["runtimeTarget"]!["name"]!.ToString().Should().Be(".NETCoreApp,Version=v9.0");
 
         var target = (JObject)document["targets"]![".NETCoreApp,Version=v9.0"]!;
@@ -460,7 +460,9 @@ public class InstallerTests
                      installation.Modules, installation.Packages, installation.Tools, installation.Manifests,
                      installation.Config, installation.Projects
                  })
+        {
             Directory.Exists(path).Should().BeTrue(path);
+        }
 
         File.Exists(installation.ModuleCatalog).Should().BeTrue();
         File.ReadAllText(Path.Combine(installation.Modules, "Directory.Build.props")).Should().Be("isolation");

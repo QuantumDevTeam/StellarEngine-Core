@@ -76,7 +76,11 @@ public class MarkTests
     private static MarkCatalog Catalog(TempDirectory directory, string? own = null)
     {
         directory.Write("Shared/Marks/marks.json", Engine);
-        if (own is not null) directory.Write("config/marks.json", own);
+        if (own is not null)
+        {
+            directory.Write("config/marks.json", own);
+        }
+
         return MarkCatalog.Load([directory.Path]);
     }
 
@@ -210,8 +214,11 @@ public class MarkTests
                      "-c", "user.name=Tests", "-c", "user.email=tests@localhost", "-c", "commit.gpgsign=false", "-c",
                      "core.hooksPath=.none", .. arguments
                  ])
+        {
             start.ArgumentList.Add(argument);
-        using Process process = Process.Start(start)!;
+        }
+
+        using var process = Process.Start(start)!;
         Task<string> error = process.StandardError.ReadToEndAsync();
         string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
@@ -234,7 +241,7 @@ public class MarkTests
         directory.Write("папка с пробелом/a.cs", $"// {M("STOP")}\n");
         directory.Write("new.cs", $"// {M("NEW")}\n");
 
-        MarkRepository repository = MarkRepository.Open(Path.Combine(directory.Path, "папка с пробелом"));
+        var repository = MarkRepository.Open(Path.Combine(directory.Path, "папка с пробелом"));
         repository.ScanRevision(Scanner, "HEAD").Select(mark => mark.Name).Should().Equal("MVP");
         repository.ScanStaged(Scanner).Select(mark => mark.Name).Should().Equal("WIP");
         repository.ScanFiles(Scanner).Select(mark => mark.Name).Should().BeEquivalentTo("STOP", "NEW");
@@ -252,7 +259,7 @@ public class MarkTests
         Git(directory.Path, "commit", "-q", "-m", "one");
         Git(directory.Path, "rm", "-q", "a.cs");
 
-        MarkRepository repository = MarkRepository.Open(directory.Path);
+        var repository = MarkRepository.Open(directory.Path);
         repository.ScanRevision(Scanner, "HEAD").Should().BeEmpty();
         repository.ScanStaged(Scanner).Should().BeEmpty();
         repository.ScanFiles(Scanner).Should().BeEmpty();
@@ -263,7 +270,7 @@ public class MarkTests
     {
         using var directory = new TempDirectory();
         Git(directory.Path, "init", "-q");
-        MarkRepository repository = MarkRepository.Open(directory.Path);
+        var repository = MarkRepository.Open(directory.Path);
 
         repository.InstallHooks().Should().HaveCount(3);
         repository.InstallHooks().Should().HaveCount(3);

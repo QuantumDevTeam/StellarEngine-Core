@@ -18,7 +18,10 @@ internal static class RoslynExtensions
         while (current is not null)
         {
             if (SymbolEqualityComparer.Default.Equals(current, baseType))
+            {
                 return true;
+            }
+
             current = current.BaseType;
         }
 

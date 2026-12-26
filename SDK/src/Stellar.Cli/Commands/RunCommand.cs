@@ -22,9 +22,7 @@ public sealed class RunSettings
     [Description("Debug or Release, over the one of the profile")]
     public string? Configuration { get; set; }
 
-    [CommandOption("--no-build")]
-    [Description("Run what was built before")]
-    public bool NoBuild { get; set; }
+    [CommandOption("--no-build")] [Description("Run what was built before")] public bool NoBuild { get; set; }
 
     [CommandOption("--dry-run")]
     [Description("Show the commands without running them")]
@@ -51,13 +49,20 @@ public sealed class RunCommand
         if (settings.DryRun)
         {
             foreach (KeyValuePair<string, string> variable in plan.Environment)
+            {
                 AnsiConsole.WriteLine($"set {variable.Key}={variable.Value}");
+            }
 
             foreach (IReadOnlyList<string> command in plan.NativeBuilds)
+            {
                 AnsiConsole.WriteLine($"\"{plan.MSBuild}\" " + string.Join(" ", command));
+            }
 
             foreach (IReadOnlyList<string> command in plan.Builds.Concat(plan.Runs))
+            {
                 AnsiConsole.WriteLine("dotnet " + string.Join(" ", command));
+            }
+
             return 0;
         }
 

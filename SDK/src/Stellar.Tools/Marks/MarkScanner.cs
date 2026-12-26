@@ -36,7 +36,9 @@ public sealed class MarkScanner
     {
         foreach (CommentStyle style in styles)
         foreach (string extension in style.Extensions)
+        {
             _byExtension[extension] = style;
+        }
     }
 
     /// <summary>
@@ -58,7 +60,10 @@ public sealed class MarkScanner
     public IReadOnlyList<Mark> Scan(string file, string text)
     {
         List<Mark> marks = [];
-        if (!_byExtension.TryGetValue(Path.GetExtension(file), out CommentStyle? style)) return marks;
+        if (!_byExtension.TryGetValue(Path.GetExtension(file), out CommentStyle? style))
+        {
+            return marks;
+        }
 
         bool inBlock = false;
         int number = 0;
@@ -68,8 +73,12 @@ public sealed class MarkScanner
             // The comments of the line, as ranges: a mark counts if it starts in one
             List<(int Start, int End)> ranges = Comments(line, style, ref inBlock);
             foreach (Match match in Pattern.Matches(line))
+            {
                 if (ranges.Any(range => match.Index >= range.Start && match.Index < range.End))
+                {
                     marks.Add(new Mark(file, number, match.Groups[1].Value, line.Trim()));
+                }
+            }
         }
 
         return marks;
@@ -77,7 +86,10 @@ public sealed class MarkScanner
 
     private static List<(int Start, int End)> Comments(string line, CommentStyle style, ref bool inBlock)
     {
-        if (style.Line is null && style.Open is null) return [(0, line.Length)];
+        if (style.Line is null && style.Open is null)
+        {
+            return [(0, line.Length)];
+        }
 
         List<(int Start, int End)> ranges = [];
         int position = 0;
@@ -88,7 +100,11 @@ public sealed class MarkScanner
             {
                 int close = line.IndexOf(style.Close!, position, StringComparison.Ordinal);
                 ranges.Add((position, close < 0 ? line.Length : close));
-                if (close < 0) return ranges;
+                if (close < 0)
+                {
+                    return ranges;
+                }
+
                 inBlock = false;
                 position = close + style.Close!.Length;
                 continue;
@@ -103,7 +119,11 @@ public sealed class MarkScanner
                 return ranges;
             }
 
-            if (open < 0) return ranges;
+            if (open < 0)
+            {
+                return ranges;
+            }
+
             inBlock = true;
             position = open + style.Open!.Length;
         }

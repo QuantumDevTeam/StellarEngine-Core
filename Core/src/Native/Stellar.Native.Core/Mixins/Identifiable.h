@@ -27,8 +27,8 @@ namespace Stellar::Native::Core
 
         constexpr Identifiable() noexcept = default;
 
-        constexpr explicit Identifiable(Link<const Identifier> uid) noexcept :
-            _uid(uid) {}
+        constexpr explicit Identifiable(Link<const Identifier> uid) noexcept
+            : _uid(uid) {}
 
     public:
         /// @brief Gets the identifier.

@@ -69,7 +69,8 @@ namespace Stellar::Core::Interop
             return text.empty()
                        ? String::Empty
                        : Encoding::UTF8->GetString(
-                           reinterpret_cast<unsigned char*>(const_cast<char*>(text.data())), static_cast<int>(text.size()));
+                           reinterpret_cast<unsigned char*>(const_cast<char*>(text.data())),
+                           static_cast<int>(text.size()));
         }
     };
 }

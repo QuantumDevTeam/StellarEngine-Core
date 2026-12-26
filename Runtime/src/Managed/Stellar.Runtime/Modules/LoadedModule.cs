@@ -17,8 +17,7 @@ public sealed class LoadedModule(
     RuntimeModuleData data,
     Assembly assembly,
     Type? entryPointType,
-    bool isApplication = false
-)
+    bool isApplication = false)
 {
     /// <summary>
     /// Gets the module, as the build resolved it.

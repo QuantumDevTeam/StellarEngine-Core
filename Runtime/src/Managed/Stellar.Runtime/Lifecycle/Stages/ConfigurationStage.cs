@@ -28,8 +28,8 @@ public sealed class ConfigurationStage
         context.Log.Verbose |= context.Settings.Verbose;
         context.Plan = ModulePlan.From(configuration);
 
-        context.Log.Step($"{configuration.ProjectName} {configuration.Version}: " +
-                         $"{string.Join(", ", context.Plan.Modules.Select(module => module.Id))}");
+        context.Log.Step($"{configuration.ProjectName} {configuration.Version}: "
+                         + $"{string.Join(", ", context.Plan.Modules.Select(module => module.Id))}");
 
         return ValueTask.CompletedTask;
     }

@@ -26,11 +26,11 @@ public sealed class Game(RuntimeConfiguration configuration)
     {
         _engine = context.Services?.Find<IEngineControl>();
 
-        Events.Add($"app:run context={AssemblyLoadContext.GetLoadContext(GetType().Assembly)?.Name} " +
-                   $"host={AssemblyLoadContext.GetLoadContext(typeof(Events).Assembly)?.Name} " +
-                   $"loop={context.Services?.Find<IMainLoop>() is not null} " +
-                   $"main={context.Services?.Find<IMainThreadDispatcher>()?.IsMainThread} " +
-                   $"engine={context.Engine?.Name} clock={context.Engine?.Time.Engine.Name}");
+        Events.Add($"app:run context={AssemblyLoadContext.GetLoadContext(GetType().Assembly)?.Name} "
+                   + $"host={AssemblyLoadContext.GetLoadContext(typeof(Events).Assembly)?.Name} "
+                   + $"loop={context.Services?.Find<IMainLoop>() is not null} "
+                   + $"main={context.Services?.Find<IMainThreadDispatcher>()?.IsMainThread} "
+                   + $"engine={context.Engine?.Name} clock={context.Engine?.Time.Engine.Name}");
 
         return Behavior switch
         {
@@ -46,10 +46,14 @@ public sealed class Game(RuntimeConfiguration configuration)
         Events.Add($"app:update {context.FrameIndex}");
 
         if (Behavior == "throw-update" && _frames == 1)
+        {
             throw new InvalidOperationException("a bad frame");
+        }
 
         if (_frames == 3)
+        {
             _engine?.RequestStop(StopReason.Regular);
+        }
     }
 
     public void Render(in FrameContext context)

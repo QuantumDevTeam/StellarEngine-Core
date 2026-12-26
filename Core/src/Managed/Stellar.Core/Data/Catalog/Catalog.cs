@@ -36,6 +36,9 @@ public class Catalog<TKey, TValue>
     /// <inheritdoc/>
     protected override void Validate(TKey key, TValue value)
     {
-        if (value is null) throw new ArgumentNullException(nameof(value), $"No value for '{key}'");
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value), $"No value for '{key}'");
+        }
     }
 }

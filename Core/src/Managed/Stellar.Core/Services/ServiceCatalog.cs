@@ -12,8 +12,10 @@ public sealed class ServiceCatalog
     {
         base.Validate(key, value);
         if (!key.IsInstanceOfType(value))
+        {
             throw new ArgumentException(
                 $"{value.GetType().Name} does not fulfil {key.Name}: it cannot be published as one", nameof(value));
+        }
     }
 
     /// <inheritdoc/>

@@ -74,7 +74,10 @@ public readonly struct Identifier
     public static bool TryParse(string? text, out Identifier identifier)
     {
         identifier = default;
-        if (text is null || text.Length != 36 || !Guid.TryParseExact(text, "D", out Guid value)) return false;
+        if (text is null || text.Length != 36 || !Guid.TryParseExact(text, "D", out Guid value))
+        {
+            return false;
+        }
 
         identifier = new Identifier(value);
         return true;
@@ -88,9 +91,16 @@ public readonly struct Identifier
     /// <exception cref="ArgumentException">Thrown if there are not 16 bytes.</exception>
     public static Identifier FromBytes(byte[] bytes)
     {
-        if (bytes is null) throw new ArgumentNullException(nameof(bytes));
+        if (bytes is null)
+        {
+            throw new ArgumentNullException(nameof(bytes));
+        }
+
         if (bytes.Length != Size)
+        {
             throw new ArgumentException($"An identifier is {Size} bytes, not {bytes.Length}", nameof(bytes));
+        }
+
         return new Identifier(new Guid(bytes));
     }
 

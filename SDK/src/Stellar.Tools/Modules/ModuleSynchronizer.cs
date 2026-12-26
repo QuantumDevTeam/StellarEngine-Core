@@ -33,13 +33,17 @@ public static class ModuleSynchronizer
         ModuleResolution resolution = ModuleResolver.Resolve(installation, manifest);
 
         if (!resolution.IsValid)
+        {
             throw Failure(resolution.Errors);
+        }
 
         ModuleGraphResult graph = ModuleGraph.Analyze(resolution.Modules.Select(module => module.Descriptor));
         if (!graph.IsValid)
+        {
             throw Failure(graph.Errors);
+        }
 
-        Dictionary<string, ResolvedModule> byId = resolution.Modules.ToDictionary(module => module.Id);
+        var byId = resolution.Modules.ToDictionary(module => module.Id);
         return new ModuleSet(resolution, [.. graph.LoadOrder.Select(descriptor => byId[descriptor.Id])]);
     }
 
@@ -55,11 +59,17 @@ public static class ModuleSynchronizer
         ModuleSet set = Load(installation);
 
         foreach (string warning in set.Resolution.Warnings)
+        {
             logger.Warning(warning);
+        }
 
         foreach (ResolvedModule module in set.LoadOrder.Where(module => module.Source == ModuleSource.External))
+        {
             if (module.Directory is { } directory)
+            {
                 ModuleFeed.EnsureReachable(installation, directory, logger);
+            }
+        }
 
         bool catalogChanged =
             FileWriter.WriteAllText(installation.ModuleCatalog, ModuleCatalogGenerator.Render(set.LoadOrder));
@@ -67,9 +77,13 @@ public static class ModuleSynchronizer
             FileWriter.WriteAllText(installation.ModuleLock, StellarJson.Serialize(new ModuleLockFile(set.LoadOrder)));
 
         if (catalogChanged || lockChanged)
+        {
             logger.Info($"Module catalog updated: {set.LoadOrder.Count} module(s), {installation.ModuleCatalog}");
+        }
         else
+        {
             logger.Verbose("Module catalog is up to date");
+        }
 
         return set;
     }

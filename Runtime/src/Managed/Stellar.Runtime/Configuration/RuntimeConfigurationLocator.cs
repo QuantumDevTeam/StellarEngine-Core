@@ -16,11 +16,15 @@ public sealed class RuntimeConfigurationLocator
     /// <param name="sources">The sources; by default a file and an embedded resource. A later one of a kind wins.</param>
     public RuntimeConfigurationLocator(IEnumerable<IRuntimeConfigurationSource>? sources = null)
     {
-        foreach (IRuntimeConfigurationSource source in sources ??
-                 [
-                     new FileConfigurationSource(), new EmbeddedConfigurationSource()
-                 ])
+        foreach (IRuntimeConfigurationSource source in sources
+                                                       ??
+                                                       [
+                                                           new FileConfigurationSource(),
+                                                           new EmbeddedConfigurationSource()
+                                                       ])
+        {
             _sources[source.Kind] = source;
+        }
     }
 
     /// <summary>
@@ -32,7 +36,11 @@ public sealed class RuntimeConfigurationLocator
     /// <exception cref="RuntimeConfigurationException">It has one that cannot be read.</exception>
     public RuntimeConfiguration? TryRead(string assemblyPath)
     {
-        if (!File.Exists(assemblyPath) || AssemblyFile.ReadConfigurationAttribute(assemblyPath) is null) return null;
+        if (!File.Exists(assemblyPath) || AssemblyFile.ReadConfigurationAttribute(assemblyPath) is null)
+        {
+            return null;
+        }
+
         return Read(assemblyPath);
     }
 
@@ -47,16 +55,20 @@ public sealed class RuntimeConfigurationLocator
     public RuntimeConfiguration Read(string assemblyPath)
     {
         if (!File.Exists(assemblyPath))
+        {
             throw new RuntimeConfigurationException($"The application is missing: {assemblyPath}");
+        }
 
         StellarRuntimeConfigurationAttribute attribute = AssemblyFile.ReadConfigurationAttribute(assemblyPath)
                                                          ?? throw new RuntimeConfigurationException(
-                                                             $"{Path.GetFileName(assemblyPath)} has no runtime configuration: it is not built by Stellar.Sdk " +
-                                                             "with a .stellar.project file");
+                                                             $"{Path.GetFileName(assemblyPath)} has no runtime configuration: it is not built by Stellar.Sdk "
+                                                             + "with a .stellar.project file");
 
         if (!_sources.TryGetValue(attribute.Source, out IRuntimeConfigurationSource? source))
+        {
             throw new RuntimeConfigurationException(
                 $"No source can read a runtime configuration of kind {attribute.Source}");
+        }
 
         return source.Read(assemblyPath, attribute.Name);
     }

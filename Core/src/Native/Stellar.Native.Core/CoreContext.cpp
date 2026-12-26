@@ -22,8 +22,8 @@ namespace Stellar::Native::Core
         Modules::ModuleRegistry modules;
     };
 
-    CoreContext::CoreContext() :
-        _impl(std::make_unique<Impl>()) {}
+    CoreContext::CoreContext()
+        : _impl(std::make_unique<Impl>()) {}
 
     CoreContext::~CoreContext() = default;
 

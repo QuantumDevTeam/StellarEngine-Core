@@ -35,15 +35,14 @@ public enum FileOpenFlags
 public readonly record struct FileOpenOptions(
     FileMode Mode,
     FileAccess Access,
-    FileOpenFlags Flags = FileOpenFlags.None
-)
+    FileOpenFlags Flags = FileOpenFlags.None)
 {
     /// <summary>
     /// Gets whether these options change the file.
     /// </summary>
     public bool Writes =>
-        (Access & FileAccess.Write) != 0 ||
-        Mode is FileMode.Create or FileMode.CreateNew or FileMode.Truncate or FileMode.Append;
+        (Access & FileAccess.Write) != 0
+        || Mode is FileMode.Create or FileMode.CreateNew or FileMode.Truncate or FileMode.Append;
 
     #region Defaults
 

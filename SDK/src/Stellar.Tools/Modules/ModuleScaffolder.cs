@@ -27,8 +27,7 @@ public sealed record ModuleRequest(
     string? Description,
     string Template,
     string? Directory = null,
-    bool Library = false
-);
+    bool Library = false);
 
 /// <summary>
 /// Creates modules from <c>Shared/Templates/Modules</c>, and registers them with the installation.
@@ -89,16 +88,22 @@ public sealed class ModuleScaffolder
     public string Create(ModuleRequest request)
     {
         if (!(request.Library ? LibraryIdPattern : IdPattern).IsMatch(request.Id))
+        {
             throw new ToolException(
                 $"'{request.Id}' is not a valid module identifier: use dotted PascalCase, e.g. Stellar.Logging");
+        }
 
         if (Array.IndexOf(ModuleResolver.CoreModules, request.Id) >= 0)
+        {
             throw new ToolException($"{request.Id} is part of the core");
+        }
 
         string template = Path.Combine(TemplatesDirectory, request.Template);
         if (!Directory.Exists(template))
+        {
             throw new ToolException(
                 $"Unknown module template '{request.Template}'. Available: {string.Join(", ", ListTemplates())}");
+        }
 
         string directory = Path.GetFullPath(request.Directory ?? Path.Combine(_installation.Modules, request.Id));
 
@@ -109,7 +114,9 @@ public sealed class ModuleScaffolder
             !request.Library);
 
         if (!request.Library)
+        {
             ModuleFeed.EnsureReachable(_installation, directory, _logger);
+        }
 
         if (!exists)
         {
@@ -123,7 +130,9 @@ public sealed class ModuleScaffolder
         {
             _logger.Info($"Module {request.Id}: {written.Count} files of {request.Template} added, the others kept");
             foreach (string file in written)
+            {
                 _logger.Info($"  + {file.Substring(directory.Length).TrimStart(Path.DirectorySeparatorChar)}");
+            }
         }
 
         return directory;
@@ -180,8 +189,13 @@ public sealed class ModuleScaffolder
 
         // #<{{Mark.WIP}}> in a template: no mark there, a mark in the module
         foreach (KeyValuePair<string, string> mark in MarkCatalog.TemplateValues(_installation.Root))
+        {
             if (!values.ContainsKey(mark.Key))
+            {
                 values[mark.Key] = mark.Value;
+            }
+        }
+
         return values;
     }
 
@@ -194,9 +208,12 @@ public sealed class ModuleScaffolder
     private static string ProjectGuid(string? module, string project)
     {
         string? path = module is null ? null : Path.Combine(module, project);
-        if (path is not null && File.Exists(path)
-                             && ProjectGuidPattern.Match(File.ReadAllText(path)) is { Success: true } match)
+        if (path is not null
+            && File.Exists(path)
+            && ProjectGuidPattern.Match(File.ReadAllText(path)) is { Success: true } match)
+        {
             return match.Groups[1].Value.ToUpperInvariant();
+        }
 
         return Guid.NewGuid().ToString("B").ToUpperInvariant();
     }

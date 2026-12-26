@@ -32,17 +32,22 @@ public static class LauncherDependencyFile
     /// <returns>The JSON text.</returns>
     public static string Render(
         string targetFrameworkMoniker, LauncherAssembly launcher,
-        IReadOnlyCollection<LauncherAssembly> assemblies
-    )
+        IReadOnlyCollection<LauncherAssembly> assemblies)
     {
         var target = new JObject();
         var libraries = new JObject();
 
         var dependencies = new JObject();
-        foreach (LauncherAssembly assembly in assemblies) dependencies[assembly.Name] = assembly.Version;
+        foreach (LauncherAssembly assembly in assemblies)
+        {
+            dependencies[assembly.Name] = assembly.Version;
+        }
 
         Add(launcher, dependencies);
-        foreach (LauncherAssembly assembly in assemblies) Add(assembly, null);
+        foreach (LauncherAssembly assembly in assemblies)
+        {
+            Add(assembly, null);
+        }
 
         var document = new JObject
         {
@@ -60,7 +65,9 @@ public static class LauncherDependencyFile
             var entry = new JObject();
 
             if (assemblyDependencies is { Count: > 0 })
+            {
                 entry["dependencies"] = assemblyDependencies;
+            }
 
             entry["runtime"] = new JObject { [assembly.Name + ".dll"] = new JObject() };
             target[key] = entry;

@@ -7,15 +7,15 @@ using Stellar::Kernel::Lifecycle::IEngineInstance;
 
 namespace Stellar::Core::Native
 {
-    CoreContext::CoreContext(nc::CoreContext* native, bool owned) :
-        _native(native),
-        _owned(owned)
+    CoreContext::CoreContext(nc::CoreContext* native, bool owned)
+        : _native(native),
+          _owned(owned)
     {
         _modules = gcnew ::Stellar::Core::Modules::ModuleRegistry(this);
     }
 
-    CoreContext::CoreContext() :
-        CoreContext(new nc::CoreContext(), true) {}
+    CoreContext::CoreContext()
+        : CoreContext(new nc::CoreContext(), true) {}
 
     CoreContext::~CoreContext()
     {
@@ -43,8 +43,9 @@ namespace Stellar::Core::Native
         if (engine == nullptr)
             throw gcnew ArgumentNullException("engine");
 
-        return _engines->GetValue(engine, gcnew ConditionalWeakTable<IEngineInstance^, CoreContext^>::CreateValueCallback(
-                                      &CoreContext::CreateFor));
+        return _engines->GetValue(
+            engine, gcnew ConditionalWeakTable<IEngineInstance^, CoreContext^>::CreateValueCallback(
+                &CoreContext::CreateFor));
     }
 
     CoreContext^ CoreContext::CreateFor(IEngineInstance^)

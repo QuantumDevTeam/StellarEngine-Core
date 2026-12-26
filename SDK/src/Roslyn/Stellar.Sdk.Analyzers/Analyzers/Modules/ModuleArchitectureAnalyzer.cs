@@ -39,13 +39,17 @@ public sealed class ModuleArchitectureAnalyzer
 
         foreach (AttributeData attribute in assembly.GetAttributes())
         {
-            if (attribute.AttributeClass?.ToDisplayString() != MetadataAttribute ||
-                attribute.ConstructorArguments.Length != 2)
+            if (attribute.AttributeClass?.ToDisplayString() != MetadataAttribute
+                || attribute.ConstructorArguments.Length != 2)
+            {
                 continue;
+            }
 
-            if (attribute.ConstructorArguments[0].Value is string key &&
-                attribute.ConstructorArguments[1].Value is string value)
+            if (attribute.ConstructorArguments[0].Value is string key
+                && attribute.ConstructorArguments[1].Value is string value)
+            {
                 values[key] = value;
+            }
         }
 
         return values;
@@ -57,11 +61,15 @@ public sealed class ModuleArchitectureAnalyzer
             file.Path.EndsWith(DescriptorExtension, StringComparison.OrdinalIgnoreCase));
         SourceText? text = descriptor?.GetText(context.CancellationToken);
         if (descriptor is null || text is null)
+        {
             return;
+        }
 
         string? describedId = MinimalJson.GetString(text.ToString(), "Id");
         if (describedId is null || string.Equals(describedId, id, StringComparison.Ordinal))
+        {
             return;
+        }
 
         // ── STLR0203: module descriptor mismatch ──────────────────────────
         context.ReportDiagnostic(Diagnostic.Create(
@@ -73,17 +81,22 @@ public sealed class ModuleArchitectureAnalyzer
     private static void AddDependencies(
         Dictionary<string, string> metadata,
         Dictionary<string, Dictionary<string, string>> modules,
-        HashSet<string> found
-    )
+        HashSet<string> found)
     {
         if (!metadata.TryGetValue("StellarModuleDependencies", out string? list))
+        {
             return;
+        }
 
         foreach (string dependency in list
                      .Split([';'], StringSplitOptions.RemoveEmptyEntries)
                      .Select(name => name.Trim()))
+        {
             if (found.Add(dependency) && modules.TryGetValue(dependency, out Dictionary<string, string>? next))
+            {
                 AddDependencies(next, modules, found);
+            }
+        }
     }
 
     // ── DiagnosticAnalyzer ────────────────────────────────────────────────
@@ -123,7 +136,9 @@ public sealed class ModuleArchitectureAnalyzer
                      ?? ModuleLevels.FromUsage(Property("StellarSdkUsage"));
 
         if (level is null)
+        {
             return;
+        }
 
         HashSet<string> declared = new(
             (Property("StellarModuleDependencies") ?? string.Empty)
@@ -135,19 +150,25 @@ public sealed class ModuleArchitectureAnalyzer
         foreach (MetadataReference reference in context.Compilation.References)
         {
             if (context.Compilation.GetAssemblyOrModuleSymbol(reference) is not IAssemblySymbol assembly)
+            {
                 continue;
+            }
 
             Dictionary<string, string> metadata = ReadMetadata(assembly);
             if (metadata.TryGetValue("StellarModuleId", out string? dependencyId)
                 && !string.Equals(dependencyId, id, StringComparison.Ordinal))
+            {
                 modules[dependencyId] = metadata;
+            }
         }
 
         // The compiler sees transitive references too. A module another referenced module depends on is not a
         // dependency of this project: only the direct ones are checked
         HashSet<string> transitive = new(StringComparer.Ordinal);
         foreach (Dictionary<string, string> metadata in modules.Values)
+        {
             AddDependencies(metadata, modules, transitive);
+        }
 
         foreach (KeyValuePair<string, Dictionary<string, string>> pair in modules
                      .Where(pair => !transitive.Contains(pair.Key))
@@ -159,20 +180,26 @@ public sealed class ModuleArchitectureAnalyzer
 
             // ── STLR0201: module level violation ──────────────────────────
             if (dependencyLevel is { } known && !ModuleLevels.MayDependOn(level.Value, known))
+            {
                 context.ReportDiagnostic(Diagnostic.Create(
                     StellarDiagnosticDescriptors.ModuleLevelViolation,
                     Location.None,
                     id, ModuleLevels.Name(level.Value), dependencyId, ModuleLevels.Name(known)));
+            }
 
             // ── STLR0202: undeclared module dependency ────────────────────
             if (isModule && !ModuleLevels.IsCore(dependencyId) && !declared.Contains(dependencyId))
+            {
                 context.ReportDiagnostic(Diagnostic.Create(
                     StellarDiagnosticDescriptors.UndeclaredModuleDependency,
                     Location.None,
                     id, dependencyId));
+            }
         }
 
         if (isModule)
+        {
             CheckDescriptor(context, id);
+        }
     }
 }

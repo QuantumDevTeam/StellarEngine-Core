@@ -59,7 +59,10 @@ public class CatalogTests
         catalog.Set(1, "a");
         catalog.Set(2, "b");
 
-        foreach ((int key, string _) in catalog) catalog.Remove(key);
+        foreach ((int key, string _) in catalog)
+        {
+            catalog.Remove(key);
+        }
 
         catalog.Should().BeEmpty();
     }

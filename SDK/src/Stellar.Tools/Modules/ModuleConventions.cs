@@ -117,7 +117,9 @@ public static class ModuleConventions
     {
         string root = Path.Combine(directory, folder);
         if (!Directory.Exists(root))
+        {
             return [];
+        }
 
         return
         [
@@ -134,7 +136,7 @@ public static class ModuleConventions
     {
         string[] parts = path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         return parts.Any(part =>
-            part.Equals("bin", StringComparison.OrdinalIgnoreCase) ||
-            part.Equals("obj", StringComparison.OrdinalIgnoreCase));
+            part.Equals("bin", StringComparison.OrdinalIgnoreCase)
+            || part.Equals("obj", StringComparison.OrdinalIgnoreCase));
     }
 }

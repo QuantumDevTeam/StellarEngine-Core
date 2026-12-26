@@ -37,7 +37,10 @@ public sealed class RuntimeLog
     /// <param name="message">The step.</param>
     public void Step(string message)
     {
-        if (Verbose) Write(LogLevel.Debug, message);
+        if (Verbose)
+        {
+            Write(LogLevel.Debug, message);
+        }
     }
 
     /// <summary>

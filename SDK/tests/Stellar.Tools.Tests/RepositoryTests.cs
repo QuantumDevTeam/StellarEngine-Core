@@ -14,8 +14,12 @@ public class RepositoryTests
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
              directory is not null;
              directory = directory.Parent)
+        {
             if (File.Exists(Path.Combine(directory.FullName, "Stellar.Sdk.InRepo.props")))
+            {
                 return directory.FullName;
+            }
+        }
 
         throw new InvalidOperationException($"No checkout of the core above {AppContext.BaseDirectory}");
     }
@@ -29,7 +33,7 @@ public class RepositoryTests
         string versions = File.ReadAllText(Path.Combine(root, "Shared", "Build", "Stellar.Versions.props"));
         string sdkVersion = Regex.Match(versions, "<StellarSdkVersion>([^<]+)</StellarSdkVersion>").Groups[1].Value;
 
-        using JsonDocument globalJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "global.json")));
+        using var globalJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "global.json")));
         string? pinned = globalJson.RootElement.GetProperty("msbuild-sdks").GetProperty("Stellar.Sdk").GetString();
 
         sdkVersion.Should().NotBeEmpty();

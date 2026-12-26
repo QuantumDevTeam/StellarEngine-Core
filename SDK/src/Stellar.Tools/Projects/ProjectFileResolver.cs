@@ -88,9 +88,11 @@ public static class ProjectFileResolver
         string[] cultures = localizations?.Cultures ?? [];
 
         if (localizations?.DefaultCulture is { } defaultCulture && !cultures.Contains(defaultCulture))
+        {
             throw new ToolException(
-                $"Default culture '{defaultCulture}' is not in the list of supported cultures: " +
-                string.Join(", ", cultures));
+                $"Default culture '{defaultCulture}' is not in the list of supported cultures: "
+                + string.Join(", ", cultures));
+        }
 
         return new ResolvedProjectFiles
         {
@@ -117,11 +119,12 @@ public static class ProjectFileResolver
     }
 
     private static List<ProjectFile> Select(
-        IReadOnlyList<ProjectFile> files, string[]? includePatterns, string[]? excludePatterns
-    )
+        IReadOnlyList<ProjectFile> files, string[]? includePatterns, string[]? excludePatterns)
     {
         if (includePatterns is null || includePatterns.Length == 0)
+        {
             return [];
+        }
 
         List<Glob> include = CompilePatterns(includePatterns);
         List<Glob> exclude = CompilePatterns(excludePatterns);
@@ -157,11 +160,17 @@ public static class ProjectFileResolver
             string directory = pending.Pop();
 
             foreach (string file in Directory.GetFiles(directory))
+            {
                 result.Add(new ProjectFile(file, file.Substring(prefixLength).Replace('\\', '/')));
+            }
 
             foreach (string subdirectory in Directory.GetDirectories(directory))
+            {
                 if (!IgnoredDirectories.Contains(Path.GetFileName(subdirectory), StringComparer.OrdinalIgnoreCase))
+                {
                     pending.Push(subdirectory);
+                }
+            }
         }
 
         result.Sort((left, right) => string.CompareOrdinal(left.RelativePath, right.RelativePath));

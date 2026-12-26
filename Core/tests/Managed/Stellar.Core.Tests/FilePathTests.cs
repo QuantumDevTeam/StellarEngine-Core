@@ -14,7 +14,7 @@ public class FilePathTests
     [InlineData("user-data.v2://saves/1.sav", "user-data.v2", "saves/1.sav")]
     public void Parse_GivesTheOneForm(string text, string domain, string value)
     {
-        FilePath path = FilePath.Parse(text);
+        var path = FilePath.Parse(text);
 
         path.Domain.Should().Be(domain);
         path.Value.Should().Be(value);
@@ -46,7 +46,7 @@ public class FilePathTests
     public void Paths_ToOneFile_AreEqual()
     {
         var first = FilePath.Create("Assets", @"textures\.\hero.png");
-        FilePath second = FilePath.Parse("assets://textures/hero.png");
+        var second = FilePath.Parse("assets://textures/hero.png");
 
         first.Should().Be(second);
         (first == second).Should().BeTrue();
@@ -64,7 +64,7 @@ public class FilePathTests
     [Fact]
     public void Names_AndExtensions()
     {
-        FilePath path = FilePath.Parse("assets://textures/hero.albedo.png");
+        var path = FilePath.Parse("assets://textures/hero.albedo.png");
 
         path.Name.Should().Be("hero.albedo.png");
         path.Extension.Should().Be(".png");
@@ -77,7 +77,7 @@ public class FilePathTests
     [Fact]
     public void Root_HasNoParent()
     {
-        FilePath root = FilePath.Root("assets");
+        var root = FilePath.Root("assets");
 
         root.IsRoot.Should().BeTrue();
         root.Invoking(r => r.Parent).Should().Throw<InvalidOperationException>();
@@ -87,7 +87,7 @@ public class FilePathTests
     [Fact]
     public void Combine_StaysInsideTheDomain()
     {
-        FilePath textures = FilePath.Parse("assets://textures");
+        var textures = FilePath.Parse("assets://textures");
 
         textures.Combine("hero.png").Should().Be(FilePath.Parse("assets://textures/hero.png"));
         textures.Combine("../sounds/hit.wav").Should().Be(FilePath.Parse("assets://sounds/hit.wav"));
@@ -100,7 +100,7 @@ public class FilePathTests
     [Fact]
     public void IsInside_FollowsSegments()
     {
-        FilePath textures = FilePath.Parse("assets://textures");
+        var textures = FilePath.Parse("assets://textures");
 
         FilePath.Parse("assets://textures/hero.png").IsInside(textures).Should().BeTrue();
         FilePath.Parse("assets://textures/ui/button.png").IsInside(textures).Should().BeTrue();

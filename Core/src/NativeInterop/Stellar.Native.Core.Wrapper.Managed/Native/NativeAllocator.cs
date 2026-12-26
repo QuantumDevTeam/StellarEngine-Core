@@ -28,10 +28,16 @@ public sealed unsafe class NativeAllocator
 
     internal NativeAllocator(nint handle, bool adopt)
     {
-        if (handle == 0) throw new OutOfMemoryException("The native core could not make an allocator");
+        if (handle == 0)
+        {
+            throw new OutOfMemoryException("The native core could not make an allocator");
+        }
 
         _handle = handle;
-        if (!adopt) MemoryFunctions.Api->Acquire(handle);
+        if (!adopt)
+        {
+            MemoryFunctions.Api->Acquire(handle);
+        }
     }
 
     /// <summary>
@@ -119,6 +125,8 @@ public sealed unsafe class NativeAllocator
     private static void CheckAlignment(nuint alignment)
     {
         if (!BitOperations.IsPow2(alignment))
+        {
             throw new ArgumentException($"An alignment is a power of two, not {alignment}", nameof(alignment));
+        }
     }
 }

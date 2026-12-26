@@ -39,26 +39,31 @@ public sealed class CompileStellarResources
     /// <inheritdoc/>
     protected override void Run()
     {
-        StellarProject project = StellarProject.Load(ConfigurationFile);
+        var project = StellarProject.Load(ConfigurationFile);
         IReadOnlyList<ProjectFile> sources = ProjectFileResolver.Resolve(project).Resources;
 
         var compilers = ResourceCompilerRegistry.CreateDefault();
 
         if (!string.IsNullOrEmpty(StellarRoot))
+        {
             compilers.AddFromDirectory(new StellarInstallation(StellarRoot).ResourceCompilers, this);
+        }
 
         foreach (string assembly in project.Configuration.Resources?.Compilers ?? [])
+        {
             compilers.AddFrom(Path.Combine(project.Directory, assembly), this);
+        }
 
         string outputRoot = Path.GetFullPath(Path.Combine(project.Directory, OutputDirectory))
             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
         ResourcePipelineResult result = new ResourcePipeline(compilers, this).Compile(sources, outputRoot);
 
-        Log.LogMessage(MessageImportance.High, $"Resource compilation result: " +
-                                               $"UpToDate - {result.UpToDate}, " +
-                                               $"Removed -  {result.Removed}, " +
-                                               $"Compiled - {result.Compiled}");
+        Log.LogMessage(MessageImportance.High,
+            $"Resource compilation result: "
+            + $"UpToDate - {result.UpToDate}, "
+            + $"Removed -  {result.Removed}, "
+            + $"Compiled - {result.Compiled}");
 
         CompiledResources =
         [

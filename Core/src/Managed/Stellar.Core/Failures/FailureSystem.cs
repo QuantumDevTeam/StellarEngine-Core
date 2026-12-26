@@ -56,7 +56,9 @@ public sealed class FailureSystem
         _control = control ?? (() => null);
 
         foreach (FailureLevel level in Enum.GetValues<FailureLevel>())
+        {
             _reactions.Set(level, FailureReactions.Default(level));
+        }
     }
 
     private static LogLevel LogLevelOf(FailureLevel level)
@@ -82,7 +84,11 @@ public sealed class FailureSystem
     {
         ArgumentNullException.ThrowIfNull(failure);
 
-        if (_kindReactions.TryGet((failure.Kind, failure.Level), out FailureReaction byKind)) return byKind;
+        if (_kindReactions.TryGet((failure.Kind, failure.Level), out FailureReaction byKind))
+        {
+            return byKind;
+        }
+
         return _reactions.TryGet(failure.Level, out FailureReaction byLevel)
             ? byLevel
             : FailureReactions.Default(failure.Level);
@@ -94,13 +100,22 @@ public sealed class FailureSystem
         ArgumentNullException.ThrowIfNull(failure);
 
         FailureReaction reaction = ReactionTo(failure);
-        if (!failure.MarkReported(reaction)) return failure.Reaction!.Value;
+        if (!failure.MarkReported(reaction))
+        {
+            return failure.Reaction!.Value;
+        }
 
-        if ((reaction & FailureReaction.Log) != 0) _logger()?.Log(LogLevelOf(failure.Level), Describe(failure));
+        if ((reaction & FailureReaction.Log) != 0)
+        {
+            _logger()?.Log(LogLevelOf(failure.Level), Describe(failure));
+        }
 
         foreach (Subscription subscription in _handlers.AsSpan())
         {
-            if (!subscription.Filter.Matches(failure)) continue;
+            if (!subscription.Filter.Matches(failure))
+            {
+                continue;
+            }
 
             try
             {
@@ -114,7 +129,10 @@ public sealed class FailureSystem
             }
         }
 
-        if ((reaction & FailureReaction.StopEngine) != 0) _control()?.RequestStop(StopReason.CriticalError, failure);
+        if ((reaction & FailureReaction.StopEngine) != 0)
+        {
+            _control()?.RequestStop(StopReason.CriticalError, failure);
+        }
 
         return reaction;
     }

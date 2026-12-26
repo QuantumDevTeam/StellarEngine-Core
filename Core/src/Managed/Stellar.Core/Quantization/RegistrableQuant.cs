@@ -27,7 +27,10 @@ public abstract class RegistrableQuant<T, TMeta>
         Registrations = new Registrations(this);
 
         // Called before the constructors of derived classes: an override returns a constant
-        if (RegistersImplicitly) Global.CoreEngine.Current.Registry.RegisterImplicitly(this, typeof(T));
+        if (RegistersImplicitly)
+        {
+            Global.CoreEngine.Current.Registry.RegisterImplicitly(this, typeof(T));
+        }
     }
 
     /// <inheritdoc/>

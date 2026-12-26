@@ -36,7 +36,9 @@ public sealed class VersionCommand
         if (settings.Component is { } component)
         {
             if (!Components.TryGetValue(component, out Func<string>? version))
+            {
                 throw new ToolException($"Unknown component '{component}'");
+            }
 
             AnsiConsole.WriteLine(version());
             return 0;
@@ -45,7 +47,9 @@ public sealed class VersionCommand
         Table table = new Table().AddColumn("Component").AddColumn("Version");
 
         foreach ((string name, Func<string> version) in Components)
+        {
             table.AddRow(name, version());
+        }
 
         AnsiConsole.Write(table);
         return 0;

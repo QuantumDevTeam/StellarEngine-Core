@@ -51,11 +51,17 @@ public sealed class ProcessRunner
         using var process = new Process { StartInfo = start };
         process.OutputDataReceived += (_, line) =>
         {
-            if (line.Data is not null) _logger.Verbose(line.Data);
+            if (line.Data is not null)
+            {
+                _logger.Verbose(line.Data);
+            }
         };
         process.ErrorDataReceived += (_, line) =>
         {
-            if (line.Data is not null) _logger.Error(line.Data);
+            if (line.Data is not null)
+            {
+                _logger.Error(line.Data);
+            }
         };
 
         process.Start();

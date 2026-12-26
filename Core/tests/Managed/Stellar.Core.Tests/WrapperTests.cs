@@ -37,7 +37,9 @@ public sealed class NativeFactAttribute : FactAttribute
     public NativeFactAttribute()
     {
         if (!NativeCore.IsAvailable)
+        {
             Skip = "The native core is not built, run scripts/build.ps1";
+        }
     }
 }
 
@@ -49,7 +51,9 @@ public sealed class BothWrappersFactAttribute : FactAttribute
     public BothWrappersFactAttribute()
     {
         if (!File.Exists(WrapperParityTests.CliPath) || !File.Exists(WrapperParityTests.ManagedPath))
+        {
             Skip = $"Both wrappers must be built: {WrapperParityTests.CliPath}, {WrapperParityTests.ManagedPath}";
+        }
     }
 }
 
@@ -63,8 +67,7 @@ public class ContractTests
     [InlineData(1u, 0u, 2u, 0u, false)]
     public void Satisfies_FollowsTheVersionRule(
         uint major, uint minor, uint requiredMajor, uint requiredMinor,
-        bool expected
-    )
+        bool expected)
     {
         new ContractVersion(major, minor)
             .Satisfies(new ContractVersion(requiredMajor, requiredMinor))
@@ -155,8 +158,8 @@ public class WrapperParityTests
         Assembly assembly = context.LoadFromAssemblyPath(path);
         SortedSet<string> surface = new(StringComparer.Ordinal);
 
-        const BindingFlags members = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static |
-                                     BindingFlags.DeclaredOnly;
+        const BindingFlags members =
+            BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
         foreach (Type type in assembly.GetExportedTypes())
         {
@@ -180,7 +183,9 @@ public class WrapperParityTests
                 };
 
                 if (signature is not null)
+                {
                     surface.Add($"{type.FullName}::{signature}");
+                }
             }
         }
 

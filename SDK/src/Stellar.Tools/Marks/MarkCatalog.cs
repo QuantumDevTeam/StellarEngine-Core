@@ -103,7 +103,7 @@ public sealed class MarkCatalog
 
     private void Add(string root, string path)
     {
-        var file = StellarJson.Read<MarkFile>(path);
+        MarkFile file = StellarJson.Read<MarkFile>(path);
 
         if (file.Mode == MarkFileMode.Replace)
         {
@@ -115,8 +115,11 @@ public sealed class MarkCatalog
         foreach (KeyValuePair<string, MarkKind> pair in file.Marks)
         {
             if (!Name.IsMatch(pair.Key))
+            {
                 throw new ToolException(
                     $"'{pair.Key}' in {path} is not the name of a mark: capital letters, digits, '-' and '_'");
+            }
+
             _kinds[pair.Key] = pair.Value;
         }
 
@@ -124,9 +127,15 @@ public sealed class MarkCatalog
         {
             // An empty text would be found everywhere
             if (style.Line == "" || style.Open == "" || style.Close == "" || style.Open is null != style.Close is null)
+            {
                 throw new ToolException($"A comment in {path} needs both 'Open' and 'Close', and no empty text");
+            }
+
             if (style.Extensions.Length == 0 || style.Extensions.Any(extension => !extension.StartsWith(".")))
+            {
                 throw new ToolException($"'Files' in {path} needs 'Extensions', each with its dot: \".cs\"");
+            }
+
             _styles.Add(style);
         }
 
@@ -143,13 +152,19 @@ public sealed class MarkCatalog
     public static MarkCatalog Load(IReadOnlyList<string> roots)
     {
         var catalog = new MarkCatalog();
-        foreach (string root in roots) catalog.Add(root, SharedFile(root));
+        foreach (string root in roots)
+        {
+            catalog.Add(root, SharedFile(root));
+        }
 
         // Those of the machine last: a repository cannot take the kinds of the machine away
         foreach (string root in roots)
         {
             string own = Path.Combine(root, "config", FileName);
-            if (File.Exists(own)) catalog.Add(root, own);
+            if (File.Exists(own))
+            {
+                catalog.Add(root, own);
+            }
         }
 
         return catalog._styles.Count > 0
@@ -170,7 +185,10 @@ public sealed class MarkCatalog
     public static IReadOnlyDictionary<string, string> TemplateValues(string root)
     {
         string path = SharedFile(root);
-        if (!File.Exists(path)) return new Dictionary<string, string>();
+        if (!File.Exists(path))
+        {
+            return new Dictionary<string, string>();
+        }
 
         var catalog = new MarkCatalog();
         catalog.Add(root, path);
@@ -188,13 +206,19 @@ public sealed class MarkCatalog
     {
         List<string> roots = [];
         for (var current = new DirectoryInfo(directory); current is not null; current = current.Parent)
+        {
             if (File.Exists(SharedFile(current.FullName)))
+            {
                 roots.Insert(0, current.FullName);
+            }
+        }
 
         if (installation is not null
             && File.Exists(SharedFile(installation))
             && !roots.Contains(installation, StringComparer.OrdinalIgnoreCase))
+        {
             roots.Insert(0, installation);
+        }
 
         return roots;
     }
@@ -207,7 +231,11 @@ public sealed class MarkCatalog
     /// <returns><c>true</c> if the code must not go on.</returns>
     public bool Stops(string name, MarkStage stage)
     {
-        if (!_kinds.TryGetValue(name, out MarkKind? kind)) return true;
+        if (!_kinds.TryGetValue(name, out MarkKind? kind))
+        {
+            return true;
+        }
+
         return kind.Level == MarkLevel.Commit || (kind.Level == MarkLevel.Release && stage == MarkStage.Release);
     }
 }

@@ -36,7 +36,10 @@ public abstract class StellarEntryPoint
     /// <exception cref="ArgumentNullException">Thrown if an argument is <c>null</c>.</exception>
     protected StellarEntryPoint(string name, RuntimeConfiguration runtimeConfiguration)
     {
-        if (name is null) throw new ArgumentNullException(nameof(name));
+        if (name is null)
+        {
+            throw new ArgumentNullException(nameof(name));
+        }
 
         RuntimeConfiguration = runtimeConfiguration ?? throw new ArgumentNullException(nameof(runtimeConfiguration));
         _meta = new EntryPointMeta(name);

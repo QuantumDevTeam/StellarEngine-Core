@@ -32,8 +32,7 @@ public sealed class ModuleContexts
     /// <param name="placement">Decides where modules live; the core in the default context by default.</param>
     public ModuleContexts(
         ApplicationAssemblyResolver resolver, bool collectible = true,
-        IAssemblyPlacementPolicy? placement = null
-    )
+        IAssemblyPlacementPolicy? placement = null)
     {
         Resolver = resolver;
         IsCollectible = collectible;
@@ -102,19 +101,26 @@ public sealed class ModuleContexts
             ObjectDisposedException.ThrowIf(_disposed, this);
             _modules[module.AssemblyName] = module;
 
-            if (FindInDefault(module.AssemblyName) is { } shared) return shared;
+            if (FindInDefault(module.AssemblyName) is { } shared)
+            {
+                return shared;
+            }
 
-            if (_contexts.TryGetValue(module.Id, out ModuleLoadContext? existing) &&
-                existing.Assemblies.FirstOrDefault(assembly => assembly.GetName().Name == module.AssemblyName) is
+            if (_contexts.TryGetValue(module.Id, out ModuleLoadContext? existing)
+                && existing.Assemblies.FirstOrDefault(assembly => assembly.GetName().Name == module.AssemblyName) is
                     { } loaded)
+            {
                 return loaded;
+            }
 
             string path = Resolver.ResolveAssembly(new AssemblyName(module.AssemblyName))
                           ?? throw new ModuleLoadException(
                               $"The assembly {module.AssemblyName} of the module {module.Id} is not in {Resolver.Directory}");
 
             if (_placement.Place(module, path) == AssemblyPlacement.Default)
+            {
                 return AssemblyLoadContext.Default.LoadFromAssemblyPath(path);
+            }
 
             if (existing is null)
             {
@@ -136,10 +142,16 @@ public sealed class ModuleContexts
         lock (_gate)
         {
             contexts = [.. _contexts.Values.Where(context => context.IsCollectible)];
-            foreach (ModuleLoadContext context in contexts) _contexts.Remove(context.ModuleId);
+            foreach (ModuleLoadContext context in contexts)
+            {
+                _contexts.Remove(context.ModuleId);
+            }
         }
 
-        foreach (ModuleLoadContext context in contexts) context.Unload();
+        foreach (ModuleLoadContext context in contexts)
+        {
+            context.Unload();
+        }
     }
 
     /// <inheritdoc/>
@@ -147,7 +159,11 @@ public sealed class ModuleContexts
     {
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
         }
 
@@ -160,7 +176,10 @@ public sealed class ModuleContexts
     /// </summary>
     internal Assembly? Resolve(AssemblyName name)
     {
-        if (name.Name is null || FindInDefault(name.Name) is not null) return null;
+        if (name.Name is null || FindInDefault(name.Name) is not null)
+        {
+            return null;
+        }
 
         RuntimeModuleData? module;
         lock (_gate)
@@ -168,7 +187,10 @@ public sealed class ModuleContexts
             module = _modules.GetValueOrDefault(name.Name);
         }
 
-        if (module is not null) return Load(module);
+        if (module is not null)
+        {
+            return Load(module);
+        }
 
         // A library: shared by every module that uses it
         return Resolver.ResolveAssembly(name) is { } path ? LoadShared(name.Name, path) : null;
@@ -176,7 +198,10 @@ public sealed class ModuleContexts
 
     private Assembly? OnDefaultResolving(AssemblyLoadContext context, AssemblyName name)
     {
-        if (name.Name is null) return null;
+        if (name.Name is null)
+        {
+            return null;
+        }
 
         RuntimeModuleData? module;
         lock (_gate)
@@ -184,7 +209,10 @@ public sealed class ModuleContexts
             module = _modules.GetValueOrDefault(name.Name);
         }
 
-        if (module is not null) return Load(module);
+        if (module is not null)
+        {
+            return Load(module);
+        }
 
         return Resolver.ResolveAssembly(name) is { } path ? LoadShared(name.Name, path) : null;
     }

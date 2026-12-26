@@ -46,22 +46,26 @@ public sealed class NewProjectCommand
     {
         string full = Path.GetFullPath(output) + Path.DirectorySeparatorChar;
         string root = Path.GetFullPath(home.Root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        string projects = Path.GetFullPath(home.Projects).TrimEnd(Path.DirectorySeparatorChar) +
-                          Path.DirectorySeparatorChar;
+        string projects = Path.GetFullPath(home.Projects).TrimEnd(Path.DirectorySeparatorChar)
+                          + Path.DirectorySeparatorChar;
 
-        if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase) &&
-            !full.StartsWith(projects, StringComparison.OrdinalIgnoreCase))
+        if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+            && !full.StartsWith(projects, StringComparison.OrdinalIgnoreCase))
+        {
             throw new ToolException(
-                $"{Path.GetFullPath(output)} is inside the installation but not in its projects/: " +
-                "add --installation, or create it outside the installation");
+                $"{Path.GetFullPath(output)} is inside the installation but not in its projects/: "
+                + "add --installation, or create it outside the installation");
+        }
     }
 
     public override int Execute(CommandContext context, NewProjectSettings settings)
     {
-        StellarInstallation home = StellarInstallation.Locate();
+        var home = StellarInstallation.Locate();
 
         if (settings.Installation && settings.Output is not null)
+        {
             throw new ToolException("--installation and --output both say where: give one of them");
+        }
 
         string output = settings.Output
                         ?? Path.Combine(settings.Installation ? home.Projects : Environment.CurrentDirectory,
@@ -80,13 +84,15 @@ public sealed class ListTemplatesCommand
 {
     public override int Execute(CommandContext context)
     {
-        StellarInstallation home = StellarInstallation.Locate();
+        var home = StellarInstallation.Locate();
         IReadOnlyList<ProjectTemplateInfo> templates =
             new ProjectScaffolder(Path.Combine(home.Templates, "Projects"), ConsoleToolLogger.Instance)
                 .DescribeTemplates();
 
         if (templates.Count == 0)
+        {
             AnsiConsole.MarkupLine("[grey]No templates available[/]");
+        }
 
         foreach (ProjectTemplateInfo template in templates)
         {
@@ -100,13 +106,16 @@ public sealed class ListTemplatesCommand
             string description = template.Description is { } text ? $" [grey]{text.EscapeMarkup()}[/]" : string.Empty;
             AnsiConsole.MarkupLine($"- {template.Name.EscapeMarkup()}{description}");
 
-            if (template.ModuleTemplates.Count == 0) continue;
+            if (template.ModuleTemplates.Count == 0)
+            {
+                continue;
+            }
 
             string fallback = template.ModuleTemplates[0];
             AnsiConsole.MarkupLine(
-                $"    [grey]alone it is[/] {template.Name.EscapeMarkup()}{ProjectScaffolder.ModuleSeparator}{fallback.EscapeMarkup()}" +
-                "[grey]; made of a module template:[/] " +
-                string.Join(", ", template.ModuleTemplates.Select(module =>
+                $"    [grey]alone it is[/] {template.Name.EscapeMarkup()}{ProjectScaffolder.ModuleSeparator}{fallback.EscapeMarkup()}"
+                + "[grey]; made of a module template:[/] "
+                + string.Join(", ", template.ModuleTemplates.Select(module =>
                     $"{template.Name}{ProjectScaffolder.ModuleSeparator}{module}".EscapeMarkup())));
         }
 
@@ -130,14 +139,17 @@ public sealed class ProjectInfoCommand
     /// would start from there, the default of the solution. With the MSBuild properties its profile builds them with.
     /// </summary>
     private static IReadOnlyList<(string Directory, IReadOnlyDictionary<string, string> Properties)> ProjectDirectories(
-        string directory
-    )
+        string directory)
     {
         if (!Directory.Exists(directory))
+        {
             throw new ToolException($"No folder {Path.GetFullPath(directory)}");
+        }
 
         if (Directory.GetFiles(directory, "*" + StellarProject.ConfigurationExtension).Length != 0)
+        {
             return [(directory, new Dictionary<string, string>())];
+        }
 
         RunPlan plan = RunPlanner.Plan(directory, noBuild: true);
         RunProfile? profile = null;
@@ -158,7 +170,10 @@ public sealed class ProjectInfoCommand
     private static void AddBuildRows(Table table, StellarProject project, IReadOnlyDictionary<string, string> profile)
     {
         string[] projectFiles = Directory.GetFiles(project.Directory, "*.csproj");
-        if (projectFiles.Length != 1) return;
+        if (projectFiles.Length != 1)
+        {
+            return;
+        }
 
         IReadOnlyDictionary<string, string> properties = ProjectProperties.Read(projectFiles[0], profile,
             "StellarEngine", "StellarNativeWrapper", "StellarModuleWrapper");
@@ -167,7 +182,9 @@ public sealed class ProjectInfoCommand
         table.AddRow("Engine", engine.EscapeMarkup());
         table.AddRow("Core wrapper", properties["StellarNativeWrapper"].EscapeMarkup());
         if (properties["StellarModuleWrapper"] is { Length: > 0 } wrapper)
+        {
             table.AddRow("Module wrapper", wrapper.EscapeMarkup());
+        }
     }
 
     public override int Execute(CommandContext context, ProjectInfoSettings settings)
@@ -175,7 +192,7 @@ public sealed class ProjectInfoCommand
         foreach ((string directory, IReadOnlyDictionary<string, string> profile) in
                  ProjectDirectories(settings.Directory ?? Environment.CurrentDirectory))
         {
-            StellarProject project = StellarProject.Find(directory);
+            var project = StellarProject.Find(directory);
             ResolvedProjectFiles files = ProjectFileResolver.Resolve(project);
 
             Table table = new Table().AddColumn("Key").AddColumn("Value");

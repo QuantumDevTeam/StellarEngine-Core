@@ -82,7 +82,9 @@ public class FakeJobSystem
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             if (method!.Name != nameof(IJobScheduler.Schedule) || args![0] is not IJob job)
+            {
                 throw new NotSupportedException($"{method.Name}: the main thread must not be blocked by the start");
+            }
 
             Task<JobStatus>[] earlier = [.. job.Dependencies.Select(id => Owner!._jobs[id])];
             Owner!._jobs[job.UID] = Owner.Run(job, earlier);

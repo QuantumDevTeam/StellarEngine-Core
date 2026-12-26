@@ -54,8 +54,8 @@ namespace Stellar::Native::Core::Modules
         }
     };
 
-    ModuleRegistry::ModuleRegistry() :
-        _impl(std::make_unique<Impl>()) {}
+    ModuleRegistry::ModuleRegistry()
+        : _impl(std::make_unique<Impl>()) {}
 
     ModuleRegistry::~ModuleRegistry() = default;
 

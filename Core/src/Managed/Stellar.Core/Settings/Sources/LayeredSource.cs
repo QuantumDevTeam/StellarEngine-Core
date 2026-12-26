@@ -16,8 +16,12 @@ public sealed class LayeredSource(IReadOnlyList<ISettingsSource> layers)
     public bool TryGetValue(string name, out string text)
     {
         for (int index = _layers.Length - 1; index >= 0; index--)
+        {
             if (_layers[index].TryGetValue(name, out text))
+            {
                 return true;
+            }
+        }
 
         text = string.Empty;
         return false;

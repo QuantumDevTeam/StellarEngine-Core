@@ -34,8 +34,8 @@ public sealed class ModulePlan
     {
         ModulesComponent component = configuration.Components.OfType<ModulesComponent>().FirstOrDefault()
                                      ?? throw new ModuleLoadException(
-                                         $"The runtime configuration of {configuration.ProjectName} lists no modules: it was built by an " +
-                                         "older Stellar.Sdk, rebuild it");
+                                         $"The runtime configuration of {configuration.ProjectName} lists no modules: it was built by an "
+                                         + "older Stellar.Sdk, rebuild it");
 
         return Create(component.Modules);
     }
@@ -56,12 +56,18 @@ public sealed class ModulePlan
         foreach (RuntimeModuleData module in ordered)
         {
             if (!seen.Add(module.Id))
+            {
                 throw new ModuleLoadException($"The module {module.Id} is listed twice");
+            }
 
             foreach (string dependency in module.Dependencies)
+            {
                 if (!seen.Contains(dependency) && ordered.Any(other => other.Id == dependency))
+                {
                     throw new ModuleLoadException(
                         $"The module {module.Id} is listed before {dependency}, which it depends on");
+                }
+            }
         }
 
         return new ModulePlan(ordered);

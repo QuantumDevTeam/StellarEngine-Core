@@ -108,7 +108,10 @@ public sealed class CoreEngine
     public static bool Release(IEngineInstance engine)
     {
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-        if (engine is null || !Engines.TryGetValue(engine, out CoreEngine? core)) return false;
+        if (engine is null || !Engines.TryGetValue(engine, out CoreEngine? core))
+        {
+            return false;
+        }
 
         Engines.Remove(engine);
         core.Dispose();
@@ -118,7 +121,10 @@ public sealed class CoreEngine
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (IsDisposed || Instance is null) return;
+        if (IsDisposed || Instance is null)
+        {
+            return;
+        }
 
         IsDisposed = true;
         CoreContext.Release(Instance);
@@ -169,7 +175,10 @@ public sealed class CoreEngine
         public IRegistry Of(Type type)
         {
             ArgumentNullException.ThrowIfNull(type);
-            if (_registries.TryGetValue(type, out IRegistry? registry)) return registry;
+            if (_registries.TryGetValue(type, out IRegistry? registry))
+            {
+                return registry;
+            }
 
             RegistryTypes.Validate(type);
             return _registries.GetOrAdd(type, static type =>
@@ -188,16 +197,27 @@ public sealed class CoreEngine
 
             IUntypedRegistry[] route = _routes.GetOrAdd((item.GetType(), home),
                 static (key, registries) => registries.Route(key.Item, key.Home), this);
-            foreach (IUntypedRegistry registry in route) registry.Register(item);
+            foreach (IUntypedRegistry registry in route)
+            {
+                registry.Register(item);
+            }
         }
 
         private IUntypedRegistry[] Route(Type item, Type? home)
         {
             List<IUntypedRegistry> route = [];
-            if (home is not null) route.Add((IUntypedRegistry)Of(home));
+            if (home is not null)
+            {
+                route.Add((IUntypedRegistry)Of(home));
+            }
+
             foreach (Type type in RegistryTypes.MarkedIn(item))
+            {
                 if (type != home)
+                {
                     route.Add((IUntypedRegistry)Of(type));
+                }
+            }
 
             return [.. route];
         }

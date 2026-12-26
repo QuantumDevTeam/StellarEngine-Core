@@ -61,8 +61,7 @@ public interface IResourceSystem
     /// <exception cref="System.IO.FileNotFoundException">Thrown if there is no such file.</exception>
     /// <exception cref="DomainNotFoundException">Thrown if the domain is not mounted.</exception>
     ValueTask<IResource> AcquireAsync(
-        FilePath path, ResourcePolicy policy = ResourcePolicy.Cache, CancellationToken cancellationToken = default
-    );
+        FilePath path, ResourcePolicy policy = ResourcePolicy.Cache, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets whether the data of a file is held now, leased or cached.

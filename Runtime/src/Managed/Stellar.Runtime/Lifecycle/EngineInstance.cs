@@ -31,8 +31,7 @@ public sealed class EngineInstance
     /// <param name="services">The services of the engine, once there are any.</param>
     public EngineInstance(
         string name, EngineControl control, TimeSystem time, MainLoops loops,
-        MainThreadDispatcher dispatcher, Func<IServiceCatalog?> services
-    )
+        MainThreadDispatcher dispatcher, Func<IServiceCatalog?> services)
     {
         Control = control;
         Time = time;
@@ -82,7 +81,9 @@ public sealed class EngineInstance
         string candidate = string.IsNullOrEmpty(name) ? "Engine" : name;
 
         for (int index = 2; !Running.TryAdd(candidate, this); index++)
+        {
             candidate = $"{name}#{index}";
+        }
 
         return candidate;
     }

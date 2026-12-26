@@ -43,18 +43,31 @@ public static class PackageCache
     {
         cache ??= Location();
         List<string> removed = [];
-        if (!Directory.Exists(feed) || !Directory.Exists(cache)) return removed;
+        if (!Directory.Exists(feed) || !Directory.Exists(cache))
+        {
+            return removed;
+        }
 
         foreach (string package in Directory.GetFiles(feed, "*.nupkg"))
         {
             Match match = PackageFileName.Match(Path.GetFileName(package));
-            if (!match.Success) continue;
+            if (!match.Success)
+            {
+                continue;
+            }
 
             string cached = Path.Combine(cache, match.Groups["id"].Value.ToLowerInvariant(),
                 match.Groups["version"].Value.ToLowerInvariant());
             string marker = Path.Combine(cached, ".nupkg.metadata");
-            if (!Directory.Exists(cached)) continue;
-            if (File.Exists(marker) && File.GetLastWriteTimeUtc(marker) >= File.GetLastWriteTimeUtc(package)) continue;
+            if (!Directory.Exists(cached))
+            {
+                continue;
+            }
+
+            if (File.Exists(marker) && File.GetLastWriteTimeUtc(marker) >= File.GetLastWriteTimeUtc(package))
+            {
+                continue;
+            }
 
             try
             {

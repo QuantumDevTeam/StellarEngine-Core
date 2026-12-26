@@ -34,7 +34,7 @@ public sealed class SyncSolutionCommand
                                    ?? throw new ToolException(
                                        $"No {StellarSolution.Extension} in {directory} or above it");
 
-        StellarInstallation home = StellarInstallation.Locate();
+        var home = StellarInstallation.Locate();
 
         // First: the references of the projects are read with this catalog
         SolutionModules.Sync(solution, home, ConsoleToolLogger.Instance);
