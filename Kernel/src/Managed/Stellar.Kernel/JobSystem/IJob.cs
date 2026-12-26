@@ -40,6 +40,12 @@ public interface IJob
     int Grain { get; }
 
     /// <summary>
+    /// Gets by when a frame needs the job: the primary loop waits for it before that phase.
+    /// <see cref="JobDeadline.Default"/> takes the deadline of the job system.
+    /// </summary>
+    JobDeadline Deadline => JobDeadline.Default;
+
+    /// <summary>
     /// Runs the parts [<paramref name="begin"/>, <paramref name="end"/>).
     /// </summary>
     /// <param name="context">What the job gets while it runs.</param>

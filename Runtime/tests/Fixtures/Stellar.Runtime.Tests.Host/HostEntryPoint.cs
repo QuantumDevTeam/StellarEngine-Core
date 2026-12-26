@@ -5,7 +5,6 @@ using Stellar.Kernel.Data.Catalog;
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Lifecycle;
-using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Services;
 
 namespace Stellar.Runtime.Tests.Host;
@@ -177,9 +176,11 @@ public static class Events
     public static void Add(string message)
     {
         if (AppContext.GetData(Key) is List<string> events)
+        {
             lock (events)
             {
                 events.Add(message);
             }
+        }
     }
 }

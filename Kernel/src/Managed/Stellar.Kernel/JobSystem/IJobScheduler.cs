@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
+using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.JobSystem;
@@ -75,8 +76,37 @@ public interface IJobScheduler
     /// <param name="job">The identifier of the job.</param>
     /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
     /// <returns>Whether it has ended; <c>true</c> for a job the scheduler does not know.</returns>
-    /// <remarks>The calling thread runs jobs meanwhile, so it may be called from inside a job.</remarks>
+    /// <remarks>
+    /// The calling thread runs jobs meanwhile, any of them, so it may be called from inside a job. A long one may keep
+    /// it after the job has ended: a frame waits with <see cref="WaitForOnly"/>.
+    /// </remarks>
     bool WaitFor(Identifier job, double maxTime = double.PositiveInfinity);
+
+    /// <summary>
+    /// Blocks the calling thread until a job has ended, helping only with that job and the ones it depends on: no other
+    /// job can keep the thread.
+    /// </summary>
+    /// <param name="job">The identifier of the job.</param>
+    /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
+    /// <returns>Whether it has ended; <c>true</c> for a job the scheduler does not know.</returns>
+    /// <remarks>By default it is <see cref="WaitFor"/>.</remarks>
+    bool WaitForOnly(Identifier job, double maxTime = double.PositiveInfinity)
+    {
+        return WaitFor(job, maxTime);
+    }
+
+    /// <summary>
+    /// Blocks the calling thread until every job that must end before a phase (<see cref="IJob.Deadline"/>) has ended,
+    /// helping with them as <see cref="WaitForOnly"/> does. The primary loop calls it before each phase.
+    /// </summary>
+    /// <param name="phase">The phase about to run.</param>
+    /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
+    /// <returns>Whether they have ended; <c>false</c> when the time ran out first, and they are still waited for.</returns>
+    /// <remarks>By default there are no deadlines, and nothing is waited for.</remarks>
+    bool WaitForDeadline(FramePhase phase, double maxTime = double.PositiveInfinity)
+    {
+        return true;
+    }
 
     /// <summary>
     /// Blocks the calling thread until no job is left, running jobs meanwhile.

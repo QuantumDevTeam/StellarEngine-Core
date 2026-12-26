@@ -54,6 +54,74 @@ public sealed class MainLoopTests : IDisposable
     }
 
     [Fact]
+    public void TheJobsDueBeforeAPhase_AreWaitedForRightBeforeIt()
+    {
+        Loop.Add(new Participant("game", _calls, Phases.Update));
+        Loop.JobSystem = () => RecordingScheduler.System(phase =>
+        {
+            _calls.Add($"jobs of {phase}");
+            return true;
+        });
+
+        Frames(0);
+
+        _calls.Should().Equal("jobs of PreUpdate", "jobs of FixedUpdate", "jobs of Update", "game Update 0 0",
+            "jobs of PostUpdate", "jobs of PreRender", "jobs of Render", "jobs of PostRender");
+    }
+
+    [Fact]
+    public void AJobThatDoesNotEnd_DoesNotKeepTheEngineFromStopping()
+    {
+        Loop.Add(new Participant("game", _calls, Phases.Update));
+        int asked = 0;
+        Loop.JobSystem = () => RecordingScheduler.System(_ =>
+        {
+            if (++asked == 3) _control.RequestStop(StopReason.Regular);
+            return false;
+        });
+
+        Frames(0);
+
+        asked.Should().Be(3);
+        _calls.Should().BeEmpty("the phase needs the job, so it does not run without it");
+    }
+
+    [Fact]
+    public void ATimerAddedWhileAFrameRuns_OnAClockItDoesNotKnow_WaitsForTheNextFrame()
+    {
+        // Another thread may add it between the reading of the clocks and the run of the timers
+        IClock clock = _time.CreateClock("late");
+        var timers = new LoopTimers(new LoopFailures(Loop, _catcher, _control));
+        var clocks = new LoopClocks();
+        clocks.Begin(0, 1, 8);
+        clocks.End();
+        int ran = 0;
+        timers.Add(new Timing.Timer(clock, 0, 0, () => ran++));
+
+        timers.Run(clocks);
+        ran.Should().Be(0);
+
+        clocks.Begin(1, 1, 8);
+        timers.Follow(clocks);
+        clocks.End();
+        timers.Run(clocks);
+        ran.Should().Be(1);
+    }
+
+    [Fact]
+    public void AFailedWait_IsReported_AndTheFrameGoesOn()
+    {
+        Loop.Add(new Participant("game", _calls, Phases.Update));
+        Loop.JobSystem = () => RecordingScheduler.System(phase =>
+            phase == FramePhase.Update ? throw new InvalidOperationException("broken wait") : true);
+
+        Frames(0);
+
+        _calls.Should().Equal("game Update 0 0");
+        _output.ToString().Should().Contain("broken wait");
+    }
+
+    [Fact]
     public void ARecordedLoop_MarksFramesAndPhases_AndParticipantsOnDemand()
     {
         var engine = new RecordedEngine();

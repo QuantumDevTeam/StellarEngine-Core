@@ -260,6 +260,10 @@ Once a module has published an `IJobSystem`, the next levels start as its jobs (
 turns it on, and how many run at once is up to the threads of the job system. A module that fails cancels the ones that
 start after it.
 
+Before each phase of a frame the primary loop waits for the jobs that must end by then (`IJob.Deadline`), if there is a
+job system (`IJobScheduler.WaitForDeadline`), and helps with them. It asks ten times a second whether the engine stops,
+so a job that does not end holds the frame, not the engine. The time is the marker `Loop.Jobs` of the profiler.
+
 ## Settings
 
 From the `Runtime` section of the `.stellar.project` file, then from the command line (`--stellar:Name=Value`), which

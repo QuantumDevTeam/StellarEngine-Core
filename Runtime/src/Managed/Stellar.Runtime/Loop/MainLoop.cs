@@ -1,18 +1,16 @@
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.FailureSystem;
+using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Profiling;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Threading;
 using Stellar.Kernel.Timing;
-
-using ITimer = Stellar.Kernel.Timing.ITimer;
-
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Lifecycle;
 using Stellar.Runtime.Threading;
-using Stellar.Runtime.Timing;
 
+using ITimer = Stellar.Kernel.Timing.ITimer;
 using Timer = Stellar.Runtime.Timing.Timer;
 
 namespace Stellar.Runtime.Loop;
@@ -26,43 +24,101 @@ namespace Stellar.Runtime.Loop;
 /// loops attached to this one. Then the wait for the next frame, if the frame rate is limited.</para>
 /// <para>Each call of each participant is caught on its own (<see cref="CatchLevel.MainLoop"/>): a failing
 /// participant does not take down the frame, the failure system decides whether the engine stops.</para>
+/// <para>The loop holds the order of a frame; each step is a class of its own: <see cref="LoopPosted"/>,
+/// <see cref="LoopClocks"/>, <see cref="LoopTimers"/>, <see cref="LoopJobs"/>, <see cref="LoopPhases"/>.</para>
 /// </remarks>
 public sealed class MainLoop
     : IMainLoop
 {
-    private static readonly FramePhase[] Phases = Enum.GetValues<FramePhase>();
-
-    // What a profiler sees of a loop: its frames, their phases, timers and posted work, and two counters a frame
-    private static readonly ProfilerMarker[] PhaseMarkers =
-    [
-        .. Phases
-            .Select(phase => new ProfilerMarker($"Loop.{phase}",
-                phase <= FramePhase.PostUpdate ? ProfilerCategory.Update : ProfilerCategory.Render))
-    ];
-
+    /// <summary>
+    /// The span of the timers in the profiler.
+    /// </summary>
     private static readonly ProfilerMarker TimersMarker = new("Loop.Timers", ProfilerCategory.Loop);
-    private static readonly ProfilerMarker PostedMarker = new("Loop.Posted", ProfilerCategory.Jobs);
-    private static readonly ProfilerCounter AllocatedCounter = new("Memory.AllocatedInFrame", ProfilerCategory.Memory);
-    private static readonly ProfilerCounter CollectionsCounter = new("Memory.Gen0Collections", ProfilerCategory.Memory);
 
-    private readonly ProfilerMarker _frameMarker;
-
+    /// <summary>
+    /// The queue of work for the thread of the loop. An attached loop has the one of its host.
+    /// </summary>
     private readonly MainThreadDispatcher _dispatcher;
-    private readonly bool _ownsDispatcher;
-    private readonly Catcher _catcher;
+
+    /// <summary>
+    /// Stops the engine, and says when it stops.
+    /// </summary>
     private readonly EngineControl _control;
+
+    /// <summary>
+    /// Where the moments of the frames come from.
+    /// </summary>
     private readonly ITimeSource _source;
+
+    /// <summary>
+    /// Whom the loop calls.
+    /// </summary>
     private readonly Participants _participants = new();
-    private readonly Dictionary<IClock, ClockFrame> _clocks = new(ReferenceEqualityComparer.Instance);
-    private readonly List<Timer> _timers = [];
-    private readonly List<Timer> _due = [];
-    private readonly List<IClock> _unused = [];
-    private readonly object _gate = new();
+
+    /// <summary>
+    /// What the clocks show in the current frame.
+    /// </summary>
+    private readonly LoopClocks _clocks = new();
+
+    /// <summary>
+    /// The timers of <see cref="Schedule"/>.
+    /// </summary>
+    private readonly LoopTimers _timers;
+
+    /// <summary>
+    /// Runs the posted work and waits for the next frame.
+    /// </summary>
+    private readonly LoopPosted _posted;
+
+    /// <summary>
+    /// Waits for the jobs a phase needs.
+    /// </summary>
+    private readonly LoopJobs _jobs;
+
+    /// <summary>
+    /// Calls the participants.
+    /// </summary>
+    private readonly LoopPhases _phases;
+
+    /// <summary>
+    /// Shows the frames to the profiler.
+    /// </summary>
+    private readonly LoopProfile _profile;
+
+    /// <summary>
+    /// Guards the changes of <see cref="_attached"/>.
+    /// </summary>
+    private readonly Lock _gate = new();
+
+    /// <summary>
+    /// The loops that run inside the frames of this one. Replaced whole on a change, so a frame reads it without the
+    /// lock.
+    /// </summary>
     private MainLoop[] _attached = [];
+
+    /// <summary>
+    /// The <see cref="EngineState"/> of the loop, as a number: any thread reads it.
+    /// </summary>
     private int _state = (int)EngineState.Created;
+
+    /// <summary>
+    /// Set by <see cref="Pause"/>: the frames go on, the phases do not run.
+    /// </summary>
     private volatile bool _paused;
+
+    /// <summary>
+    /// Whether this loop alone was asked to stop. The primary one stops with the engine instead.
+    /// </summary>
     private volatile bool _stopRequested;
+
+    /// <summary>
+    /// The number of the current frame. Only the thread of the loop changes it.
+    /// </summary>
     private ulong _frameIndex;
+
+    /// <summary>
+    /// The moment of the previous frame; not a number before the first one, whose step is 0.
+    /// </summary>
     private double _previousNow = double.NaN;
 
     /// <summary>
@@ -78,18 +134,21 @@ public sealed class MainLoop
     /// <param name="isPrimary">Whether stopping this loop stops the engine.</param>
     public MainLoop(
         MainLoopOptions options, IClock clock, ITimeSource source, MainThreadDispatcher dispatcher,
-        bool ownsDispatcher, Catcher catcher, EngineControl control, bool isPrimary = false
-    )
+        bool ownsDispatcher, Catcher catcher, EngineControl control, bool isPrimary = false)
     {
         Options = options;
         Clock = clock;
         _source = source;
         _dispatcher = dispatcher;
-        _ownsDispatcher = ownsDispatcher;
-        _catcher = catcher;
         _control = control;
         IsPrimary = isPrimary;
-        _frameMarker = new ProfilerMarker($"Loop.{options.Name}", ProfilerCategory.Loop);
+
+        var failures = new LoopFailures(this, catcher, control);
+        _timers = new LoopTimers(failures);
+        _posted = new LoopPosted(this, dispatcher, ownsDispatcher, source, catcher, control);
+        _jobs = new LoopJobs(this, failures);
+        _phases = new LoopPhases(this, _participants, failures);
+        _profile = new LoopProfile(options.Name);
     }
 
     /// <summary>
@@ -106,6 +165,13 @@ public sealed class MainLoop
     /// Gets or sets the number of frames after which the loop stops; 0 for no limit.
     /// </summary>
     public ulong MaxFrames { get; set; }
+
+    /// <summary>
+    /// Gets or sets where the loop finds the job system whose deadlines it keeps (<see cref="IJob.Deadline"/>); asked
+    /// once a frame. <c>null</c>: the loop waits for no job. The engine sets it for the primary loop only: a deadline
+    /// means a phase of one loop.
+    /// </summary>
+    public Func<IJobSystem?>? JobSystem { get; set; }
 
     /// <inheritdoc/>
     public string Name => Options.Name;
@@ -133,9 +199,11 @@ public sealed class MainLoop
         ArgumentNullException.ThrowIfNull(participant);
 
         if (!Participant.TakesPart(participant))
+        {
             throw new ArgumentException(
                 $"{participant.GetType().FullName} takes part in no phase: it is not updatable, fixed updatable or renderable",
                 nameof(participant));
+        }
 
         _participants.Add(participant, clock ?? Clock, order);
     }
@@ -150,16 +218,15 @@ public sealed class MainLoop
     public ITimer Schedule(double delay, Action callback, IClock? clock = null, double period = 0)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        if (delay < 0 || double.IsNaN(delay)) throw new ArgumentOutOfRangeException(nameof(delay));
-
-        IClock timerClock = clock ?? Clock;
-        var timer = new Timer(timerClock, Sample(timerClock, _source.Now) + delay, period, callback);
-
-        lock (_gate)
+        if (delay < 0 || double.IsNaN(delay))
         {
-            _timers.Add(timer);
+            throw new ArgumentOutOfRangeException(nameof(delay));
         }
 
+        IClock timerClock = clock ?? Clock;
+        var timer = new Timer(timerClock, LoopClocks.Sample(timerClock, _source.Now) + delay, period, callback);
+
+        _timers.Add(timer);
         return timer;
     }
 
@@ -195,7 +262,9 @@ public sealed class MainLoop
     public void Run()
     {
         if (!_dispatcher.IsMainThread)
+        {
             throw new InvalidOperationException($"The loop {Name} runs on the thread of its dispatcher");
+        }
 
         double frameDuration = Options.TargetFrameRate > 0 ? 1 / Options.TargetFrameRate : 0;
         double nextFrame = _source.Now;
@@ -211,10 +280,59 @@ public sealed class MainLoop
             }
 
             if (frameDuration > 0)
-                nextFrame = WaitForNextFrame(nextFrame + frameDuration, frameDuration);
+            {
+                nextFrame = _posted.WaitForFrame(nextFrame + frameDuration, frameDuration);
+            }
         }
 
         SetState(EngineState.Stopped);
+    }
+
+    /// <summary>
+    /// Reads every clock somebody follows, participants and timers, and forgets the others.
+    /// </summary>
+    /// <param name="now">The moment of the frame.</param>
+    /// <param name="shrink">The part of the real step that counts: below 1 when the frame took longer than
+    /// <c>MaxDeltaTime</c>.</param>
+    private void ReadClocks(double now, double shrink)
+    {
+        _clocks.Begin(now, shrink, Options.MaxFixedSteps);
+        foreach (Participant participant in _participants.Items)
+        {
+            _clocks.Follow(participant);
+        }
+
+        _timers.Follow(_clocks);
+        _clocks.End();
+    }
+
+    /// <summary>
+    /// Runs the phases in order, each after the jobs it needs. A request to stop is looked at before every step.
+    /// </summary>
+    /// <param name="unscaledDelta">The step of the frame, not scaled by any clock.</param>
+    /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
+    private void RunPhases(double unscaledDelta, IProfilerSession? profiler)
+    {
+        // Read once: only this thread changes it, and Interlocked.Read is not free
+        ulong frameIndex = _frameIndex;
+        IJobScheduler? jobs = JobSystem?.Invoke()?.Scheduler;
+
+        foreach (FramePhase phase in LoopPhases.All)
+        {
+            if (IsStopRequested)
+            {
+                return;
+            }
+
+            _jobs.WaitBefore(jobs, phase, profiler);
+
+            if (IsStopRequested)
+            {
+                return;
+            }
+
+            _phases.Run(phase, frameIndex, unscaledDelta, profiler);
+        }
     }
 
     /// <summary>
@@ -223,67 +341,53 @@ public sealed class MainLoop
     /// <param name="now">The moment of the frame, as the time source says it.</param>
     public void RunFrame(double now)
     {
-        double realDelta = double.IsNaN(_previousNow) ? 0 : Math.Max(0, now - _previousNow);
+        double realDelta = double.IsNaN(_previousNow)
+            ? 0
+            : Math.Max(0, now - _previousNow);
+        double delta = Options.MaxDeltaTime > 0
+            ? Math.Min(realDelta, Options.MaxDeltaTime)
+            : realDelta;
         _previousNow = now;
-
-        double reportedDelta = Options.MaxDeltaTime > 0 ? Math.Min(realDelta, Options.MaxDeltaTime) : realDelta;
-        double shrink = realDelta > 0 ? reportedDelta / realDelta : 1;
 
         // Read once a frame: null while nobody records, and then nothing below costs more than a check
         IProfilerSession? profiler = Profiler.Current;
-        long allocated = 0L;
-        if (profiler is not null)
-        {
-            profiler.Write(ProfilerEvent.Now(_frameMarker.Id, ProfilerEventKind.Frame, (long)_frameIndex));
-            allocated = GC.GetAllocatedBytesForCurrentThread();
-        }
+        using ProfilerScope frameScope = _profile.Begin(profiler, _frameIndex);
 
-        using ProfilerScope frameScope = _frameMarker.Auto(profiler);
-
-        if (_ownsDispatcher)
-            using (PostedMarker.Auto(profiler))
-            {
-                if (_dispatcher.Drain(_catcher, CatchLevel.MainLoop))
-                    _control.RequestStop(StopReason.CriticalError);
-            }
-
+        _posted.Run(profiler);
         _participants.Apply();
-        SampleClocks(now, shrink);
+        ReadClocks(now, realDelta > 0 ? delta / realDelta : 1);
 
         using (TimersMarker.Auto(profiler))
         {
-            RunTimers();
+            _timers.Run(_clocks);
         }
 
         SetState(_paused ? EngineState.Paused : EngineState.Running);
-
         if (!_paused)
         {
-            // Read once: only this thread changes it, and Interlocked.Read is not free
-            ulong frameIndex = _frameIndex;
-            foreach (FramePhase phase in Phases)
+            RunPhases(delta, profiler);
+        }
+
+        _profile.Count(profiler);
+
+        lock (_gate)
+        {
+            foreach (MainLoop attached in Volatile.Read(ref _attached))
             {
-                if (IsStopRequested) break;
-                RunPhase(phase, reportedDelta, frameIndex, profiler);
+                if (!attached.IsStopRequested)
+                {
+                    attached.RunFrame(now);
+                }
             }
         }
-
-        if (profiler is not null)
-        {
-            AllocatedCounter.Set(profiler, GC.GetAllocatedBytesForCurrentThread() - allocated);
-            CollectionsCounter.Set(profiler, GC.CollectionCount(0));
-        }
-
-        foreach (MainLoop attached in Volatile.Read(ref _attached))
-            if (!attached.IsStopRequested)
-                attached.RunFrame(now);
 
         Interlocked.Increment(ref _frameIndex);
     }
 
     /// <summary>
-    /// Attaches a loop: it runs a frame at the end of every frame of this one.
+    /// Attaches a loop: it runs a frame at the end of every frame of this one, on the same thread.
     /// </summary>
+    /// <param name="loop">The loop to attach.</param>
     internal void Attach(MainLoop loop)
     {
         lock (_gate)
@@ -293,8 +397,9 @@ public sealed class MainLoop
     }
 
     /// <summary>
-    /// Detaches a loop.
+    /// Detaches a loop; nothing happens if it is not attached here.
     /// </summary>
+    /// <param name="loop">The loop to detach.</param>
     internal void Detach(MainLoop loop)
     {
         lock (_gate)
@@ -303,6 +408,9 @@ public sealed class MainLoop
         }
     }
 
+    /// <summary>
+    /// Says that the loop has stopped: for one that never ran, or ran inside another.
+    /// </summary>
     internal void MarkStopped()
     {
         SetState(EngineState.Stopped);
@@ -311,231 +419,16 @@ public sealed class MainLoop
     /// <summary>
     /// Changes how the loop runs, before it runs: the name stays.
     /// </summary>
+    /// <param name="options">How.</param>
     internal void Configure(MainLoopOptions options)
     {
         Options = options with { Name = Options.Name };
     }
 
-    private static double Sample(IClock clock, double now)
-    {
-        return clock is Clock own ? own.TimeAt(now) : clock.Time;
-    }
-
-    private void SampleClocks(double now, double shrink)
-    {
-        foreach (ClockFrame frame in _clocks.Values) frame.Used = false;
-
-        // A participant keeps the frame of its clock: no lookup while the loop follows the clock
-        foreach (Participant participant in _participants.Items)
-        {
-            ClockFrame? frame = participant.Frame;
-            if (frame is null || frame.Forgotten) participant.Frame = frame = FrameOf(participant.Clock);
-            Use(participant.Clock, frame);
-        }
-
-        lock (_gate)
-        {
-            foreach (Timer timer in _timers)
-                Use(timer.Clock, FrameOf(timer.Clock));
-        }
-
-        // Clocks nobody follows any more are forgotten: their accumulated steps with them
-        foreach ((IClock clock, ClockFrame frame) in _clocks)
-            if (!frame.Used)
-                _unused.Add(clock);
-
-        if (_unused.Count > 0)
-        {
-            foreach (IClock clock in _unused)
-                if (_clocks.Remove(clock, out ClockFrame? frame))
-                    frame.Forgotten = true;
-
-            _unused.Clear();
-        }
-
-        return;
-
-        ClockFrame FrameOf(IClock clock)
-        {
-            if (_clocks.TryGetValue(clock, out ClockFrame? frame)) return frame;
-
-            frame = new ClockFrame { Time = Sample(clock, now) };
-            _clocks[clock] = frame;
-            return frame;
-        }
-
-        void Use(IClock clock, ClockFrame frame)
-        {
-            if (frame.Used) return;
-            frame.Used = true;
-
-            double time = Sample(clock, now);
-            frame.Delta = Math.Max(0, time - frame.Time) * shrink;
-            frame.Time = time;
-            frame.Running = clock.IsRunning;
-
-            double step = clock.EffectiveFixedStep;
-            frame.FixedStep = step;
-
-            if (step > 0 && frame.Running)
-            {
-                frame.Accumulator += frame.Delta;
-                frame.FixedSteps = (int)Math.Min(Math.Floor(frame.Accumulator / step), Options.MaxFixedSteps);
-                frame.Accumulator -= frame.FixedSteps * step;
-
-                // Too far behind: drop what cannot be caught up, instead of slowing down every next frame
-                if (frame.FixedSteps == Options.MaxFixedSteps && frame.Accumulator > step)
-                    frame.Accumulator = step;
-            }
-            else
-            {
-                frame.FixedSteps = frame.Running ? 1 : 0;
-            }
-        }
-    }
-
-    private void RunTimers()
-    {
-        lock (_gate)
-        {
-            if (_timers.Count == 0) return;
-
-            _timers.RemoveAll(static timer => !timer.IsActive);
-            foreach (Timer timer in _timers)
-                if (_clocks[timer.Clock].Time >= timer.DueTime)
-                    _due.Add(timer);
-        }
-
-        try
-        {
-            foreach (Timer timer in _due)
-            {
-                if (!timer.IsActive) continue;
-
-                double time = _clocks[timer.Clock].Time;
-                Failure? failure = _catcher.Guard(timer.Callback, $"a timer on {timer.Clock.Name}", FailureKind.Engine,
-                    this);
-                timer.Ran(time);
-
-                if (RuntimeCatchers.MustStop(CatchLevel.MainLoop, failure)) _control.RequestStop(failure!);
-            }
-        }
-        finally
-        {
-            _due.Clear();
-        }
-    }
-
-    // Only the participants with code for the phase: their contracts are known to be there
-    private void RunPhase(FramePhase phase, double unscaledDelta, ulong frameIndex, IProfilerSession? profiler)
-    {
-        using ProfilerScope phaseScope = PhaseMarkers[(int)phase].Auto(profiler);
-        IProfilerSession? detailed = profiler is { Detail: ProfilerDetail.Participants } ? profiler : null;
-
-        foreach (Participant participant in _participants.In(phase))
-        {
-            ClockFrame frame = participant.Frame!;
-            if (!frame.Running) continue;
-
-            detailed?.Write(ProfilerEvent.Now(participant.Marker, ProfilerEventKind.Begin));
-
-            try
-            {
-                switch (phase)
-                {
-                    case FramePhase.PreUpdate:
-                    {
-                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
-                            unscaledDelta);
-                        participant.Updatable!.PreUpdate(in context);
-                        break;
-                    }
-                    case FramePhase.FixedUpdate:
-                    {
-                        double step = frame.FixedStep > 0 ? frame.FixedStep : frame.Delta;
-                        for (int index = 0; index < frame.FixedSteps; index++)
-                        {
-                            FrameContext context = Context(phase, frameIndex, participant, frame, step, unscaledDelta);
-                            participant.FixedUpdatable!.FixedUpdate(in context);
-                        }
-
-                        break;
-                    }
-                    case FramePhase.Update:
-                    {
-                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
-                            unscaledDelta);
-                        participant.Updatable!.Update(in context);
-                        break;
-                    }
-                    case FramePhase.PostUpdate:
-                    {
-                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
-                            unscaledDelta);
-                        participant.Updatable!.PostUpdate(in context);
-                        break;
-                    }
-                    case FramePhase.PreRender:
-                    {
-                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
-                            unscaledDelta);
-                        participant.Renderable!.PreRender(in context);
-                        break;
-                    }
-                    case FramePhase.Render:
-                    {
-                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
-                            unscaledDelta);
-                        participant.Renderable!.Render(in context);
-                        break;
-                    }
-                    case FramePhase.PostRender:
-                    {
-                        FrameContext context = Context(phase, frameIndex, participant, frame, frame.Delta,
-                            unscaledDelta);
-                        participant.Renderable!.PostRender(in context);
-                        break;
-                    }
-                }
-            }
-            catch (Exception exception)
-            {
-                Failure? failure = _catcher.Report(exception,
-                    $"{phase} of {participant.Quant.GetType().FullName} in {Name}",
-                    sender: this, phase: phase);
-
-                if (RuntimeCatchers.MustStop(CatchLevel.MainLoop, failure)) _control.RequestStop(failure!);
-            }
-
-            detailed?.Write(ProfilerEvent.Now(participant.Marker, ProfilerEventKind.End));
-        }
-    }
-
-    private FrameContext Context(
-        FramePhase phase, ulong frameIndex, Participant participant, ClockFrame frame,
-        double delta, double unscaledDelta
-    )
-    {
-        return new FrameContext(this, phase, frameIndex, participant.Clock, frame.Time, delta, unscaledDelta);
-    }
-
-    private double WaitForNextFrame(double nextFrame, double frameDuration)
-    {
-        while (!IsStopRequested)
-        {
-            double remaining = nextFrame - _source.Now;
-            if (remaining <= 0) break;
-
-            if (_dispatcher.WaitForWork(TimeSpan.FromSeconds(remaining)) && _ownsDispatcher &&
-                _dispatcher.Drain(_catcher, CatchLevel.MainLoop))
-                _control.RequestStop(StopReason.CriticalError);
-        }
-
-        // Behind by more than a frame: do not run the missed frames back to back
-        double now = _source.Now;
-        return nextFrame < now - frameDuration ? now : nextFrame;
-    }
-
+    /// <summary>
+    /// Changes <see cref="State"/>.
+    /// </summary>
+    /// <param name="state">The new state.</param>
     private void SetState(EngineState state)
     {
         Volatile.Write(ref _state, (int)state);

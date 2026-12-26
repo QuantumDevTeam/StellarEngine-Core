@@ -55,8 +55,12 @@ public sealed class EngineStartStage
             // schedule
             foreach (ModuleStartJob job in jobs.Values) system.Scheduler.Schedule(job);
 
-            // wait
-            await Task.WhenAll(jobs.Values.Select(job => job.Ready));
+            // wait. Everyone first: nothing may still be starting when the engine stops because of a failure
+            await Task.WhenAll(jobs.Values.Select(job => job.Ready)).ConfigureAwait(
+                ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+
+            // Then in order: WhenAll throws whichever ended first, perhaps a canceled module instead of the cause
+            foreach (ModuleStartJob job in jobs.Values) await job.Ready;
         }
         finally
         {
@@ -128,6 +132,7 @@ public sealed class EngineStartStage
             MaxFixedSteps = settings.MaxFixedSteps
         });
         context.Loops.PrimaryLoop.MaxFrames = settings.MaxFrames;
+        context.Loops.PrimaryLoop.JobSystem = () => context.Services?.Find<IJobSystem>();
 
         // creating engine is required
         context.Engine ??= new EngineInstance(
