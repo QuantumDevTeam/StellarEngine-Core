@@ -1,5 +1,6 @@
 using Spectre.Console;
 using Spectre.Console.Cli;
+using Stellar.Tools.Addons;
 using Stellar.Tools.Building;
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
@@ -46,7 +47,34 @@ public sealed class DoctorCommand
                 healthy &= Report("Modules are consistent", false, exception.Message);
             }
 
+        healthy &= ReportTools();
+
         return healthy ? 0 : 1;
+    }
+
+    /// <summary>
+    /// The tools of the user are not a part of the installation: one that is gone is told, and does not fail it.
+    /// </summary>
+    private static bool ReportTools()
+    {
+        try
+        {
+            foreach (var tool in ToolRegistry.ForCurrentUser().List())
+                try
+                {
+                    Report($"Tool {tool.Name}", true, tool.ResolveEntry(), true);
+                }
+                catch (ToolException exception)
+                {
+                    Report($"Tool {tool.Name}", false, exception.Message, true);
+                }
+
+            return true;
+        }
+        catch (ToolException exception)
+        {
+            return Report("Tools of the user", false, exception.Message);
+        }
     }
 
     private static bool Report(string check, bool passed, string? details, bool optional = false)

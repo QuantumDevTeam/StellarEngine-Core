@@ -1,11 +1,30 @@
 ﻿using Spectre.Console;
 using Spectre.Console.Cli;
 
+using Stellar.Tools.Addons;
 using Stellar.Tools.Diagnostics;
 using Stellar.Cli.Commands;
 using Stellar.Cli.Commands.Modules;
 using Stellar.Cli.Commands.Project;
 using Stellar.Cli.Commands.Resources;
+
+// What follows -- belongs to the tool. It is cut off here: the parser checks even that part, and fails on '--x=1'
+bool callsTool = args is ["tool" or "tools", ..];
+int separator = callsTool ? Array.IndexOf(args, "--") : -1;
+string[] toolArguments = separator < 0 ? [] : args[(separator + 1)..];
+string[] arguments = separator < 0 ? args : args[..separator];
+
+// Read only when asked for: a broken registry of tools must not stop the other commands
+IReadOnlyList<RegisteredTool> addedTools;
+try
+{
+    addedTools = callsTool ? ToolRegistry.ForCurrentUser().List() : [];
+}
+catch (ToolException exception)
+{
+    AnsiConsole.MarkupLineInterpolated($"[red]{exception.Message}[/]");
+    return 1;
+}
 
 var app = new CommandApp();
 
@@ -117,6 +136,25 @@ app.Configure(config =>
         });
     }).WithAlias("proj");
 
+    config.AddBranch("tool", tool =>
+    {
+        tool.SetDescription("Tools added to stellar; arguments after -- go to the tool");
+
+        tool.AddCommand<AddToolCommand>("add")
+            .WithDescription("Add a tool for the current user: no repository changes");
+
+        tool.AddCommand<ListToolsCommand>("list")
+            .WithDescription("List the added tools");
+
+        tool.AddCommand<RemoveToolCommand>("remove")
+            .WithDescription("Forget a tool. Its files stay");
+
+        foreach (RegisteredTool added in addedTools)
+            tool.AddCommand<RunToolCommand>(added.Name)
+                .WithDescription((added.Describe() ?? added.Source).EscapeMarkup())
+                .WithData(new ToolCall(added, toolArguments));
+    }).WithAlias("tools");
+
     config.AddBranch("resources", resources =>
     {
         resources.SetDescription("Resource pipeline");
@@ -128,7 +166,7 @@ app.Configure(config =>
 
 try
 {
-    return app.Run(args);
+    return app.Run(arguments);
 }
 catch (ToolException exception)
 {

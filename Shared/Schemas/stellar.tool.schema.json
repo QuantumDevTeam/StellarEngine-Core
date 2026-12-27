@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "stellar.tool.schema.json",
+  "title": "Stellar tool descriptor (<Name>.stellar.tool)",
+  "description": "What a tool says about itself to 'stellar tool add'.",
+  "type": "object",
+  "required": ["Name", "Entry"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "Name": {
+      "type": "string",
+      "description": "The name it is called by: stellar tool <Name>",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "not": { "enum": ["add", "list", "remove"] }
+    },
+    "Description": {
+      "type": "string",
+      "description": "What the tool is for, in one sentence"
+    },
+    "Entry": {
+      "type": "string",
+      "description": "What is run, relative to the folder of this file: a project (.csproj), an assembly (.dll) or a program. A library must have one public class that implements Stellar.Tools.Addons.ITool"
+    }
+  },
+  "additionalProperties": false
+}

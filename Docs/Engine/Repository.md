@@ -56,7 +56,8 @@ So a module or a game inside the installation needs nothing, and one elsewhere u
 ```
 ~/.stellar/
 ├── installations.json   orchestra version -> root, one installation per version (stellar install / uninstall)
-└── installations.props  generated from it for Stellar.Sdk: MSBuild cannot read JSON at evaluation time
+├── installations.props  generated from it for Stellar.Sdk: MSBuild cannot read JSON at evaluation time
+└── tools.json           the tools added to stellar, for every installation (stellar tool add / remove)
 ```
 
 What an orchestra holds stays in its own `manifests/`. `stellar install` registers the installation, registering a

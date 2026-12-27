@@ -33,6 +33,7 @@ Studio, and `net9.0` for everything else.
 | `Installation` | `stellar install`: the installation in place |
 | `Build` | The runtime configuration, the launcher |
 | `Resources` | The resource pipeline |
+| `Addons` | The tools a user adds to `stellar`: their registry, the contract `ITool`, running them |
 
 ## The resource pipeline
 
@@ -72,6 +73,58 @@ A compiler is a public class with a default constructor. It is found in:
 
 Later additions win, and anything no compiler claims is packed as is by `RawResourceCompiler`.
 
+## Adding a tool
+
+A tool with a repository of its own becomes a command of `stellar`, without installing it globally:
+
+```powershell
+stellar tool add C:\Work\Demo
+stellar tool demo -- build scene.txt
+```
+
+Everything after `--` goes to the tool as it was typed. Options of `stellar` itself go before it: `--no-build`, and
+`-c Release` for a tool added as a project.
+
+A tool is made in one of two ways:
+
+| | A program | A library |
+|---|---|---|
+| What it is | Any executable, or a .NET project of one | A .NET library with one public `ITool` |
+| What it knows of the engine | Nothing | The package `Stellar.Tools` |
+| How it runs | A process of its own, with the standard streams, the current directory and the exit code of `stellar` | Loaded into `stellar`, in a load context of its own |
+| For | A product that is complete without the engine | What joins such a product to the engine: it gets the installation and the output of the host |
+
+`stellar tool add` takes a program, a `.dll`, a `.csproj`, or a [`.stellar.tool`](../Formats/ToolDescriptor.md) file, or a
+folder with one of the last two. A project is built before each run, in its own folder. A `.dll` is a program when it
+has an entry point (`OutputType` `Exe`), and a library otherwise.
+
+```csharp
+public sealed class DemoTool : ITool
+{
+    public int Run(ToolContext context)
+    {
+        // context.Arguments, context.WorkingDirectory, context.Installation, context.Logger
+        return 0;
+    }
+}
+```
+
+The project of a library sets `EnableDynamicLoading`, so its dependencies lie next to it, and leaves out of its output
+what the host has:
+
+```xml
+<PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+</PropertyGroup>
+<ItemGroup>
+    <PackageReference Include="Stellar.Tools" Version="0.3.5" ExcludeAssets="runtime"/>
+</ItemGroup>
+```
+
+Added tools are written to `~/.stellar/tools.json` (or `$STELLAR_HOME`), as paths only. No repository changes, neither of
+the engine nor of the tool, so git never shows which tools you have.
+
 ## The command line
 
 | Command | Purpose |
@@ -91,3 +144,5 @@ Later additions win, and anything no compiler claims is packed as is by `RawReso
 | `stellar project templates` | List the templates, what `Library::` takes, and the aliases (`project template list` still works) |
 | `stellar project generate-docs <input> <output>` | Generate Markdown documentation |
 | `stellar resources compile [directory]` | Compile the resources of a project |
+| `stellar tool add <path>`, `list`, `remove <name>` | The tools of the user, see [Adding a tool](#adding-a-tool); `--name` gives another name |
+| `stellar tool <name> [--no-build] [-c <configuration>] -- [arguments]` | Run an added tool |
