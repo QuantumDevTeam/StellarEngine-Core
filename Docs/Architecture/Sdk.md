@@ -124,7 +124,9 @@ check of `.stellar.project` against its parsed content waits for the build.
    its level, version and dependencies.
 3. `Dependencies` of the `.stellar.project` of a game, `StellarDependencies` and a `PackageReference` the catalog knows
    become `StellarDependency` items, which are joined with the catalog and become references, by the `Link` of the module or by `StellarPrecompiled`.
-4. A `StellarDependency` the catalog does not know is a build error.
+4. A `StellarDependency` the catalog does not know is a build error, and so is a C++/CLI wrapper that is not built. An
+   IDE that loads the project (`DesignTimeBuild`) gets a warning instead: an error would leave the project without any
+   reference, .NET included.
 5. A module of the installation taken as a package without a package in `packages/` is a build error that says to run
    `stellar modules build --pack`, instead of a failed restore.
 6. A module taken as sources and missing from the solution the IDE builds is a warning that says to run

@@ -39,6 +39,7 @@
         <Error Condition="'$(StellarNativeWrapper)' != 'Cli' and '$(StellarNativeWrapper)' != 'Managed'"
                Text="Unknown StellarNativeWrapper '$(StellarNativeWrapper)': expected Cli or Managed."/>
         <Error Condition="'$(StellarNativeWrapper)' == 'Cli' and !Exists('$(_StellarCliWrapperDir)Stellar.Native.Core.Wrapper.Cli.dll')"
+               ContinueOnError="$(_StellarOnMissingReference)"
                Text="The C++/CLI wrapper is not built: $(_StellarCliWrapperDir). Run scripts/build.ps1 (it needs Visual Studio with C++/CLI support), or build with -p:StellarNativeWrapper=Managed."/>
         <Error Condition="'$(PublishAot)' == 'true' and '$(StellarNativeWrapper)' == 'Cli'"
                Text="Native AOT cannot host the C++/CLI wrapper: use StellarNativeWrapper=Managed."/>

@@ -11,7 +11,8 @@
       4. 'stellar modules build' builds both, with their tests and packages;
       5. 'stellar project new' creates a game that uses a module, built against sources (Debug) and packages (Release);
       6. what must be rejected is: an unknown entry point, an unknown module, an unknown wrapper, a broken level rule,
-         a manifest change that breaks a dependency.
+         a manifest change that breaks a dependency;
+      7. an unknown module and a wrapper that is not built only warn an IDE that loads the project.
 
     Nothing outside the sandbox is changed: it has its own package cache, the registry of the user (~/.stellar) is not written,
     and no links are created (recursive deletion in Windows PowerShell walks through junctions).
@@ -64,6 +65,24 @@ function Get-FailedBuild
     cmd /c "dotnet $( $Arguments -join ' ' ) > `"$log`" 2>&1"
     $failed = $LASTEXITCODE -ne 0
     return @{ Failed = $failed; Text = (Get-Content $log -Raw) }
+}
+
+# Resolves the references of a project as an IDE does when it loads it: the problem must be a warning, and the project
+# must keep its references, .NET included
+function Assert-LoadsInEditor
+{
+    param([string]$Project, [string]$Warning, [string[]]$Arguments)
+
+    $log = Join-Path $root 'editor-load.log'
+    $all = @('msbuild', "`"$Project`"", '-nologo', '-v:minimal', '-t:ResolveAssemblyReferences', '-p:Configuration=Debug',
+             '-p:DesignTimeBuild=true', '-p:SkipCompilerExecution=true', '-p:BuildProjectReferences=false', '-getItem:ReferencePath') + $Arguments
+    cmd /c "dotnet $( $all -join ' ' ) > `"$log`" 2>&1"
+    $loaded = $LASTEXITCODE -eq 0
+    $text = Get-Content $log -Raw
+    if (-not $loaded -or $text -notmatch "warning : $Warning" -or $text -notmatch 'System\.Runtime\.dll')
+    {
+        throw "Expected the project to load in an editor with the warning '$Warning':`n$text"
+    }
 }
 
 # 1. The sources, as a clone would put them
@@ -222,13 +241,14 @@ try
 
         $goodProject = Get-Content $gameProject -Raw
         Set-Content $gameProject $goodProject.Replace('</Project>', '<ItemGroup><StellarDependency Include="Stellar.Nothing"/></ItemGroup></Project>')
+        Assert-LoadsInEditor $gameProject 'Unknown Stellar modules: Stellar\.Nothing' @("-p:StellarNativeWrapper=$variant")
         $result = Get-FailedBuild @('build', "`"$gameProject`"", '-c', 'Debug')
         Set-Content $gameProject $goodProject -NoNewline
         if (-not $result.Failed -or $result.Text -notmatch 'Unknown Stellar modules: Stellar\.Nothing')
         {
             throw "Expected the unknown module error:`n$( $result.Text )"
         }
-        Write-Host '   an unknown module'
+        Write-Host '   an unknown module; an editor still loads the project'
 
         Set-Content $configurationFile $goodConfiguration.Replace('"Stellar.Visual"', '"Stellar.Nothing"') -NoNewline
         $result = Get-FailedBuild @('build', "`"$gameProject`"", '-c', 'Debug')
@@ -245,6 +265,20 @@ try
             throw "Expected the unknown wrapper error:`n$( $result.Text )"
         }
         Write-Host '   an unknown wrapper'
+
+        if ($Wrapper -contains 'Cli')
+        {
+            $built = Join-Path $root 'artifacts/bin/Stellar.Native.Core.Wrapper.Cli/Debug'
+            Rename-Item $built 'Debug.away'
+            Assert-LoadsInEditor $gameProject 'The C\+\+/CLI wrapper is not built' @('-p:StellarNativeWrapper=Cli')
+            $result = Get-FailedBuild @('build', "`"$gameProject`"", '-c', 'Debug', '-p:StellarNativeWrapper=Cli')
+            Rename-Item "$built.away" 'Debug'
+            if (-not $result.Failed -or $result.Text -notmatch 'The C\+\+/CLI wrapper is not built')
+            {
+                throw "Expected the missing wrapper error:`n$( $result.Text )"
+            }
+            Write-Host '   a C++/CLI wrapper that is not built; an editor still loads the project'
+        }
 
         Stellar modules new Managed Stellar.Probe --level CoreModule | Out-Null
         $probe = Join-Path $root 'modules/Stellar.Probe/src/Managed/Stellar.Probe/Stellar.Probe.csproj'
