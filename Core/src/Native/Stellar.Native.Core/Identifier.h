@@ -33,8 +33,8 @@ namespace Stellar::Native::Core
         constexpr Identifier() noexcept = default;
 
         /// @brief Creates an identifier from its bytes.
-        constexpr explicit Identifier(Link<const Bytes> bytes) noexcept :
-            _data(bytes) {}
+        constexpr explicit Identifier(Link<const Bytes> bytes) noexcept
+            : _data(bytes) {}
 
         /// @brief Creates an identifier from its ABI form.
         constexpr explicit Identifier(Link<const StellarUid> uid) noexcept
@@ -73,9 +73,15 @@ namespace Stellar::Native::Core
         /// @brief Computes the hash code.
         [[nodiscard]] uint64_t GetHashCode() const noexcept;
 
-        [[nodiscard]] constexpr bool operator==(Link<const Identifier> other) const noexcept { return _data == other._data; }
+        [[nodiscard]] constexpr bool operator==(Link<const Identifier> other) const noexcept
+        {
+            return _data == other._data;
+        }
 
-        [[nodiscard]] constexpr auto operator<=>(Link<const Identifier> other) const noexcept { return _data <=> other._data; }
+        [[nodiscard]] constexpr auto operator<=>(Link<const Identifier> other) const noexcept
+        {
+            return _data <=> other._data;
+        }
     };
 
     static_assert(sizeof(Identifier) == sizeof(StellarUid), "Identifier must stay layout-compatible with StellarUid");

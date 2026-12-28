@@ -18,5 +18,4 @@ public sealed record OptionInfo(
     Type Type,
     object? Fallback,
     string? Description,
-    IReadOnlyList<OptionInfo> Options
-);
+    IReadOnlyList<OptionInfo> Options);

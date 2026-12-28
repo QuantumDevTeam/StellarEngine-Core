@@ -40,11 +40,15 @@ public sealed class ConfigurationFileAnalyzer
     {
         string path = context.AdditionalFile.Path;
         if (Array.TrueForAll(Extensions, extension => !path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))
+        {
             return;
+        }
 
         SourceText? text = context.AdditionalFile.GetText(context.CancellationToken);
         if (text is null || JsonSyntaxChecker.TryCheck(text.ToString(), out int position, out string message))
+        {
             return;
+        }
 
         var span = new TextSpan(Math.Min(position, Math.Max(0, text.Length - 1)), text.Length == 0 ? 0 : 1);
         var location = Location.Create(path, span, text.Lines.GetLinePositionSpan(span));

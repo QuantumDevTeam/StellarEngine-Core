@@ -33,7 +33,7 @@ public sealed class InstallationRegistryFile
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>Gets or sets the installations, one per orchestra version.</summary>
-    public List<RegisteredInstallation> Installations { get; set; } = new();
+    public List<RegisteredInstallation> Installations { get; set; } = [];
 }
 
 /// <summary>
@@ -76,7 +76,9 @@ public sealed class InstallationRegistry
     public InstallationRegistry(string directory)
     {
         if (string.IsNullOrWhiteSpace(directory))
+        {
             throw new ArgumentException("The registry directory must not be empty", nameof(directory));
+        }
 
         Directory = Path.GetFullPath(directory);
     }
@@ -139,7 +141,9 @@ public sealed class InstallationRegistry
     public void Register(string orchesterVersion, StellarInstallation installation)
     {
         if (string.IsNullOrWhiteSpace(orchesterVersion))
+        {
             throw new ArgumentException("The orchestra version must not be empty", nameof(orchesterVersion));
+        }
 
         InstallationRegistryFile file = Read();
         file.Installations.RemoveAll(entry =>
@@ -157,16 +161,20 @@ public sealed class InstallationRegistry
     public IReadOnlyList<string> Unregister(StellarInstallation installation)
     {
         InstallationRegistryFile file = Read();
-        List<RegisteredInstallation> removed = file.Installations
-            .Where(entry => RootComparer.Equals(Normalize(entry.Root), Normalize(installation.Root)))
-            .ToList();
+        List<RegisteredInstallation> removed =
+        [
+            .. file.Installations
+                .Where(entry => RootComparer.Equals(Normalize(entry.Root), Normalize(installation.Root)))
+        ];
 
         if (removed.Count == 0)
-            return Array.Empty<string>();
+        {
+            return [];
+        }
 
         file.Installations.RemoveAll(removed.Contains);
         Write(file);
-        return removed.Select(entry => entry.OrchesterVersion).ToList();
+        return [.. removed.Select(entry => entry.OrchesterVersion)];
     }
 
     private InstallationRegistryFile Read()
@@ -187,9 +195,12 @@ public sealed class InstallationRegistry
             // Nothing registered: the registry leaves nothing behind, and an empty folder goes with it
             Delete(File);
             Delete(MSBuildFile);
-            if (System.IO.Directory.Exists(Directory) &&
-                !System.IO.Directory.EnumerateFileSystemEntries(Directory).Any())
+            if (System.IO.Directory.Exists(Directory)
+                && !System.IO.Directory.EnumerateFileSystemEntries(Directory).Any())
+            {
                 System.IO.Directory.Delete(Directory);
+            }
+
             return;
         }
 
@@ -229,6 +240,8 @@ public sealed class InstallationRegistry
     private static void Delete(string path)
     {
         if (System.IO.File.Exists(path))
+        {
             System.IO.File.Delete(path);
+        }
     }
 }

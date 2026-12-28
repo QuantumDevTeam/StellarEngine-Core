@@ -17,9 +17,13 @@ public sealed class MainThreadSynchronizationContext(MainThreadDispatcher dispat
     public override void Send(SendOrPostCallback callback, object? state)
     {
         if (dispatcher.IsMainThread)
+        {
             callback(state);
+        }
         else
+        {
             dispatcher.InvokeAsync(() => callback(state)).GetAwaiter().GetResult();
+        }
     }
 
     /// <inheritdoc/>

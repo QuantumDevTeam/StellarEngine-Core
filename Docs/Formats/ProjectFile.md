@@ -9,6 +9,7 @@ The configuration of a project, named `{Project}.stellar.project`. The JSON sche
 {
   "Project": {
     "StellarEntryPoint": "default",
+    "Dependencies": ["Stellar.FileSystem", "Stellar.LoggingSystem"],
     "Assets": {
       "Include": ["Assets/**"],
       "Exclude": ["**/*.tmp"],
@@ -37,6 +38,7 @@ and `.idea` are never searched.
 | Field | Meaning |
 |---|---|
 | `StellarEntryPoint` | A full type name, or `default` for `{AssemblyName}.EntryPoint` |
+| `Dependencies` | The modules a game depends on, see [below](#dependencies) |
 | `Assets.Include` | Files copied to the output as they are |
 | `Assets.Embedded` | Files embedded into the assembly. They win over `Include` |
 | `Assets.Exclude` | Files removed from both lists |
@@ -44,6 +46,19 @@ and `.idea` are never searched.
 | `Resources.Compilers` | Assemblies with additional resource compilers |
 | `Localizations.IndexFiles` | Index files. The culture is the file name before `.stellar.loc.index` |
 | `Runtime` | The settings of the runtime ([Runtime](../Architecture/Runtime.md#settings)), and free-form values for modules. They reach `RuntimeConfiguration.Settings`: strings as they are, other values as JSON text |
+
+## Dependencies
+
+A project names the modules it depends on in the array `Dependencies` of its Stellar file: a game here, a module in its
+[`.stellar.module`](ModuleDescriptor.md). `Stellar.Kernel`, `Stellar.Core` and `Stellar.Runtime` are implicit. No command
+is needed after a change; an IDE that does not notice it has to reload the project.
+
+The SDK finds the array in the text when the project is evaluated, so restore and the IDE see the references, and checks
+it against the parsed file when the project is built (STLRB007). The dependencies of a module in this file are an error
+(STLRB008).
+
+The ways to name a module in the project file still work, and add to this list: see
+[the properties of the SDK](../Reference/Sdk.Properties.md#modules-and-references).
 
 ## The runtime configuration
 

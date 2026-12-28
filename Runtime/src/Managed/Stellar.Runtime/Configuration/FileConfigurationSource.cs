@@ -14,11 +14,13 @@ public sealed class FileConfigurationSource
     /// <inheritdoc/>
     public RuntimeConfiguration Read(string assemblyPath, string name)
     {
-        var path = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!, name);
+        string path = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!, name);
 
         if (!File.Exists(path))
+        {
             throw new RuntimeConfigurationException(
                 $"The runtime configuration of {Path.GetFileName(assemblyPath)} is missing: {path}");
+        }
 
         try
         {

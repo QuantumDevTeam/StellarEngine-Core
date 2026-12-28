@@ -118,8 +118,10 @@ public sealed class RunToolCommand
         var call = (ToolCall)context.Data!;
 
         if (settings.Misplaced.Length != 0)
+        {
             throw new ToolException(
                 $"Arguments of the tool go after --: stellar tool {call.Tool.Name} -- {string.Join(" ", settings.Misplaced)}");
+        }
 
         return ToolLauncher.Run(call.Tool, call.Arguments, Environment.CurrentDirectory,
             new ToolRunOptions(settings.Configuration, settings.NoBuild), ConsoleToolLogger.Instance);

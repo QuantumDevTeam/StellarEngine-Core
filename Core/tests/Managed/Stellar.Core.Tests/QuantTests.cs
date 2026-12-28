@@ -1,11 +1,9 @@
 using Stellar.Core.Global;
 using Stellar.Core.Data.Context;
-using Stellar.Core.Data.Registry;
 using Stellar.Core.Quantization;
 using Stellar.Core.Services;
 using Stellar.Kernel;
 using Stellar.Kernel.Data.Context;
-using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Services;
 
 namespace Stellar.Core.Tests;
@@ -145,7 +143,7 @@ public class ContextTests
     public void TypedContext_ExposesDataByReference()
     {
         var payload = new Payload { Value = 1 };
-        var context = new Context<Payload>(null, in payload);
+        Context<Payload> context = new(null, in payload);
 
         payload.Value = 2;
 
@@ -176,7 +174,7 @@ public class ServiceCatalogTests
     [Fact]
     public void Get_FailsForUnpublishedService()
     {
-        var action = () => ((IServiceCatalog)new ServiceCatalog()).Get<IService>();
+        Func<IService> action = () => ((IServiceCatalog)new ServiceCatalog()).Get<IService>();
 
         action.Should().Throw<InvalidOperationException>().WithMessage("*IService*");
     }

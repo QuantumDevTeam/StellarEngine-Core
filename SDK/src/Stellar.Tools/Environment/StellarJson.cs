@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Tools.Environment;
@@ -29,7 +31,9 @@ public static class StellarJson
         where T : class
     {
         if (!File.Exists(path))
+        {
             throw new ToolException($"File not found: {path}");
+        }
 
         try
         {
@@ -76,11 +80,15 @@ public static class FileWriter
     public static bool WriteAllText(string path, string content)
     {
         if (File.Exists(path) && string.Equals(File.ReadAllText(path), content, StringComparison.Ordinal))
+        {
             return false;
+        }
 
-        var directory = Path.GetDirectoryName(path);
+        string? directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         File.WriteAllText(path, content);
         return true;

@@ -48,7 +48,9 @@ internal static class MinimalJson
             }
 
             if (json[i] == '"')
+            {
                 return i;
+            }
         }
 
         return -1;
@@ -70,12 +72,17 @@ internal static class MinimalJson
             {
                 depth--;
                 if (depth == 0)
+                {
                     return i;
+                }
             }
             else if (c == '"')
             {
                 i = FindStringEnd(json, i + 1);
-                if (i < 0) return -1;
+                if (i < 0)
+                {
+                    return -1;
+                }
             }
         }
 
@@ -85,16 +92,28 @@ internal static class MinimalJson
     public static string? GetString(string json, string key)
     {
         int keyIndex = json.IndexOf($"\"{key}\"", StringComparison.Ordinal);
-        if (keyIndex < 0) return null;
+        if (keyIndex < 0)
+        {
+            return null;
+        }
 
         int colonIndex = json.IndexOf(':', keyIndex);
-        if (colonIndex < 0) return null;
+        if (colonIndex < 0)
+        {
+            return null;
+        }
 
         int startQuote = json.IndexOf('"', colonIndex + 1);
-        if (startQuote < 0) return null;
+        if (startQuote < 0)
+        {
+            return null;
+        }
 
         int endQuote = FindStringEnd(json, startQuote + 1);
-        if (endQuote < 0) return null;
+        if (endQuote < 0)
+        {
+            return null;
+        }
 
         return json.Substring(startQuote + 1, endQuote - startQuote - 1);
     }
@@ -102,16 +121,28 @@ internal static class MinimalJson
     public static string? GetNestedString(string json, string parentKey, string childKey)
     {
         int parentIndex = json.IndexOf($"\"{parentKey}\"", StringComparison.Ordinal);
-        if (parentIndex < 0) return null;
+        if (parentIndex < 0)
+        {
+            return null;
+        }
 
         int colonIndex = json.IndexOf(':', parentIndex);
-        if (colonIndex < 0) return null;
+        if (colonIndex < 0)
+        {
+            return null;
+        }
 
         int objStart = json.IndexOf('{', colonIndex);
-        if (objStart < 0) return null;
+        if (objStart < 0)
+        {
+            return null;
+        }
 
         int objEnd = FindMatchingBrace(json, objStart);
-        if (objEnd < 0) return null;
+        if (objEnd < 0)
+        {
+            return null;
+        }
 
         // from here on only the inside of Project { ... } is looked at
         string span = json.Substring(objStart, objEnd - objStart + 1);
@@ -125,7 +156,9 @@ internal static class StellarProjectConfigReader
     public static ConfigReadResult TryRead(string json)
     {
         if (string.IsNullOrWhiteSpace(json))
+        {
             return ConfigReadResult.Failure("Config file is empty.");
+        }
 
         try
         {

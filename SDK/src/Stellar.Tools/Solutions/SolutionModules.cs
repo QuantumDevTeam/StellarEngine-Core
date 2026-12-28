@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Stellar.Kernel.Configuration.Manifest;
+
 using Stellar.Kernel.Modules;
 using Stellar.Tools.Diagnostics;
 using Stellar.Tools.Environment;
@@ -56,23 +56,27 @@ public static class SolutionModules
     public static IReadOnlyList<ResolvedModule> Resolve(
         StellarSolution solution, IReadOnlyCollection<ResolvedModule> installationModules)
     {
-        var errors = new List<string>();
-        var files = new List<string>(ModuleDiscovery.Discover([solution.Directory], SearchDepth));
+        List<string> errors = [];
+        List<string> files = [.. ModuleDiscovery.Discover([solution.Directory], SearchDepth)];
 
-        foreach (var entry in solution.File.Modules.Where(entry => !string.IsNullOrWhiteSpace(entry)))
+        foreach (string entry in solution.File.Modules.Where(entry => !string.IsNullOrWhiteSpace(entry)))
         {
-            var directory = Path.GetFullPath(Path.Combine(solution.Directory, entry));
-            var file = ModuleDescriptorFile.Find(directory);
+            string directory = Path.GetFullPath(Path.Combine(solution.Directory, entry));
+            string? file = ModuleDescriptorFile.Find(directory);
 
             if (file is null)
+            {
                 errors.Add($"{StellarSolution.Extension}: {entry} has no module descriptor ({directory})");
+            }
             else if (!files.Contains(file, StringComparer.OrdinalIgnoreCase))
+            {
                 files.Add(file);
+            }
         }
 
-        var modules = new List<ResolvedModule>();
+        List<ResolvedModule> modules = [];
 
-        foreach (var file in files)
+        foreach (string file in files)
         {
             ModuleDescriptor descriptor;
             try
@@ -85,12 +89,13 @@ public static class SolutionModules
                 continue;
             }
 
-            var directory = Path.GetDirectoryName(file)!;
+            string directory = Path.GetDirectoryName(file)!;
 
             if (descriptor.Level != ModuleLevel.EndPoint)
             {
-                errors.Add($"{descriptor.Id}: a module of a solution is a custom module, level {ModuleLevel.EndPoint}, " +
-                           $"not {descriptor.Level} ({file})");
+                errors.Add(
+                    $"{descriptor.Id}: a module of a solution is a custom module, level {ModuleLevel.EndPoint}, "
+                    + $"not {descriptor.Level} ({file})");
                 continue;
             }
 
@@ -98,30 +103,40 @@ public static class SolutionModules
             ModuleResolver.ApplyConventions(descriptor, directory);
 
             // The core is implicit, as for the modules of the installation
-            descriptor.Dependencies = descriptor.Dependencies
-                .Where(dependency => !ModuleResolver.CoreModules.Contains(dependency)).ToArray();
+            descriptor.Dependencies =
+            [
+                .. descriptor.Dependencies
+                    .Where(dependency => !ModuleResolver.CoreModules.Contains(dependency))
+            ];
 
             var module = new ResolvedModule(descriptor, directory, ModuleSource.Solution, ModuleLink.Sources);
 
             if (module.ProjectPath is not { } project)
+            {
                 errors.Add($"{descriptor.Id}: no managed project found in {directory}");
+            }
             else if (!File.Exists(project))
+            {
                 errors.Add($"{descriptor.Id}: the project {project} does not exist");
+            }
 
             modules.Add(module);
         }
 
         if (errors.Count == 0)
         {
-            var graph = ModuleGraph.Analyze(installationModules.Concat(modules).Select(module => module.Descriptor));
+            ModuleGraphResult graph =
+                ModuleGraph.Analyze(installationModules.Concat(modules).Select(module => module.Descriptor));
             errors.AddRange(graph.Errors);
         }
 
         if (errors.Count != 0)
+        {
             throw new ToolException(
                 $"The modules of {solution.Name} are inconsistent:\n  {string.Join("\n  ", errors)}");
+        }
 
-        return modules.OrderBy(module => module.Id, StringComparer.Ordinal).ToList();
+        return [.. modules.OrderBy(module => module.Id, StringComparer.Ordinal)];
     }
 
     /// <summary>
@@ -135,8 +150,8 @@ public static class SolutionModules
     public static IReadOnlyList<ResolvedModule> Sync(
         StellarSolution solution, StellarInstallation installation, IToolLogger logger)
     {
-        var modules = Resolve(solution, ModuleSynchronizer.Load(installation).LoadOrder);
-        var path = CatalogPath(solution.Directory);
+        IReadOnlyList<ResolvedModule> modules = Resolve(solution, ModuleSynchronizer.Load(installation).LoadOrder);
+        string path = CatalogPath(solution.Directory);
 
         if (modules.Count == 0)
         {
@@ -149,11 +164,16 @@ public static class SolutionModules
             return modules;
         }
 
-        var text = ModuleCatalogGenerator.Render(modules, "'stellar solution sync' from the module descriptors of the solution");
+        string text = ModuleCatalogGenerator.Render(modules,
+            "'stellar solution sync' from the module descriptors of the solution");
         if (FileWriter.WriteAllText(path, text))
+        {
             logger.Info($"Module catalog of the solution updated: {modules.Count} module(s), {path}");
+        }
         else
+        {
             logger.Verbose("Module catalog of the solution is up to date");
+        }
 
         return modules;
     }

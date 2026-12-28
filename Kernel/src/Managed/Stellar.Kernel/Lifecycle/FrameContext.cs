@@ -21,8 +21,7 @@ public readonly ref struct FrameContext(
     IClock clock,
     double time,
     double deltaTime,
-    double unscaledDeltaTime
-) : IFrameContext
+    double unscaledDeltaTime) : IFrameContext
 {
     /// <inheritdoc/>
     public IQuantumObject? Sender => Loop;

@@ -18,7 +18,8 @@ StellarResult STELLAR_CALL stellar_identifier_create(Ptr<StellarUid> identifier)
     });
 }
 
-StellarResult STELLAR_CALL stellar_identifier_parse(StellarStringView text, Ptr<StellarUid> identifier, Ptr<int32_t> parsed)
+StellarResult STELLAR_CALL stellar_identifier_parse(StellarStringView text, Ptr<StellarUid> identifier,
+                                                    Ptr<int32_t> parsed)
 {
     STELLAR_REQUIRE(identifier && parsed)
 
@@ -29,7 +30,8 @@ StellarResult STELLAR_CALL stellar_identifier_parse(StellarStringView text, Ptr<
     return Interop::Answer(parsed, result.has_value());
 }
 
-StellarResult STELLAR_CALL stellar_identifier_format(Ptr<const StellarUid> identifier, Ptr<char> buffer, size_t capacity, Ptr<size_t> required)
+StellarResult STELLAR_CALL stellar_identifier_format(Ptr<const StellarUid> identifier, Ptr<char> buffer,
+                                                     size_t capacity, Ptr<size_t> required)
 {
     STELLAR_REQUIRE(identifier)
 

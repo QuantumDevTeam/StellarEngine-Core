@@ -21,8 +21,7 @@ public sealed record ModuleResolution(
     IReadOnlyList<ResolvedModule> Modules,
     IReadOnlyList<string> Disabled,
     IReadOnlyList<string> Errors,
-    IReadOnlyList<string> Warnings
-)
+    IReadOnlyList<string> Warnings)
 {
     /// <summary>Gets a value indicating whether the set can be used.</summary>
     public bool IsValid => Errors.Count == 0;
@@ -38,7 +37,7 @@ public static class ModuleResolver
     /// <summary>
     /// The modules of the core. They are not modules of an installation and cannot be declared as such.
     /// </summary>
-    public static readonly string[] CoreModules = { "Stellar.Kernel", "Stellar.Core" };
+    public static readonly string[] CoreModules = ["Stellar.Kernel", "Stellar.Core"];
 
     /// <summary>
     /// Resolves the modules of an installation.
@@ -48,23 +47,33 @@ public static class ModuleResolver
     /// <returns>The modules and the problems.</returns>
     public static ModuleResolution Resolve(StellarInstallation installation, EngineManifest manifest)
     {
-        List<string> errors = new();
-        List<string> warnings = new();
+        List<string> errors = [];
+        List<string> warnings = [];
         Dictionary<string, (ModuleDescriptor Descriptor, string Directory, ModuleSource Source)> found =
             new(StringComparer
                 .Ordinal);
 
         foreach (string file in ModuleDiscovery.Discover(installation, manifest.Discovery))
+        {
             TryAdd(file, ModuleSource.Discovered);
+        }
 
         Dictionary<string, ModuleOverride> overrides = new(StringComparer.Ordinal);
         foreach (ModuleOverride entry in manifest.Modules)
+        {
             if (string.IsNullOrWhiteSpace(entry.Id))
+            {
                 errors.Add("A module entry of the manifest has no Id");
+            }
             else if (overrides.ContainsKey(entry.Id))
+            {
                 errors.Add($"The manifest has two entries for {entry.Id}");
+            }
             else
+            {
                 overrides.Add(entry.Id, entry);
+            }
+        }
 
         HashSet<string> gone = new(StringComparer.Ordinal);
 
@@ -78,8 +87,8 @@ public static class ModuleResolver
             {
                 gone.Add(entry.Id);
                 warnings.Add(
-                    $"{entry.Id}: the manifest points at {directory}, which does not exist any more: the module is left out. " +
-                    $"'stellar modules reset {entry.Id}' removes it from the manifest");
+                    $"{entry.Id}: the manifest points at {directory}, which does not exist any more: the module is left out. "
+                    + $"'stellar modules reset {entry.Id}' removes it from the manifest");
                 continue;
             }
 
@@ -94,8 +103,8 @@ public static class ModuleResolver
             TryAdd(file, ModuleSource.External);
         }
 
-        List<ResolvedModule> modules = new();
-        List<string> disabled = new();
+        List<ResolvedModule> modules = [];
+        List<string> disabled = [];
 
         foreach (string id in found.Keys.Union(overrides.Keys).OrderBy(id => id, StringComparer.Ordinal))
         {
@@ -134,27 +143,40 @@ public static class ModuleResolver
                 modules.Add(new ResolvedModule(descriptor, null, ModuleSource.Package, ModuleLink.Package));
 
                 if (entry.Link == ModuleLink.Sources)
+                {
                     warnings.Add(
                         $"{id}: Link is Sources, but the module has no sources here; it is taken as a package");
+                }
             }
         }
 
         foreach (ResolvedModule module in modules)
         {
             foreach (string dependency in module.Descriptor.Dependencies.Where(disabled.Contains))
+            {
                 errors.Add($"{module.Id} depends on {dependency}, which the manifest turned off");
+            }
 
             foreach (string dependency in module.Descriptor.Dependencies.Where(CoreModules.Contains))
+            {
                 warnings.Add($"{module.Id}: {dependency} is implicit, it need not be listed in Dependencies");
+            }
 
-            module.Descriptor.Dependencies = module.Descriptor.Dependencies
-                .Where(dependency => !CoreModules.Contains(dependency)).ToArray();
+            module.Descriptor.Dependencies =
+            [
+                .. module.Descriptor.Dependencies
+                    .Where(dependency => !CoreModules.Contains(dependency))
+            ];
 
             if (module.Directory is not null && module.ProjectPath is null && module.NativeProjectPaths.Length == 0)
+            {
                 warnings.Add($"{module.Id}: no managed and no native project found in {module.Directory}");
+            }
 
             if (module.ProjectPath is { } project && !File.Exists(project))
+            {
                 errors.Add($"{module.Id}: the project {project} does not exist");
+            }
         }
 
         return new ModuleResolution(modules, disabled, errors, warnings);
@@ -187,7 +209,9 @@ public static class ModuleResolver
     private static ModuleDescriptor Apply(ModuleDescriptor descriptor, ModuleOverride? entry)
     {
         if (entry is null)
+        {
             return descriptor;
+        }
 
         descriptor.Version = entry.Version ?? descriptor.Version;
         descriptor.Level = entry.Level ?? descriptor.Level;
@@ -195,6 +219,7 @@ public static class ModuleResolver
         descriptor.Project = entry.Project ?? descriptor.Project;
         descriptor.NativeProjects = entry.NativeProjects ?? descriptor.NativeProjects;
         descriptor.Dependencies = entry.Dependencies ?? descriptor.Dependencies;
+        descriptor.After = entry.After ?? descriptor.After;
         return descriptor;
     }
 
@@ -218,7 +243,8 @@ public static class ModuleResolver
             NativeProjects = source.NativeProjects,
             TestProjects = source.TestProjects,
             Repository = source.Repository,
-            Dependencies = source.Dependencies ?? Array.Empty<string>()
+            Dependencies = source.Dependencies,
+            After = source.After
         };
     }
 }

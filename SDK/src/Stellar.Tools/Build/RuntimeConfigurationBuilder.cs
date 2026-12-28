@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+
 using Newtonsoft.Json.Linq;
+
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Configuration.Project.Assets;
@@ -38,7 +40,7 @@ public sealed class RuntimeConfigurationInput
     /// <summary>
     /// Gets the modules the application loads, in load order (<see cref="RuntimeModulePlanner"/>).
     /// </summary>
-    public IReadOnlyList<RuntimeModuleData> Modules { get; init; } = Array.Empty<RuntimeModuleData>();
+    public IReadOnlyList<RuntimeModuleData> Modules { get; init; } = [];
 }
 
 /// <summary>
@@ -69,12 +71,14 @@ public static class RuntimeConfigurationBuilder
 
     private static Dictionary<string, string> BuildSettings(StellarProject project)
     {
-        var settings = new Dictionary<string, string>();
+        Dictionary<string, string> settings = new();
 
-        foreach (var pair in project.File.Runtime ?? new Dictionary<string, JToken>())
+        foreach (KeyValuePair<string, JToken> pair in project.File.Runtime ?? new Dictionary<string, JToken>())
+        {
             settings[pair.Key] = pair.Value.Type == JTokenType.String
                 ? pair.Value.Value<string>()!
                 : pair.Value.ToString(Newtonsoft.Json.Formatting.None);
+        }
 
         return settings;
     }
@@ -89,7 +93,7 @@ public static class RuntimeConfigurationBuilder
     public static RuntimeConfiguration Build(
         StellarProject project, ResolvedProjectFiles files, RuntimeConfigurationInput input)
     {
-        var embeddedName = input.EmbeddedName ?? (path => EmbeddedNameFor(project.Name, path));
+        Func<string, string> embeddedName = input.EmbeddedName ?? (path => EmbeddedNameFor(project.Name, path));
 
         return new RuntimeConfiguration
         {
@@ -105,31 +109,38 @@ public static class RuntimeConfigurationBuilder
             [
                 new AssetsComponent
                 {
-                    ExternalAssets = files.ExternalAssets
-                        .Select(file => new AssetData { Path = file.RelativePath, OriginalPath = file.RelativePath })
-                        .ToArray(),
-                    EmbeddedAssets = files.EmbeddedAssets
-                        .Select(file => new AssetData
-                        {
-                            Path = embeddedName(file.RelativePath),
-                            OriginalPath = file.RelativePath
-                        })
-                        .ToArray()
+                    ExternalAssets =
+                    [
+                        .. files.ExternalAssets
+                            .Select(file => new AssetData
+                                { Path = file.RelativePath, OriginalPath = file.RelativePath })
+                    ],
+                    EmbeddedAssets =
+                    [
+                        .. files.EmbeddedAssets
+                            .Select(file => new AssetData
+                            {
+                                Path = embeddedName(file.RelativePath),
+                                OriginalPath = file.RelativePath
+                            })
+                    ]
                 },
                 new LocalizationComponent
                 {
                     DefaultCulture = files.DefaultCulture ?? "en",
-                    SupportedCultures = files.SupportedCultures.ToArray(),
-                    LocalizationIndexFiles = files.LocalizationFiles
-                        .Select(localization => new LocalizationIndexData
-                        {
-                            Path = localization.File.RelativePath,
-                            OriginalPath = localization.File.RelativePath,
-                            Culture = localization.Culture
-                        })
-                        .ToArray()
+                    SupportedCultures = [.. files.SupportedCultures],
+                    LocalizationIndexFiles =
+                    [
+                        .. files.LocalizationFiles
+                            .Select(localization => new LocalizationIndexData
+                            {
+                                Path = localization.File.RelativePath,
+                                OriginalPath = localization.File.RelativePath,
+                                Culture = localization.Culture
+                            })
+                    ]
                 },
-                new ModulesComponent { Modules = input.Modules.ToArray() }
+                new ModulesComponent { Modules = [.. input.Modules] }
             ]
         };
     }

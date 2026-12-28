@@ -39,15 +39,19 @@ public static class EngineInstaller
     public static void Install(StellarInstallation installation, IToolLogger logger, InstallationRegistry? registry)
     {
         if (!installation.HasCoreSources)
+        {
             throw new ToolException(
                 $"{installation.Root} is not a checkout of StellarEngine-Core: the root of an installation is the core itself");
+        }
 
         foreach (string directory in new[]
                  {
                      installation.Modules, installation.Packages, installation.Manifests, installation.Config,
                      installation.Tools, installation.ResourceCompilers, installation.Projects
                  })
+        {
             Directory.CreateDirectory(directory);
+        }
 
         // Isolation of modules/ and projects/ from the build files of the core, and the customization points
         new TemplateRenderer(logger).Render(

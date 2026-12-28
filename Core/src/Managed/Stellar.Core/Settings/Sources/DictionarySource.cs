@@ -19,11 +19,17 @@ public sealed class DictionarySource
     /// </summary>
     public DictionarySource(IReadOnlyDictionary<string, string> values)
     {
-        if (values is null) throw new ArgumentNullException(nameof(values));
+        if (values is null)
+        {
+            throw new ArgumentNullException(nameof(values));
+        }
 
         // Names do not tell case apart, whatever made the dictionary
         _values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (KeyValuePair<string, string> pair in values) _values[pair.Key] = pair.Value;
+        foreach (KeyValuePair<string, string> pair in values)
+        {
+            _values[pair.Key] = pair.Value;
+        }
     }
 
     /// <inheritdoc />
@@ -41,12 +47,20 @@ public sealed class DictionarySource
         Dictionary<string, string>? spelled = null;
         foreach (KeyValuePair<string, string> pair in _values)
         {
-            if (!pair.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!pair.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             spelled ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             spelled[pair.Key.Substring(prefix.Length)] = pair.Value;
         }
 
-        if (spelled is null) return nested;
+        if (spelled is null)
+        {
+            return nested;
+        }
+
         var keys = new DictionarySource(spelled);
         return nested is null ? keys : new LayeredSource([nested, keys]);
     }

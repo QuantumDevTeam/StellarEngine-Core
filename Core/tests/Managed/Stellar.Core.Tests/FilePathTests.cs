@@ -38,7 +38,7 @@ public class FilePathTests
     [InlineData("assets://a\u0001b")]
     public void TryParse_RefusesWhatIsNotAPath(string? text)
     {
-        FilePath.TryParse(text, out var path).Should().BeFalse();
+        FilePath.TryParse(text, out FilePath path).Should().BeFalse();
         path.IsEmpty.Should().BeTrue();
     }
 

@@ -1,3 +1,6 @@
+using System.Reflection;
+
+using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Modules;
 using Stellar.Runtime.Failures;
@@ -26,9 +29,9 @@ public sealed class ModuleLoadStage
     /// <inheritdoc/>
     public ValueTask StartAsync(RuntimeContext context)
     {
-        var plan = context.Plan ??
-                   throw new InvalidOperationException("The modules are loaded after the configuration");
-        var configuration = context.Configuration!;
+        ModulePlan plan = context.Plan
+                          ?? throw new InvalidOperationException("The modules are loaded after the configuration");
+        RuntimeConfiguration configuration = context.Configuration!;
 
         var contexts = new ModuleContexts(new ApplicationAssemblyResolver(context.Launch.ApplicationPath),
             context.Settings.CollectibleModules, context.PlacementPolicy);
@@ -42,39 +45,47 @@ public sealed class ModuleLoadStage
             Version = configuration.Version,
             Level = ModuleLevel.EndPoint,
             Assembly = context.Launch.ApplicationName,
-            Dependencies = plan.Modules.Select(module => module.Id).ToArray()
+            Dependencies = [.. plan.Modules.Select(module => module.Id)]
         };
 
-        foreach (var module in plan.Modules) contexts.Register(module);
+        foreach (RuntimeModuleData module in plan.Modules)
+        {
+            contexts.Register(module);
+        }
+
         contexts.Register(application);
 
-        var missing = new List<string>();
+        List<string> missing = [];
 
-        foreach (var module in plan.Modules)
+        foreach (RuntimeModuleData module in plan.Modules)
         {
-            if (!ModuleContexts.IsLoadedInDefault(module.AssemblyName) &&
-                contexts.Resolver.ResolveAssembly(new System.Reflection.AssemblyName(module.AssemblyName)) is null)
+            if (!ModuleContexts.IsLoadedInDefault(module.AssemblyName)
+                && contexts.Resolver.ResolveAssembly(new AssemblyName(module.AssemblyName)) is null)
             {
                 missing.Add(module.Id);
                 continue;
             }
 
-            var assembly = contexts.Load(module);
+            Assembly assembly = contexts.Load(module);
             context.Modules.Add(new LoadedModule(module, assembly, EntryPointLocator.Find(assembly)));
         }
 
         if (missing.Count > 0)
+        {
             throw new ModuleLoadException(
                 $"Modules missing from {contexts.Resolver.Directory}: {string.Join(", ", missing)}");
+        }
 
-        var applicationAssembly = contexts.Load(application);
-        var entryPoint = EntryPointLocator.Find(applicationAssembly, configuration.EntryPoint)
-                         ?? throw new ModuleLoadException($"The application {application.Id} has no entry point");
+        Assembly applicationAssembly = contexts.Load(application);
+        Type entryPoint = EntryPointLocator.Find(applicationAssembly, configuration.EntryPoint)
+                          ?? throw new ModuleLoadException($"The application {application.Id} has no entry point");
 
         context.Application = new LoadedModule(application, applicationAssembly, entryPoint, true);
 
-        foreach (var module in context.Modules.Append(context.Application))
+        foreach (LoadedModule module in context.Modules.Append(context.Application))
+        {
             context.Log.Step($"Loaded {module} into {module.LoadContext?.Name}");
+        }
 
         return ValueTask.CompletedTask;
     }

@@ -1,4 +1,5 @@
 using System.Numerics;
+
 using Stellar.Kernel.Interop;
 
 namespace Stellar.Core.Native;
@@ -21,16 +22,22 @@ public sealed unsafe class NativeAllocator
     /// Makes an allocator of its own.
     /// </summary>
     public NativeAllocator()
-        : this(MemoryFunctions.Api->Create(), adopt: true)
+        : this(MemoryFunctions.Api->Create(), true)
     {
     }
 
     internal NativeAllocator(nint handle, bool adopt)
     {
-        if (handle == 0) throw new OutOfMemoryException("The native core could not make an allocator");
+        if (handle == 0)
+        {
+            throw new OutOfMemoryException("The native core could not make an allocator");
+        }
 
         _handle = handle;
-        if (!adopt) MemoryFunctions.Api->Acquire(handle);
+        if (!adopt)
+        {
+            MemoryFunctions.Api->Acquire(handle);
+        }
     }
 
     /// <summary>
@@ -76,7 +83,7 @@ public sealed unsafe class NativeAllocator
     public nint Allocate(nuint size, nuint alignment)
     {
         CheckAlignment(alignment);
-        var memory = MemoryFunctions.Api->Allocate(_handle, size, alignment);
+        IntPtr memory = MemoryFunctions.Api->Allocate(_handle, size, alignment);
         return memory != 0 || size == 0 ? memory : throw new OutOfMemoryException($"No native block of {size} bytes");
     }
 
@@ -92,8 +99,10 @@ public sealed unsafe class NativeAllocator
     public nint Reallocate(nint memory, nuint oldSize, nuint newSize, nuint alignment)
     {
         CheckAlignment(alignment);
-        var moved = MemoryFunctions.Api->Reallocate(_handle, memory, oldSize, newSize, alignment);
-        return moved != 0 || newSize == 0 ? moved : throw new OutOfMemoryException($"No native block of {newSize} bytes");
+        IntPtr moved = MemoryFunctions.Api->Reallocate(_handle, memory, oldSize, newSize, alignment);
+        return moved != 0 || newSize == 0
+            ? moved
+            : throw new OutOfMemoryException($"No native block of {newSize} bytes");
     }
 
     /// <summary>
@@ -109,13 +118,15 @@ public sealed unsafe class NativeAllocator
     /// <inheritdoc/>
     public override string ToString()
     {
-        var stats = Stats;
+        NativeMemoryStats stats = Stats;
         return $"Native allocator ({stats.AllocatedBytes} bytes in {stats.LiveAllocations} blocks)";
     }
 
     private static void CheckAlignment(nuint alignment)
     {
         if (!BitOperations.IsPow2(alignment))
+        {
             throw new ArgumentException($"An alignment is a power of two, not {alignment}", nameof(alignment));
+        }
     }
 }

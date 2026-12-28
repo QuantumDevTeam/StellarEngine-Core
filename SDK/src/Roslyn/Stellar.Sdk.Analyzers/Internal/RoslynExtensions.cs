@@ -1,6 +1,7 @@
 // ReSharper disable ConvertToExtensionBlock
 
 using System.Linq;
+
 using Microsoft.CodeAnalysis;
 
 namespace Stellar.Sdk.Analyzers.Internal;
@@ -13,11 +14,14 @@ internal static class RoslynExtensions
     /// </summary>
     public static bool InheritsFrom(this INamedTypeSymbol type, INamedTypeSymbol baseType)
     {
-        var current = type.BaseType;
+        INamedTypeSymbol? current = type.BaseType;
         while (current is not null)
         {
             if (SymbolEqualityComparer.Default.Equals(current, baseType))
+            {
                 return true;
+            }
+
             current = current.BaseType;
         }
 

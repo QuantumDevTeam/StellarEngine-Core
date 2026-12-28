@@ -12,6 +12,7 @@
           Metadata    what the assembly says about itself
           Validation  mistakes worth stopping the build for
           Pipeline    the engine build steps
+          Addons      the tools of the user, called by the build
     -->
     <Import Project="Stellar.Sdk.Catalog.targets"/>
     <Import Project="Stellar.Sdk.Module.targets"/>
@@ -25,6 +26,7 @@
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk"/>
 
     <Import Project="Stellar.Sdk.Pipeline.targets"/>
+    <Import Project="Stellar.Sdk.Addons.targets"/>
 
     <!-- The build steps of the installation, after everything else -->
     <PropertyGroup Condition="'$(StellarImportCustomizations)' != 'false'">

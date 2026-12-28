@@ -1,5 +1,7 @@
 using System.ComponentModel;
+
 using Spectre.Console.Cli;
+
 using Stellar.Tools.Environment;
 using Stellar.Tools.Projects;
 using Stellar.Tools.Resources;
@@ -24,15 +26,19 @@ public sealed class CompileResourcesCommand
     public override int Execute(CommandContext context, CompileResourcesSettings settings)
     {
         var project = StellarProject.Find(settings.Directory ?? Environment.CurrentDirectory);
-        var output = settings.Output ?? Path.Combine(project.Directory, "obj", "stellar", "resources");
+        string output = settings.Output ?? Path.Combine(project.Directory, "obj", "stellar", "resources");
 
         var compilers = ResourceCompilerRegistry.CreateDefault();
 
         if (StellarInstallation.TryLocate(project.Directory) is { } home)
+        {
             compilers.AddFromDirectory(home.ResourceCompilers, ConsoleToolLogger.Instance);
+        }
 
-        foreach (var assembly in project.Configuration.Resources?.Compilers ?? [])
+        foreach (string assembly in project.Configuration.Resources?.Compilers ?? [])
+        {
             compilers.AddFrom(Path.Combine(project.Directory, assembly), ConsoleToolLogger.Instance);
+        }
 
         new ResourcePipeline(compilers, ConsoleToolLogger.Instance)
             .Compile(ProjectFileResolver.Resolve(project).Resources, output);

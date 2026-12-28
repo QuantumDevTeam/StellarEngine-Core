@@ -20,17 +20,23 @@ public static class MSBuildLocator
     /// <returns>The path, or <c>null</c> if Visual Studio with MSBuild is not installed.</returns>
     public static string? Find()
     {
-        var explicitPath = System.Environment.GetEnvironmentVariable(EnvironmentVariable);
+        string? explicitPath = System.Environment.GetEnvironmentVariable(EnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(explicitPath) && File.Exists(explicitPath))
+        {
             return explicitPath;
+        }
 
-        var programFiles = System.Environment.GetEnvironmentVariable("ProgramFiles(x86)");
+        string? programFiles = System.Environment.GetEnvironmentVariable("ProgramFiles(x86)");
         if (string.IsNullOrEmpty(programFiles))
+        {
             return null;
+        }
 
-        var vswhere = Path.Combine(programFiles, "Microsoft Visual Studio", "Installer", "vswhere.exe");
+        string vswhere = Path.Combine(programFiles, "Microsoft Visual Studio", "Installer", "vswhere.exe");
         if (!File.Exists(vswhere))
+        {
             return null;
+        }
 
         var start = new ProcessStartInfo(vswhere,
             "-latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe")
@@ -42,9 +48,11 @@ public static class MSBuildLocator
 
         using var process = Process.Start(start);
         if (process is null)
+        {
             return null;
+        }
 
-        var output = process.StandardOutput.ReadToEnd();
+        string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
 
         return output.Split('\r', '\n').Select(line => line.Trim())

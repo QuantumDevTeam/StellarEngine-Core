@@ -28,13 +28,17 @@ public static class ModuleFeed
     {
         string root = installation.Root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (Path.GetFullPath(directory).StartsWith(root, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         bool written = EnsureBuildProps(installation, directory, logger);
 
         string path = Path.Combine(directory, "NuGet.config");
         if (File.Exists(path))
+        {
             return written;
+        }
 
         FileWriter.WriteAllText(path,
             $"""
@@ -69,7 +73,9 @@ public static class ModuleFeed
     {
         string path = Path.Combine(directory, "Directory.Build.props");
         if (File.Exists(path))
+        {
             return false;
+        }
 
         FileWriter.WriteAllText(path,
             $"""

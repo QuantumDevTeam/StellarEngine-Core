@@ -28,8 +28,7 @@ public static class ProjectProperties
     /// <returns>The values by name; an empty value for a property that is not set.</returns>
     /// <exception cref="ToolException">MSBuild could not evaluate the project.</exception>
     public static IReadOnlyDictionary<string, string> Read(
-        string projectPath, IReadOnlyDictionary<string, string> globalProperties, params string[] names
-    )
+        string projectPath, IReadOnlyDictionary<string, string> globalProperties, params string[] names)
     {
         IEnumerable<string> arguments = new[] { "msbuild", Quote(projectPath), "-nologo" }
             .Concat(globalProperties.Select(pair => Quote($"-p:{pair.Key}={pair.Value}")))
@@ -42,13 +41,15 @@ public static class ProjectProperties
             RedirectStandardError = true
         };
 
-        using Process process = Process.Start(start)!;
+        using var process = Process.Start(start)!;
         string output = process.StandardOutput.ReadToEnd();
         string error = process.StandardError.ReadToEnd();
         process.WaitForExit();
 
         if (process.ExitCode != 0)
+        {
             throw new ToolException($"MSBuild could not read {projectPath}:\n{output}{error}".TrimEnd());
+        }
 
         var properties = JObject.Parse(output)["Properties"] as JObject;
         return names.ToDictionary(name => name, name => properties?[name]?.ToString() ?? string.Empty);

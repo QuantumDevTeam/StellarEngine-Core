@@ -19,7 +19,7 @@ stellar modules build --tests --pack
 
 | Step | What happens |
 |---|---|
-| `modules new` | Renders `Shared/Templates/Modules/<template>` into `modules/<Id>/`, with its documentation (`Docs/`, `prometheus.json`, `docfx.json`, the docs workflow, a placeholder icon in `Branding/`), and syncs. On a module that exists it adds only the files of the template it is missing, and keeps the others |
+| `modules new` | Renders `Shared/Templates/Modules/<template>` into `modules/<Id>/`, with its documentation (`Docs/`, `prometheus.json`, `docfx.json`, the docs workflow, a placeholder icon in `Branding/`) and the code style (`.editorconfig`), and syncs. On a module that exists it adds only the files of the template it is missing, and keeps the others |
 | `modules sync` | Finds the modules, applies the manifest, checks the rules, writes the catalog |
 | `modules build` | For each module in load order, with the dependencies of the selected ones: native projects (MSBuild of Visual Studio), the managed project, the package (`--pack`), the tests (`--tests`) |
 | `modules list` | The modules in load order, where each came from, how it is linked |
@@ -72,9 +72,9 @@ Every property: [Sdk.Properties](../Reference/Sdk.Properties.md).
 
 ## How references are made
 
-A game lists its modules in a property, `<StellarDependencies>Stellar.FileSystem;Stellar.Audio</StellarDependencies>`,
-or declares one as a package, `<PackageReference Include="Stellar.FileSystem"/>`; a module gets its dependencies from its
-descriptor, as `StellarDependency` items. Each is looked up in the catalog, and
+A game lists its modules in its `.stellar.project`, `"Dependencies": ["Stellar.FileSystem", "Stellar.Audio"]`, a module in
+its descriptor: both become `StellarDependency` items. The project file may add to them, with the property
+`StellarDependencies` or a `<PackageReference Include="Stellar.FileSystem"/>`. Each is looked up in the catalog, and
 becomes:
 
 | | `Link` of the manifest | `StellarPrecompiled` |

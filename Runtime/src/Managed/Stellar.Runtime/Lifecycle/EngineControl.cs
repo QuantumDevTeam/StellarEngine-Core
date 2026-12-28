@@ -84,7 +84,10 @@ public sealed class EngineControl
 
     private void Stop(StopReason reason, Failure? failure, Exception? exception)
     {
-        if (Interlocked.Exchange(ref _stopRequested, 1) != 0) return;
+        if (Interlocked.Exchange(ref _stopRequested, 1) != 0)
+        {
+            return;
+        }
 
         StopReason = reason;
         StopFailure = failure;

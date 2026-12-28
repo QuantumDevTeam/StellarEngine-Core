@@ -1,6 +1,6 @@
-using System;
 using System.IO;
 using System.Linq;
+
 using Stellar.Kernel.Modules;
 
 namespace Stellar.Tools.Modules;
@@ -84,7 +84,7 @@ public sealed class ResolvedModule
     private string[] Absolute(string[]? paths)
     {
         return Directory is null || paths is null
-            ? Array.Empty<string>()
-            : paths.Select(path => Path.GetFullPath(Path.Combine(Directory, path))).ToArray();
+            ? []
+            : [.. paths.Select(path => Path.GetFullPath(Path.Combine(Directory, path)))];
     }
 }

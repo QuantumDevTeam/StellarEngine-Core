@@ -23,8 +23,12 @@ public sealed class TempDirectory : IDisposable
     {
         // git makes its objects read-only, and Windows does not delete those
         foreach (FileInfo file in new DirectoryInfo(Path).EnumerateFiles("*", SearchOption.AllDirectories))
+        {
             if (file.IsReadOnly)
+            {
                 file.IsReadOnly = false;
+            }
+        }
 
         Directory.Delete(Path, true);
     }

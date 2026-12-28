@@ -29,15 +29,16 @@ public sealed class StellarEntryPointAnalyzer : DiagnosticAnalyzer
 
     private static string ResolveEntryPointTypeName(
         string rawValue,
-        string? assemblyName
-    )
+        string? assemblyName)
     {
         if (string.IsNullOrEmpty(rawValue)
             || string.Equals(rawValue, DefaultEntryPointKeyword, StringComparison.OrdinalIgnoreCase))
             // Convention: {AssemblyName}.EntryPoint in the root namespace
+        {
             return string.IsNullOrEmpty(assemblyName)
                 ? DefaultEntryPointTypeSuffix
                 : $"{assemblyName}.{DefaultEntryPointTypeSuffix}";
+        }
 
         return rawValue; // fully-qualified name written by the developer
     }
@@ -70,15 +71,24 @@ public sealed class StellarEntryPointAnalyzer : DiagnosticAnalyzer
                 StellarProjectFileExtension,
                 StringComparison.OrdinalIgnoreCase));
 
-        if (configFile is null) return;
+        if (configFile is null)
+        {
+            return;
+        }
 
         SourceText? sourceText = configFile.GetText(ctx.CancellationToken);
-        if (sourceText is null) return;
+        if (sourceText is null)
+        {
+            return;
+        }
 
         // 2. Parse config — bail silently on malformed JSON
         //    (the build task will produce a proper build error for that)
         ConfigReadResult readResult = StellarProjectConfigReader.TryRead(sourceText.ToString());
-        if (!readResult.IsSuccess) return;
+        if (!readResult.IsSuccess)
+        {
+            return;
+        }
 
         string rawEntryPointValue =
             readResult.Config!.Project?.StellarEntryPoint?.Trim()
@@ -94,15 +104,19 @@ public sealed class StellarEntryPointAnalyzer : DiagnosticAnalyzer
 
         // 4. Collect all types in this compilation that carry [StellarEntryPoint].
         //    ConcurrentBag because RegisterSymbolAction may run in parallel.
-        ConcurrentBag<INamedTypeSymbol> decoratedTypes = new();
+        ConcurrentBag<INamedTypeSymbol> decoratedTypes = [];
 
         if (attributeTypeSymbol is not null)
+        {
             ctx.RegisterSymbolAction(symbolCtx =>
             {
                 var namedType = (INamedTypeSymbol)symbolCtx.Symbol;
                 if (namedType.HasAttribute(attributeTypeSymbol))
+                {
                     decoratedTypes.Add(namedType);
+                }
             }, SymbolKind.NamedType);
+        }
 
         // 5. All validation happens at the very end — after all symbols are known.
         ctx.RegisterCompilationEndAction(endCtx =>
@@ -121,12 +135,11 @@ public sealed class StellarEntryPointAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeCompilationEnd(
         CompilationAnalysisContext ctx,
         string configFilePath,
-        Microsoft.CodeAnalysis.Text.SourceText sourceText,
+        SourceText sourceText,
         string rawEntryPointValue,
         INamedTypeSymbol? baseTypeSymbol,
         INamedTypeSymbol? attributeTypeSymbol,
-        ConcurrentBag<INamedTypeSymbol> decoratedTypes
-    )
+        ConcurrentBag<INamedTypeSymbol> decoratedTypes)
     {
         Compilation compilation = ctx.Compilation;
 
@@ -138,10 +151,12 @@ public sealed class StellarEntryPointAnalyzer : DiagnosticAnalyzer
         //    Report this independently of the config; it fires even when
         //    the specified type doesn't exist yet.
         if (attributeTypeSymbol is not null && decoratedTypes.IsEmpty)
+        {
             ctx.ReportDiagnostic(Diagnostic.Create(
                 StellarDiagnosticDescriptors.NoEntryPointInModule,
                 configValueLocation,
                 compilation.AssemblyName ?? "<module>"));
+        }
 
         // ── Resolve the configured type ───────────────────────────────────
         string resolvedTypeName = ResolveEntryPointTypeName(rawEntryPointValue, compilation.AssemblyName);
@@ -164,17 +179,21 @@ public sealed class StellarEntryPointAnalyzer : DiagnosticAnalyzer
         // ── STLR0102: missing inheritance ─────────────────────────────────
         if (baseTypeSymbol is not null
             && !configuredType.InheritsFrom(baseTypeSymbol))
+        {
             ctx.ReportDiagnostic(Diagnostic.Create(
                 StellarDiagnosticDescriptors.EntryPointMissingInheritance,
                 typeLocation,
                 resolvedTypeName));
+        }
 
         // ── STLR0103: missing attribute ───────────────────────────────────
         if (attributeTypeSymbol is not null
             && !configuredType.HasAttribute(attributeTypeSymbol))
+        {
             ctx.ReportDiagnostic(Diagnostic.Create(
                 StellarDiagnosticDescriptors.EntryPointMissingAttribute,
                 typeLocation,
                 resolvedTypeName));
+        }
     }
 }

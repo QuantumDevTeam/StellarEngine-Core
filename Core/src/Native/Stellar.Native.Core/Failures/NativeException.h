@@ -24,10 +24,10 @@ namespace Stellar::Native::Core::Failures
         explicit NativeException(
             const std::string& message,
             StellarResult result = STELLAR_RESULT_UNKNOWN,
-            FailureLevel level = FailureLevel::Critical) :
-            std::runtime_error(message),
-            _result(result),
-            _level(level) {}
+            FailureLevel level = FailureLevel::Critical)
+            : std::runtime_error(message),
+              _result(result),
+              _level(level) {}
 
         /// @brief Gets the result code.
         [[nodiscard]] StellarResult GetResult() const noexcept { return _result; }

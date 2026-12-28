@@ -50,9 +50,11 @@ public sealed class ApplicationAssemblyResolver
     public string? ResolveAssembly(AssemblyName name)
     {
         if (_dependencies?.ResolveAssemblyToPath(name) is { } path && File.Exists(path))
+        {
             return path;
+        }
 
-        var local = Path.Combine(Directory, name.Name + ".dll");
+        string local = Path.Combine(Directory, name.Name + ".dll");
         return File.Exists(local) ? local : null;
     }
 
@@ -64,17 +66,23 @@ public sealed class ApplicationAssemblyResolver
     public string? ResolveNativeLibrary(string name)
     {
         if (_dependencies?.ResolveUnmanagedDllToPath(name) is { } path && File.Exists(path))
+        {
             return path;
+        }
 
-        var file = Path.HasExtension(name) ? name : name + NativeExtension;
+        string file = Path.HasExtension(name) ? name : name + NativeExtension;
 
-        foreach (var candidate in new[]
+        foreach (string candidate in new[]
                  {
                      Path.Combine(Directory, file),
                      Path.Combine(Directory, "runtimes", RuntimeInformation.RuntimeIdentifier, "native", file)
                  })
+        {
             if (File.Exists(candidate))
+            {
                 return candidate;
+            }
+        }
 
         return null;
     }

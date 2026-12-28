@@ -15,6 +15,11 @@ public class ProjectConfigurationObject
     public string? StellarEntryPoint { get; set; }
 
     /// <summary>
+    /// The modules a game depends on, by their identifiers. A module names its own in its <c>.stellar.module</c>.
+    /// </summary>
+    public string[]? Dependencies { get; set; }
+
+    /// <summary>
     /// Assets of the module: files copied or embedded as they are.
     /// </summary>
     public AssetsConfigurationObject? Assets { get; set; }

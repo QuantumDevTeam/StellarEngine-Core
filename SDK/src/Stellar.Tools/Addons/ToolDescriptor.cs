@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using System.Linq;
 
@@ -41,13 +40,17 @@ public sealed class ToolDescriptor
     /// <exception cref="ToolException">Thrown if the file is missing, malformed or lacks a required field.</exception>
     public static ToolDescriptor Read(string path)
     {
-        var descriptor = StellarJson.Read<ToolDescriptor>(path);
+        ToolDescriptor descriptor = StellarJson.Read<ToolDescriptor>(path);
 
         if (string.IsNullOrWhiteSpace(descriptor.Name))
+        {
             throw new ToolException($"{path} has no Name");
+        }
 
         if (string.IsNullOrWhiteSpace(descriptor.Entry))
+        {
             throw new ToolException($"{path} has no Entry: the project or the program to run");
+        }
 
         descriptor.Entry = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
             descriptor.Entry));
@@ -67,11 +70,15 @@ public sealed class ToolDescriptor
             string[] files = Directory.GetFiles(directory, "*" + extension, SearchOption.TopDirectoryOnly);
 
             if (files.Length == 1)
+            {
                 return files[0];
+            }
 
             if (files.Length > 1)
+            {
                 throw new ToolException(
                     $"{directory} holds several tools, name one: {string.Join(", ", files.Select(Path.GetFileName))}");
+            }
         }
 
         throw new ToolException($"{directory} is not a tool: it has no {FileExtension} file and no project");

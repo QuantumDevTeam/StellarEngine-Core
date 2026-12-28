@@ -1,0 +1,84 @@
+<Project>
+    <!--
+        Addons of the build: the tools of the user ('stellar tool add'), called at a stage of the build of a project.
+
+            <ItemGroup>
+                <StellarBuildAddon Include="misl" Stage="BeforeBuild" Arguments="compile Shaders -o Assets/Shaders"/>
+            </ItemGroup>
+
+          Include     the name of the tool, as 'stellar tool list' shows it
+          Stage       BeforeBuild (the default): before .stellar.project is read, so the assets and the resources an
+                      addon writes are taken by the same build. AfterBuild: the output is ready
+          Arguments   passed to the tool as they are
+
+        An addon runs as a process, through 'stellar tool': MSBuild of Visual Studio is .NET Framework and cannot load
+        one. It runs in the folder of the project, the environment tells it the rest (STELLAR_BUILD_*). A tool added as
+        a project is not built here (no-build): projects built at once would build it at once too. A line
+        "file(line,column): error CODE: text" of its output is an error of the build.
+
+        StellarEnableAddons=false runs none, StellarCommand names another 'stellar'. Nothing runs for an IDE that only
+        reads the project (DesignTimeBuild).
+
+        The addons of the resources are not these: a resource compiler is a library (Resources.Compilers of
+        .stellar.project, tools/compilers of the installation).
+    -->
+    <ItemDefinitionGroup>
+        <StellarBuildAddon>
+            <Stage>BeforeBuild</Stage>
+            <Arguments/>
+            <Visible>false</Visible>
+        </StellarBuildAddon>
+    </ItemDefinitionGroup>
+
+    <PropertyGroup>
+        <StellarCommand Condition="'$(StellarCommand)' == ''">stellar</StellarCommand>
+        <_StellarRunsAddons Condition="'$(StellarEnableAddons)' != 'false' and '$(DesignTimeBuild)' != 'true'">true</_StellarRunsAddons>
+    </PropertyGroup>
+
+    <!-- What an addon knows of the build. -->
+    <PropertyGroup>
+        <_StellarAddonOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(OutDir)'))</_StellarAddonOutput>
+        <_StellarAddonIntermediate>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)'))</_StellarAddonIntermediate>
+        <_StellarAddonEnvironment>STELLAR_BUILD_PROJECT=$(MSBuildProjectFullPath)</_StellarAddonEnvironment>
+        <_StellarAddonEnvironment>$(_StellarAddonEnvironment);STELLAR_BUILD_CONFIGURATION=$(Configuration)</_StellarAddonEnvironment>
+        <_StellarAddonEnvironment>$(_StellarAddonEnvironment);STELLAR_BUILD_OUTPUT=$(_StellarAddonOutput)</_StellarAddonEnvironment>
+        <_StellarAddonEnvironment>$(_StellarAddonEnvironment);STELLAR_BUILD_INTERMEDIATE=$(_StellarAddonIntermediate)</_StellarAddonEnvironment>
+        <!-- The variables of this MSBuild are removed: a dotnet the addon starts would take its SDK from them -->
+        <!-- Short values on purpose: a formatter that wraps one puts a line break into the command -->
+        <_StellarAddonCommand>set "MSBuildSDKsPath="</_StellarAddonCommand>
+        <_StellarAddonCommand>$(_StellarAddonCommand) &amp; set "MSBuildExtensionsPath="</_StellarAddonCommand>
+        <_StellarAddonCommand>$(_StellarAddonCommand) &amp; set "MSBUILD_EXE_PATH="</_StellarAddonCommand>
+        <_StellarAddonCommand>$(_StellarAddonCommand) &amp; $(StellarCommand) tool</_StellarAddonCommand>
+    </PropertyGroup>
+
+    <Target Name="StellarCheckAddons" Condition="'$(_StellarRunsAddons)' == 'true'">
+        <Error Code="STLRB009" Condition="'@(StellarBuildAddon)' != '' and '%(StellarBuildAddon.Stage)' != 'BeforeBuild' and '%(StellarBuildAddon.Stage)' != 'AfterBuild'"
+               Text="The addon %(StellarBuildAddon.Identity) has an unknown Stage '%(StellarBuildAddon.Stage)': expected BeforeBuild or AfterBuild."/>
+    </Target>
+
+    <Target Name="StellarRunAddonsBeforeBuild"
+            Condition="'$(_StellarRunsAddons)' == 'true'"
+            DependsOnTargets="StellarCheckAddons;$(StellarRunAddonsBeforeBuildDependsOn)"
+            BeforeTargets="StellarResolveProject;BeforeCompile;AssignTargetPaths">
+        <ItemGroup>
+            <_StellarAddonBefore Include="@(StellarBuildAddon->WithMetadataValue('Stage', 'BeforeBuild'))"/>
+        </ItemGroup>
+        <Exec Condition="'@(_StellarAddonBefore)' != ''"
+              Command="$(_StellarAddonCommand) %(_StellarAddonBefore.Identity) --no-build -- %(_StellarAddonBefore.Arguments)"
+              WorkingDirectory="$(MSBuildProjectDirectory)"
+              EnvironmentVariables="STELLAR_BUILD_STAGE=BeforeBuild;$(_StellarAddonEnvironment)"/>
+    </Target>
+
+    <Target Name="StellarRunAddonsAfterBuild"
+            Condition="'$(_StellarRunsAddons)' == 'true'"
+            DependsOnTargets="StellarCheckAddons;$(StellarRunAddonsAfterBuildDependsOn)"
+            AfterTargets="Build">
+        <ItemGroup>
+            <_StellarAddonAfter Include="@(StellarBuildAddon->WithMetadataValue('Stage', 'AfterBuild'))"/>
+        </ItemGroup>
+        <Exec Condition="'@(_StellarAddonAfter)' != ''"
+              Command="$(_StellarAddonCommand) %(_StellarAddonAfter.Identity) --no-build -- %(_StellarAddonAfter.Arguments)"
+              WorkingDirectory="$(MSBuildProjectDirectory)"
+              EnvironmentVariables="STELLAR_BUILD_STAGE=AfterBuild;$(_StellarAddonEnvironment)"/>
+    </Target>
+</Project>

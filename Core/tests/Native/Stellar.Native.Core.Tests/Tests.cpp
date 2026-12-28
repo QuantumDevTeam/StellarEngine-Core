@@ -334,7 +334,8 @@ namespace
         CHECK(stellar_module_count(context, &count) == STELLAR_RESULT_OK && count == 1);
         CHECK(stellar_module_unload(context, module, &answer) == STELLAR_RESULT_OK && answer == 1);
         CHECK(stellar_module_unload(context, module, &answer) == STELLAR_RESULT_OK && answer == 0);
-        CHECK(stellar_module_get_name(context, module, &buffer[0], sizeof(buffer), &required) == STELLAR_RESULT_INVALID_HANDLE);
+        CHECK(stellar_module_get_name(context, module, &buffer[0], sizeof(buffer), &required) ==
+            STELLAR_RESULT_INVALID_HANDLE);
         CHECK(stellar_module_count(context, &count) == STELLAR_RESULT_OK && count == 0);
 
         // The default context never sees what another context holds

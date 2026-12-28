@@ -2,6 +2,7 @@
   "$schema": "{{StellarSchemasUri}}stellar.project.schema.json",
   "Project": {
     "StellarEntryPoint": "default",
+    "Dependencies": [],
     "Assets": {
       "Include": ["Assets/**"],
       "Exclude": [],

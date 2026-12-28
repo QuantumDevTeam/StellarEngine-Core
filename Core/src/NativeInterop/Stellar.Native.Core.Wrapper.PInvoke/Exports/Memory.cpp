@@ -14,7 +14,8 @@ StellarResult STELLAR_CALL stellar_memory_get_api(Ptr<Ptr<const StellarMemoryApi
     return STELLAR_RESULT_OK;
 }
 
-StellarResult STELLAR_CALL stellar_core_context_get_allocator(Ptr<StellarCoreContext> context, Ptr<Ptr<StellarAllocator>> allocator)
+StellarResult STELLAR_CALL stellar_core_context_get_allocator(Ptr<StellarCoreContext> context,
+                                                              Ptr<Ptr<StellarAllocator>> allocator)
 {
     STELLAR_REQUIRE(allocator)
 

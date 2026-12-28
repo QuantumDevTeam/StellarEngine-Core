@@ -48,6 +48,12 @@
       "items": { "type": "string" },
       "uniqueItems": true,
       "description": "The modules this one depends on. Stellar.Kernel and Stellar.Core are implicit"
+    },
+    "After": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true,
+      "description": "The modules this one starts after, when they are there: the order only, nothing is referenced and a missing one is no error. Of the same level or a lower one"
     }
   },
   "additionalProperties": false,

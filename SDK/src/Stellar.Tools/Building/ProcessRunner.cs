@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Tools.Building;
@@ -50,11 +51,17 @@ public sealed class ProcessRunner
         using var process = new Process { StartInfo = start };
         process.OutputDataReceived += (_, line) =>
         {
-            if (line.Data is not null) _logger.Verbose(line.Data);
+            if (line.Data is not null)
+            {
+                _logger.Verbose(line.Data);
+            }
         };
         process.ErrorDataReceived += (_, line) =>
         {
-            if (line.Data is not null) _logger.Error(line.Data);
+            if (line.Data is not null)
+            {
+                _logger.Error(line.Data);
+            }
         };
 
         process.Start();
@@ -67,7 +74,7 @@ public sealed class ProcessRunner
 
     private static string Quote(string argument)
     {
-        return argument.Length != 0 && argument.IndexOfAny(new[] { ' ', '\t', '"' }) < 0
+        return argument.Length != 0 && argument.IndexOfAny([' ', '\t', '"']) < 0
             ? argument
             : "\"" + argument.Replace("\"", "\\\"") + "\"";
     }

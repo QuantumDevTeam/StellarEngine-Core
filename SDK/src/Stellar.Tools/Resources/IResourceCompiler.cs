@@ -1,5 +1,5 @@
-using System;
 using System.IO;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Tools.Resources;
@@ -74,6 +74,6 @@ public sealed class RawResourceCompiler
     public CompiledResource Compile(ResourceCompileContext context)
     {
         return new CompiledResource(ResourceType,
-            new[] { new ResourceChunk(DataChunk, File.ReadAllBytes(context.SourcePath)) });
+            [new ResourceChunk(DataChunk, File.ReadAllBytes(context.SourcePath))]);
     }
 }

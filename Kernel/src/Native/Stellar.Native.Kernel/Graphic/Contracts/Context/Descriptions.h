@@ -66,7 +66,8 @@ namespace Stellar::Native::Kernel::Graphics
             uint32_t refreshNumerator = 0;   ///< Refresh-rate numerator in Hz (0 = current).
             uint32_t refreshDenominator = 1; ///< Refresh-rate denominator (usually 1).
             FullscreenScaling scaling = FullscreenScaling::Unspecified; ///< Image scaling mode.
-            FullscreenScanlineOrder scanlineOrder = FullscreenScanlineOrder::Unspecified; ///< Interlaced scanline order.
+            FullscreenScanlineOrder scanlineOrder =
+                    FullscreenScanlineOrder::Unspecified; ///< Interlaced scanline order.
 
             /// @brief Borderless windowed fullscreen at the requested refresh rate.
             /// @param refreshNumerator Refresh rate in Hz; 0 keeps the current rate.
@@ -99,7 +100,8 @@ namespace Stellar::Native::Kernel::Graphics
 
         SwapChainUsage usage = SwapChainUsage::RenderTargetOutput; ///< How the back buffers will be used.
         SwapChainFlags flags = SwapChainFlags::None;  ///< Optional presentation behavior.
-        uint32_t bufferCount = 2;                     ///< Number of back buffers, clamped to [MinBufferCount, MaxBufferCount].
+        uint32_t bufferCount =
+                2;                     ///< Number of back buffers, clamped to [MinBufferCount, MaxBufferCount].
         Format bufferFormat = Format::RGBA8_UNorm;    ///< Back-buffer pixel format.
 
         bool stereo = false; ///< Request a stereo (two-eye) swap chain when supported.
@@ -117,6 +119,7 @@ namespace Stellar::Native::Kernel::Graphics
         uint32_t vsyncInterval = 1;  ///< Vertical-sync interval; 0 disables synchronization.
         uint32_t maxFrameLatency = 1;///< Maximum queued frames for latency control (backend-dependent).
 
-        FullscreenModeDesc fullscreenMode = FullscreenModeDesc::Frameless(0); ///< Fullscreen settings (windowed by default).
+        FullscreenModeDesc fullscreenMode =
+                FullscreenModeDesc::Frameless(0); ///< Fullscreen settings (windowed by default).
     };
 }

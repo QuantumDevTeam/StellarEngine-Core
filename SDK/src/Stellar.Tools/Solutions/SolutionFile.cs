@@ -20,8 +20,7 @@ public sealed record SolutionProject(
     string Path,
     string? Folder = null,
     bool BuildsInRelease = true,
-    IReadOnlyList<string>? DependsOn = null
-)
+    IReadOnlyList<string>? DependsOn = null)
 {
     /// <summary>Gets whether it is a C++ project: built as x64 by the MSBuild of Visual Studio.</summary>
     public bool IsNative => Path.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase);
@@ -73,11 +72,14 @@ public static class SolutionFile
         text.Append("VisualStudioVersion = 17.0.31903.59\r\n");
         text.Append("MinimumVisualStudioVersion = 10.0.40219.1\r\n");
 
-        List<string> folders = projects.Select(project => project.Folder).OfType<string>()
-            .Distinct(StringComparer.Ordinal).ToList();
-        Dictionary<SolutionProject, string> ids =
+        List<string> folders =
+        [
+            .. projects.Select(project => project.Folder).OfType<string>()
+                .Distinct(StringComparer.Ordinal)
+        ];
+        var ids =
             projects.ToDictionary(project => project, project => IdOf(directory, project));
-        Dictionary<string, string> byPath = projects.ToDictionary(project => Path.GetFullPath(project.Path),
+        var byPath = projects.ToDictionary(project => Path.GetFullPath(project.Path),
             project => ids[project],
             StringComparer.OrdinalIgnoreCase);
 
@@ -88,14 +90,21 @@ public static class SolutionFile
             text.Append(
                 $"Project(\"{type}\") = \"{name}\", \"{Relative(directory, project.Path)}\", \"{ids[project]}\"\r\n");
 
-            List<string> dependencies = (project.DependsOn ?? [])
+            List<string> dependencies =
+            [
+                .. (project.DependsOn ?? [])
                 // ReSharper disable once CanSimplifyDictionaryTryGetValueWithGetValueOrDefault
                 .Select(path => byPath.TryGetValue(Path.GetFullPath(path), out string? id) ? id : null)
-                .OfType<string>().ToList();
+                .OfType<string>()
+            ];
             if (dependencies.Count > 0)
             {
                 text.Append("\tProjectSection(ProjectDependencies) = postProject\r\n");
-                foreach (string id in dependencies) text.Append($"\t\t{id} = {id}\r\n");
+                foreach (string id in dependencies)
+                {
+                    text.Append($"\t\t{id} = {id}\r\n");
+                }
+
                 text.Append("\tEndProjectSection\r\n");
             }
 
@@ -103,13 +112,18 @@ public static class SolutionFile
         }
 
         foreach (string folder in folders)
+        {
             text.Append(
                 $"Project(\"{FolderType}\") = \"{folder}\", \"{folder}\", \"{IdOf("folder:" + folder)}\"\r\nEndProject\r\n");
+        }
 
         text.Append("Global\r\n");
         text.Append("\tGlobalSection(SolutionConfigurationPlatforms) = preSolution\r\n");
         foreach (string configuration in Configurations)
+        {
             text.Append($"\t\t{configuration}|Any CPU = {configuration}|Any CPU\r\n");
+        }
+
         text.Append("\tEndGlobalSection\r\n");
 
         text.Append("\tGlobalSection(ProjectConfigurationPlatforms) = postSolution\r\n");
@@ -119,7 +133,9 @@ public static class SolutionFile
             string target = project.IsNative ? $"{configuration}|x64" : $"{configuration}|Any CPU";
             text.Append($"\t\t{ids[project]}.{configuration}|Any CPU.ActiveCfg = {target}\r\n");
             if (configuration != "Release" || project.BuildsInRelease)
+            {
                 text.Append($"\t\t{ids[project]}.{configuration}|Any CPU.Build.0 = {target}\r\n");
+            }
         }
 
         text.Append("\tEndGlobalSection\r\n");
@@ -131,7 +147,10 @@ public static class SolutionFile
         {
             text.Append("\tGlobalSection(NestedProjects) = preSolution\r\n");
             foreach (SolutionProject project in projects.Where(project => project.Folder is not null))
+            {
                 text.Append($"\t\t{ids[project]} = {IdOf("folder:" + project.Folder)}\r\n");
+            }
+
             text.Append("\tEndGlobalSection\r\n");
         }
 
@@ -144,12 +163,14 @@ public static class SolutionFile
     /// </summary>
     public static string Relative(string directory, string path)
     {
-        string from = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
-                      Path.DirectorySeparatorChar;
+        string from = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                      + Path.DirectorySeparatorChar;
         string to = Path.GetFullPath(path);
 
         if (!string.Equals(Path.GetPathRoot(from), Path.GetPathRoot(to), StringComparison.OrdinalIgnoreCase))
+        {
             return to.Replace('/', '\\');
+        }
 
         string relative = Uri.UnescapeDataString(new Uri(from).MakeRelativeUri(new Uri(to)).ToString());
         return relative.Replace('/', '\\');
@@ -157,9 +178,12 @@ public static class SolutionFile
 
     private static string IdOf(string directory, SolutionProject project)
     {
-        if (project.IsNative && File.Exists(project.Path)
-                             && ProjectGuid.Match(File.ReadAllText(project.Path)) is { Success: true } match)
+        if (project.IsNative
+            && File.Exists(project.Path)
+            && ProjectGuid.Match(File.ReadAllText(project.Path)) is { Success: true } match)
+        {
             return match.Groups[1].Value.ToUpperInvariant();
+        }
 
         return IdOf("project:" + Relative(directory, project.Path));
     }

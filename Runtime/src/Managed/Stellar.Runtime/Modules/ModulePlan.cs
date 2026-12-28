@@ -32,10 +32,10 @@ public sealed class ModulePlan
     /// </exception>
     public static ModulePlan From(RuntimeConfiguration configuration)
     {
-        var component = configuration.Components.OfType<ModulesComponent>().FirstOrDefault()
-                        ?? throw new ModuleLoadException(
-                            $"The runtime configuration of {configuration.ProjectName} lists no modules: it was built by an " +
-                            "older Stellar.Sdk, rebuild it");
+        ModulesComponent component = configuration.Components.OfType<ModulesComponent>().FirstOrDefault()
+                                     ?? throw new ModuleLoadException(
+                                         $"The runtime configuration of {configuration.ProjectName} lists no modules: it was built by an "
+                                         + "older Stellar.Sdk, rebuild it");
 
         return Create(component.Modules);
     }
@@ -50,18 +50,24 @@ public sealed class ModulePlan
     /// </exception>
     public static ModulePlan Create(IEnumerable<RuntimeModuleData> modules)
     {
-        var ordered = modules.ToList();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        List<RuntimeModuleData> ordered = [.. modules];
+        HashSet<string> seen = new(StringComparer.Ordinal);
 
-        foreach (var module in ordered)
+        foreach (RuntimeModuleData module in ordered)
         {
             if (!seen.Add(module.Id))
+            {
                 throw new ModuleLoadException($"The module {module.Id} is listed twice");
+            }
 
-            foreach (var dependency in module.Dependencies)
+            foreach (string dependency in module.Dependencies)
+            {
                 if (!seen.Contains(dependency) && ordered.Any(other => other.Id == dependency))
+                {
                     throw new ModuleLoadException(
                         $"The module {module.Id} is listed before {dependency}, which it depends on");
+                }
+            }
         }
 
         return new ModulePlan(ordered);
@@ -85,7 +91,7 @@ public sealed class ModulePlan
     {
         return Modules.GroupBy(module => module.Level)
             .OrderBy(group => group.Key)
-            .Select(group => (IReadOnlyList<RuntimeModuleData>)group.ToList());
+            .Select(group => (IReadOnlyList<RuntimeModuleData>)[.. group]);
     }
 
     /// <summary>

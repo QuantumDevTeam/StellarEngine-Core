@@ -1,5 +1,3 @@
-using System;
-
 namespace Stellar.Kernel.Modules;
 
 /// <summary>
@@ -45,6 +43,12 @@ public sealed class ModuleDescriptor
     public string? Description { get; set; }
 
     /// <summary>
+    /// Gets or sets the identifiers of the modules this one starts after, when they are there: the order only, nothing
+    /// is referenced, and a missing module is no error. They may be of the same level, never of a higher one.
+    /// </summary>
+    public string[] After { get; set; } = [];
+
+    /// <summary>
     /// Gets or sets the managed project, relative to the module folder.
     /// </summary>
     /// <remarks>
@@ -74,7 +78,7 @@ public sealed class ModuleDescriptor
     /// Gets or sets the identifiers of the modules this module depends on. <c>Stellar.Kernel</c> and
     /// <c>Stellar.Core</c> are implicit.
     /// </summary>
-    public string[] Dependencies { get; set; } = Array.Empty<string>();
+    public string[] Dependencies { get; set; } = [];
 
     /// <inheritdoc/>
     public override string ToString()

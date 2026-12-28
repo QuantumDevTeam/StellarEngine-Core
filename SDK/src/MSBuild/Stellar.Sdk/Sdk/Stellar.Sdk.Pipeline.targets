@@ -68,10 +68,24 @@
         <ResolveStellarProject ConfigurationFile="$(MSBuildProjectDirectory)/$(StellarProjectConfigurationFile)"
                                AssemblyName="$(AssemblyName)">
             <Output TaskParameter="EntryPoint" PropertyName="StellarEntryPoint"/>
+            <Output TaskParameter="Dependencies" ItemName="_StellarWrittenDependency"/>
             <Output TaskParameter="ExternalAssets" ItemName="_StellarExternalAsset"/>
             <Output TaskParameter="EmbeddedAssets" ItemName="_StellarEmbeddedAsset"/>
             <Output TaskParameter="LocalizationFiles" ItemName="_StellarLocalizationFile"/>
         </ResolveStellarProject>
+
+        <!-- The references were made from the text of the file (Stellar.Sdk.References.targets): the parser has the last word -->
+        <ItemGroup Condition="'$(_StellarReadsProjectDependencies)' == 'true'">
+            <_StellarMisreadDependency Include="@(_StellarWrittenDependency)"/>
+            <_StellarMisreadDependency Remove="$(StellarProjectDependencies)"/>
+            <_StellarExtraDependency Include="$(StellarProjectDependencies)"/>
+            <_StellarExtraDependency Remove="@(_StellarWrittenDependency)"/>
+            <_StellarMisreadDependency Include="@(_StellarExtraDependency)"/>
+        </ItemGroup>
+        <Error Code="STLRB007" Condition="'@(_StellarMisreadDependency)' != ''"
+               Text="Dependencies of $(StellarProjectConfigurationFile) could not be read before the build: @(_StellarMisreadDependency, ', '). Write one array of plain names in Project, and no other array called Dependencies above it."/>
+        <Error Code="STLRB008" Condition="'$(StellarIsModule)' == 'true' and '@(_StellarWrittenDependency)' != ''"
+               Text="$(StellarModuleId) is a module: its dependencies go to $(StellarModuleId).stellar.module, not to $(StellarProjectConfigurationFile)."/>
 
         <ItemGroup Condition="'$(StellarEnableAssets)' != 'false'">
             <Content Include="@(_StellarExternalAsset)"/>
@@ -213,11 +227,9 @@
              TargetType="exe"
              Platform="$(PlatformTarget)"
              LangVersion="latest"
-             Nullable="disable"
              NoConfig="true"
              NoLogo="true"
              NoStandardLib="true"
-             DisableSdkPath="true"
              Optimize="true"
              Deterministic="true"
              EmitDebugInformation="false"

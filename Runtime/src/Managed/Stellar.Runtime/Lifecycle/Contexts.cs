@@ -20,8 +20,7 @@ public readonly ref struct RuntimeRunContext(
     ILogger? logger,
     IFailureSystem? failures,
     IServiceCatalog? services,
-    IEngineInstance? engine
-) : IRunContext
+    IEngineInstance? engine) : IRunContext
 {
     /// <inheritdoc/>
     public IQuantumObject? Sender { get; } = sender;

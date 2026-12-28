@@ -41,8 +41,8 @@ public readonly record struct FileOpenOptions(
     /// Gets whether these options change the file.
     /// </summary>
     public bool Writes =>
-        (Access & FileAccess.Write) != 0 ||
-        Mode is FileMode.Create or FileMode.CreateNew or FileMode.Truncate or FileMode.Append;
+        (Access & FileAccess.Write) != 0
+        || Mode is FileMode.Create or FileMode.CreateNew or FileMode.Truncate or FileMode.Append;
 
     #region Defaults
 

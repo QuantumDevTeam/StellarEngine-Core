@@ -81,20 +81,31 @@ public sealed class RuntimeSettings
         Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
 
         if (configuration is not null)
+        {
             foreach (KeyValuePair<string, string> pair in configuration.Settings)
+            {
                 values[pair.Key] = pair.Value;
+            }
+        }
 
         foreach (string argument in arguments ?? [])
         {
-            if (!argument.StartsWith(CommandLinePrefix, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!argument.StartsWith(CommandLinePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
 
             string setting = argument[CommandLinePrefix.Length..];
             int separator = setting.IndexOf('=');
 
             if (separator > 0)
+            {
                 values[setting[..separator]] = setting[(separator + 1)..];
+            }
             else if (setting.Length > 0)
+            {
                 values[setting] = "true";
+            }
         }
 
         return new RuntimeSettings(values);

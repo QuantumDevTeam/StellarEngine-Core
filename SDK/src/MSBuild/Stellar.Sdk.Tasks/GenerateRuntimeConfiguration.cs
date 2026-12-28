@@ -3,9 +3,14 @@
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+
 using Microsoft.Build.Framework;
+
+using Stellar.Kernel.Configuration;
+using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Modules;
 using Stellar.Tools.Build;
 using Stellar.Tools.Environment;
@@ -48,28 +53,43 @@ public sealed class GenerateRuntimeConfiguration
 
     /// <summary>
     /// Gets or sets the modules of the installation: <c>@(StellarModuleInfo)</c>, with the metadata <c>Level</c>,
-    /// <c>Version</c> and <c>Dependencies</c>.
+    /// <c>Version</c>, <c>Dependencies</c> and <c>After</c>.
     /// </summary>
-    public ITaskItem[] Modules { get; set; } = Array.Empty<ITaskItem>();
+    public ITaskItem[] Modules { get; set; } = [];
 
     /// <summary>Gets or sets the modules the project depends on directly: <c>@(StellarDependency)</c>.</summary>
-    public ITaskItem[] Dependencies { get; set; } = Array.Empty<ITaskItem>();
+    public ITaskItem[] Dependencies { get; set; } = [];
 
-    private System.Collections.Generic.IReadOnlyList<Kernel.Configuration.Modules.RuntimeModuleData> PlanModules()
+    private static string[] Names(ITaskItem item, string metadata)
     {
-        var catalog = Modules.Select(item => new CatalogModule(
-            item.ItemSpec,
-            Enum.TryParse<ModuleLevel>(item.GetMetadata("Level"), out var level) ? level : ModuleLevel.HighLevel,
-            item.GetMetadata("Version").Trim('[', ']'),
-            item.GetMetadata("Dependencies")
+        return
+        [
+            .. item.GetMetadata(metadata)
                 .Split([';'], StringSplitOptions.RemoveEmptyEntries)
-                .Select(dependency => dependency.Trim())
-                .ToArray()));
+                .Select(name => name.Trim())
+        ];
+    }
 
-        var plan = RuntimeModulePlanner.Plan(catalog, Dependencies.Select(item => item.ItemSpec), out var unknown);
+    private IReadOnlyList<RuntimeModuleData> PlanModules()
+    {
+        IEnumerable<CatalogModule> catalog = Modules.Select(item => new CatalogModule(
+            item.ItemSpec,
+            Enum.TryParse<ModuleLevel>(item.GetMetadata("Level"), out ModuleLevel level)
+                ? level
+                : ModuleLevel.HighLevel,
+            item.GetMetadata("Version").Trim('[', ']'),
+            Names(item, "Dependencies"))
+        {
+            After = Names(item, "After") // the order only
+        });
 
-        foreach (var module in unknown)
+        IReadOnlyList<RuntimeModuleData> plan = RuntimeModulePlanner.Plan(catalog,
+            Dependencies.Select(item => item.ItemSpec), out IReadOnlyList<string> unknown);
+
+        foreach (string module in unknown)
+        {
             Log.LogWarning($"The module {module} is not in the catalog: the runtime will not load it");
+        }
 
         return plan;
     }
@@ -79,7 +99,8 @@ public sealed class GenerateRuntimeConfiguration
     {
         var project = StellarProject.Load(ConfigurationFile);
 
-        var configuration = RuntimeConfigurationBuilder.Build(project, ProjectFileResolver.Resolve(project),
+        RuntimeConfiguration configuration = RuntimeConfigurationBuilder.Build(project,
+            ProjectFileResolver.Resolve(project),
             new RuntimeConfigurationInput
             {
                 AssemblyName = AssemblyName,

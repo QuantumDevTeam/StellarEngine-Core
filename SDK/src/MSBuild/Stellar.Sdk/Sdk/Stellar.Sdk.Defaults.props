@@ -19,6 +19,16 @@
     <!-- The wrapper of the native core. The in-repo SDK has chosen it already, to split the output folders -->
     <Import Project="Stellar.Sdk.Wrapper.props" Condition="'$(StellarNativeWrapper)' == ''"/>
 
+    <!--
+        What a missing reference does (the C++/CLI wrapper is not built, a module is unknown): it stops a build, but
+        only warns an IDE that loads the project (DesignTimeBuild). An error there would leave the project without any
+        reference, .NET included, and the editor would paint every type red without a word about the reason.
+    -->
+    <PropertyGroup>
+        <_StellarOnMissingReference>ErrorAndStop</_StellarOnMissingReference>
+        <_StellarOnMissingReference Condition="'$(DesignTimeBuild)' == 'true'">WarnAndContinue</_StellarOnMissingReference>
+    </PropertyGroup>
+
     <!-- The local feed is added to the project, no user-wide NuGet configuration is needed -->
     <PropertyGroup Condition="'$(StellarPackagesDir)' != '' and '$(StellarUseLocalFeed)' != 'false'">
         <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);$(StellarPackagesDir)</RestoreAdditionalProjectSources>

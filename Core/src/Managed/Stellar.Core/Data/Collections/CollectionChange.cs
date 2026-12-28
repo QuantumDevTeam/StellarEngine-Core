@@ -37,7 +37,11 @@ public readonly record struct CollectionChange<T>(ChangeKind Kind, T Item, int I
 /// <param name="OldValue">The value that was replaced; <c>default</c> otherwise.</param>
 /// <typeparam name="TKey">The type of the keys.</typeparam>
 /// <typeparam name="TValue">The type of the values.</typeparam>
-public readonly record struct MapChange<TKey, TValue>(ChangeKind Kind, TKey Key, TValue Value, TValue OldValue = default!);
+public readonly record struct MapChange<TKey, TValue>(
+    ChangeKind Kind,
+    TKey Key,
+    TValue Value,
+    TValue OldValue = default!);
 
 /// <summary>
 /// An array that stays valid until the collection changes: built once per change, then shared by every reader.
@@ -62,12 +66,15 @@ internal sealed class SnapshotCache<T>(Func<T[]> build)
     /// </summary>
     public T[] Get()
     {
-        var version = Volatile.Read(ref _version);
-        var holder = _holder;
-        if (holder is not null && holder.Version == version) return holder.Items;
+        int version = Volatile.Read(ref _version);
+        Holder? holder = _holder;
+        if (holder is not null && holder.Version == version)
+        {
+            return holder.Items;
+        }
 
         // Built after reading the version: a change in between only makes the next reader build again
-        var items = build();
+        T[] items = build();
         _holder = new Holder(version, items);
         return items;
     }
@@ -103,8 +110,11 @@ public struct SnapshotEnumerator<T>
     /// <inheritdoc/>
     public bool MoveNext()
     {
-        var next = _index + 1;
-        if (next >= _items.Length) return false;
+        int next = _index + 1;
+        if (next >= _items.Length)
+        {
+            return false;
+        }
 
         _index = next;
         return true;

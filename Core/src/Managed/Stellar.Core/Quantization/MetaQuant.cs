@@ -25,7 +25,11 @@ public class MetaQuant
     /// <exception cref="ArgumentException">Thrown for <see cref="Identifier.Empty"/>.</exception>
     public MetaQuant(Identifier identifier)
     {
-        if (identifier.IsEmpty) throw new ArgumentException("A meta quant needs an identifier", nameof(identifier));
+        if (identifier.IsEmpty)
+        {
+            throw new ArgumentException("A meta quant needs an identifier", nameof(identifier));
+        }
+
         UID = identifier;
     }
 

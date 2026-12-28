@@ -1,4 +1,5 @@
 using Stellar.Kernel.EntryPoint;
+using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Runtime.Diagnostics;
 using Stellar.Runtime.Failures;
@@ -31,7 +32,7 @@ public sealed class RuntimeHost
         Dispatcher = new MainThreadDispatcher();
         Control = new EngineControl();
         Context = new RuntimeContext(launch, log ?? new RuntimeLog(), Dispatcher, Control);
-        _pipeline = new RuntimePipeline((stages ?? DefaultStages()).ToList());
+        _pipeline = new RuntimePipeline([.. stages ?? DefaultStages()]);
     }
 
     /// <summary>
@@ -75,11 +76,12 @@ public sealed class RuntimeHost
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
         // Everything from here on belongs to this engine, on this thread and wherever the work flows from it
-        using var scope = EngineScope.Enter(Context.Engine);
+        using EngineScope.Scope scope = EngineScope.Enter(Context.Engine);
 
         try
         {
-            var failed = MainThreadPump.Run(Dispatcher, Context.Catchers.Engine, CatchLevel.Engine, () => _pipeline.RunAsync(Context));
+            IRuntimeStage? failed = MainThreadPump.Run(Dispatcher, Context.Catchers.Engine, CatchLevel.Engine,
+                () => _pipeline.RunAsync(Context));
             return ExitCode(failed);
         }
         catch (Exception exception)
@@ -105,8 +107,15 @@ public sealed class RuntimeHost
 
     private int ExitCode(IRuntimeStage? failed)
     {
-        if (failed?.CatchLevel == CatchLevel.Runtime) return RuntimeExitCodes.StartupFailure;
-        if (Context.RequestedExitCode is { } code) return code;
+        if (failed?.CatchLevel == CatchLevel.Runtime)
+        {
+            return RuntimeExitCodes.StartupFailure;
+        }
+
+        if (Context.RequestedExitCode is { } code)
+        {
+            return code;
+        }
 
         return failed is not null || Control.StopReason == StopReason.CriticalError
             ? RuntimeExitCodes.Failure
@@ -116,7 +125,10 @@ public sealed class RuntimeHost
     private void OnCancelKeyPress(object? sender, ConsoleCancelEventArgs arguments)
     {
         // The first Ctrl+C stops the engine properly, a second one kills the process
-        if (Control.IsStopRequested) return;
+        if (Control.IsStopRequested)
+        {
+            return;
+        }
 
         arguments.Cancel = true;
         Control.RequestStop(StopReason.Regular);
@@ -126,7 +138,10 @@ public sealed class RuntimeHost
     {
         arguments.SetObserved();
 
-        var failure = Context.Catchers.MainLoop.Report(arguments.Exception, "an unobserved task");
-        if (RuntimeCatchers.MustStop(CatchLevel.MainLoop, failure)) Control.RequestStop(failure!);
+        Failure? failure = Context.Catchers.MainLoop.Report(arguments.Exception, "an unobserved task");
+        if (RuntimeCatchers.MustStop(CatchLevel.MainLoop, failure))
+        {
+            Control.RequestStop(failure!);
+        }
     }
 }

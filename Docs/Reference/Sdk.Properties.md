@@ -43,7 +43,8 @@ The project wins over `config/`, `config/` over the defaults.
 
 | Property / item | Default | Meaning |
 |---|---|---|
-| `StellarDependencies` | | The modules the project depends on, separated by `;`: how a game declares them |
+| `StellarProjectAutoDependencies` | `true` | Take `StellarDependency` items from `Dependencies` of the `.stellar.project`: how a game declares its modules |
+| `StellarDependencies` | | The modules the project depends on, separated by `;`, in the project file: older projects |
 | `<PackageReference Include="Id"/>` | | A module the project depends on, declared as a package: the version is the one of the installation |
 | `<StellarDependency Include="Id"/>` | the `Dependencies` of the descriptor | A module the project depends on, as a module descriptor declares it |
 | `StellarCheckSolution` | `true` | `false`: no warning for a module built from sources and missing from the solution |
@@ -80,6 +81,8 @@ Read-only, set by the SDK: `StellarIsModule`, `StellarModuleKnown`, `StellarModu
 | `StellarEnableAssets` | `true` | Copy and embed the assets of `.stellar.project` |
 | `StellarEnableResourceCompilation` | `true` | Compile the resources |
 | `StellarEnableRuntimeConfiguration` | `true` | Generate the runtime configuration |
+| `StellarEnableAddons` | `true` | Call the `StellarBuildAddon` items: tools of the user, at a stage of the build ([Addons](../Architecture/Sdk.md#addons)) |
+| `StellarCommand` | `stellar` | The command the addons are called through |
 | `StellarEnableLauncher` | `true` | Generate the launcher of a game: the executable, `<name>.Launcher.dll` |
 | `StellarRuntimeConfigType` | `Embedded` | `Embedded` (a resource of the assembly, of a game or of a module) or `External` (a file next to it: a module taken from a package has none). The assembly says which, the runtime needs nothing else |
 | `StellarLocalizationIndexType` | `External` | The same for localization files |

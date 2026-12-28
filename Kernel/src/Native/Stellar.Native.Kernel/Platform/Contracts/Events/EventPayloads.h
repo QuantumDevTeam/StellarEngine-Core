@@ -62,7 +62,8 @@ namespace Stellar::Native::Kernel::Platform::Events
     struct API MouseMovePayload final
     {
         Math::Vectors::Vector2<int32_t> Pos{}; ///< Absolute cursor position in client coordinates.
-        Math::Vectors::Vector2<float> Rel{};   ///< Relative motion since the previous event, when provided by the backend.
+        Math::Vectors::Vector2<float> Rel
+                {};   ///< Relative motion since the previous event, when provided by the backend.
         ModifierKeys Mods = ModifierKeys::None;///< Modifier and mouse-button state during the movement.
     };
 

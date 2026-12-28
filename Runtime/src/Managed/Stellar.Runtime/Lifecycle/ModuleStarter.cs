@@ -36,7 +36,10 @@ public static class ModuleStarter
         context.Log.Step($"Starting {module}");
         context.MarkStarted(module);
 
-        if (module.EntryPointType is null) return;
+        if (module.EntryPointType is null)
+        {
+            return;
+        }
 
         RuntimeConfiguration configuration = ModuleConfiguration.For(
             context.Configuration ?? new RuntimeConfiguration(),
@@ -66,7 +69,9 @@ public static class ModuleStarter
         }
 
         if (context.MainLoop is { } mainLoop && TakesPartInFrames(entryPoint))
+        {
             mainLoop.Add(entryPoint, order: module.IsApplication ? ApplicationOrder : EngineOrder);
+        }
     }
 
     /// <summary>

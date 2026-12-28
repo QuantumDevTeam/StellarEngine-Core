@@ -28,7 +28,7 @@ public readonly record struct ContractVersion(uint Major, uint Minor)
     /// <inheritdoc/>
     public int CompareTo(ContractVersion other)
     {
-        var major = Major.CompareTo(other.Major);
+        int major = Major.CompareTo(other.Major);
         return major != 0 ? major : Minor.CompareTo(other.Minor);
     }
 

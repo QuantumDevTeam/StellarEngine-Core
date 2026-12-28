@@ -33,14 +33,18 @@ public static class ModuleSynchronizer
         ModuleResolution resolution = ModuleResolver.Resolve(installation, manifest);
 
         if (!resolution.IsValid)
+        {
             throw Failure(resolution.Errors);
+        }
 
         ModuleGraphResult graph = ModuleGraph.Analyze(resolution.Modules.Select(module => module.Descriptor));
         if (!graph.IsValid)
+        {
             throw Failure(graph.Errors);
+        }
 
-        Dictionary<string, ResolvedModule> byId = resolution.Modules.ToDictionary(module => module.Id);
-        return new ModuleSet(resolution, graph.LoadOrder.Select(descriptor => byId[descriptor.Id]).ToList());
+        var byId = resolution.Modules.ToDictionary(module => module.Id);
+        return new ModuleSet(resolution, [.. graph.LoadOrder.Select(descriptor => byId[descriptor.Id])]);
     }
 
     /// <summary>
@@ -55,11 +59,17 @@ public static class ModuleSynchronizer
         ModuleSet set = Load(installation);
 
         foreach (string warning in set.Resolution.Warnings)
+        {
             logger.Warning(warning);
+        }
 
         foreach (ResolvedModule module in set.LoadOrder.Where(module => module.Source == ModuleSource.External))
+        {
             if (module.Directory is { } directory)
+            {
                 ModuleFeed.EnsureReachable(installation, directory, logger);
+            }
+        }
 
         bool catalogChanged =
             FileWriter.WriteAllText(installation.ModuleCatalog, ModuleCatalogGenerator.Render(set.LoadOrder));
@@ -67,9 +77,13 @@ public static class ModuleSynchronizer
             FileWriter.WriteAllText(installation.ModuleLock, StellarJson.Serialize(new ModuleLockFile(set.LoadOrder)));
 
         if (catalogChanged || lockChanged)
+        {
             logger.Info($"Module catalog updated: {set.LoadOrder.Count} module(s), {installation.ModuleCatalog}");
+        }
         else
+        {
             logger.Verbose("Module catalog is up to date");
+        }
 
         return set;
     }
@@ -91,18 +105,22 @@ public sealed class ModuleLockFile
     /// </summary>
     public ModuleLockFile(IEnumerable<ResolvedModule> loadOrder)
     {
-        Modules = loadOrder.Select(module => new Entry
-        {
-            Id = module.Id,
-            Version = module.Descriptor.Version ?? string.Empty,
-            Level = module.Descriptor.Level.ToString(),
-            Source = module.Source.ToString(),
-            Link = module.Link.ToString(),
-            Directory = module.Directory,
-            Project = module.ProjectPath,
-            NativeProjects = module.NativeProjectPaths,
-            Dependencies = module.Descriptor.Dependencies
-        }).ToArray();
+        Modules =
+        [
+            .. loadOrder.Select(module => new Entry
+            {
+                Id = module.Id,
+                Version = module.Descriptor.Version ?? string.Empty,
+                Level = module.Descriptor.Level.ToString(),
+                Source = module.Source.ToString(),
+                Link = module.Link.ToString(),
+                Directory = module.Directory,
+                Project = module.ProjectPath,
+                NativeProjects = module.NativeProjectPaths,
+                Dependencies = module.Descriptor.Dependencies,
+                After = module.Descriptor.After
+            })
+        ];
     }
 
     /// <summary>Gets the modules in load order.</summary>
@@ -133,9 +151,12 @@ public sealed class ModuleLockFile
         public string? Project { get; init; }
 
         /// <summary>Gets the native projects.</summary>
-        public string[] NativeProjects { get; init; } = new string[0];
+        public string[] NativeProjects { get; init; } = [];
 
         /// <summary>Gets the dependencies.</summary>
-        public string[] Dependencies { get; init; } = new string[0];
+        public string[] Dependencies { get; init; } = [];
+
+        /// <summary>Gets the modules it starts after, when they are there.</summary>
+        public string[] After { get; init; } = [];
     }
 }

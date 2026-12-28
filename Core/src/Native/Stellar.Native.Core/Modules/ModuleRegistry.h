@@ -9,7 +9,8 @@
 namespace Stellar::Native::Core::Modules
 {
     /// @brief Checks whether a module built against @p required can run on this engine.
-    [[nodiscard]] constexpr bool IsContractSatisfied(StellarContractVersion provided, StellarContractVersion required) noexcept
+    [[nodiscard]] constexpr bool IsContractSatisfied(StellarContractVersion provided,
+                                                     StellarContractVersion required) noexcept
     {
         return provided.major == required.major && provided.minor >= required.minor;
     }

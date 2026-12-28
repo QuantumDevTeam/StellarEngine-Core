@@ -72,7 +72,7 @@ public class ConfigurationTests
     {
         var configuration = new RuntimeConfiguration { Settings = { ["LogPath"] = "a.log", ["Custom"] = "x" } };
 
-        Dictionary<string, string> settings = RuntimeSettings
+        var settings = RuntimeSettings
             .Create(configuration, ["--stellar:logpath=b.log", "--stellar:New=1"]).ToDictionary();
 
         settings.Should().HaveCount(3);

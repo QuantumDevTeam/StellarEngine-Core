@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+
 using Stellar.Kernel.Configuration.Manifest;
 using Stellar.Tools.Environment;
 
@@ -21,7 +22,9 @@ public static class ModuleDiscovery
     public static IReadOnlyList<string> Discover(StellarInstallation installation, ModuleDiscoverySettings settings)
     {
         if (!settings.Enabled)
+        {
             return new string[0];
+        }
 
         return Discover(settings.Directories.Select(installation.Resolve), settings.Depth);
     }
@@ -34,35 +37,47 @@ public static class ModuleDiscovery
     /// <returns>The descriptor files, sorted.</returns>
     public static IReadOnlyList<string> Discover(IEnumerable<string> directories, int depth)
     {
-        var found = new List<string>();
+        List<string> found = [];
 
-        foreach (var directory in directories.Where(Directory.Exists))
+        foreach (string directory in directories.Where(Directory.Exists))
+        {
             Search(directory, depth, found);
+        }
 
-        return found.Distinct().OrderBy(path => path, System.StringComparer.Ordinal).ToList();
+        return [.. found.Distinct().OrderBy(path => path, System.StringComparer.Ordinal)];
     }
 
     private static void Search(string directory, int depth, List<string> found)
     {
         if (depth <= 0)
-            return;
-
-        foreach (var child in Directory.GetDirectories(directory).OrderBy(path => path, System.StringComparer.Ordinal))
         {
-            var name = Path.GetFileName(child);
+            return;
+        }
+
+        foreach (string child in Directory.GetDirectories(directory)
+                     .OrderBy(path => path, System.StringComparer.Ordinal))
+        {
+            string name = Path.GetFileName(child);
 
             // Hidden folders and build output hold no modules of theirs
-            if (name.StartsWith(".") || name.Equals("bin", System.StringComparison.OrdinalIgnoreCase) ||
-                name.Equals("obj", System.StringComparison.OrdinalIgnoreCase))
+            if (name.StartsWith(".")
+                || name.Equals("bin", System.StringComparison.OrdinalIgnoreCase)
+                || name.Equals("obj", System.StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
-            var descriptor = ModuleDescriptorFile.Find(child);
+            string? descriptor = ModuleDescriptorFile.Find(child);
 
             // A module ends the search: nothing inside it is another module of the installation
             if (descriptor is not null)
+            {
                 found.Add(descriptor);
+            }
             else
+            {
                 Search(child, depth - 1, found);
+            }
         }
     }
 }

@@ -34,7 +34,7 @@ public sealed class FailureSystem
 
     private readonly Func<ILogger?> _logger;
     private readonly Func<IEngineControl?> _control;
-    private readonly ConcurrentList<Subscription> _handlers = new();
+    private readonly ConcurrentList<Subscription> _handlers = [];
     private readonly Catalog<FailureLevel, FailureReaction> _reactions = new();
     private readonly Catalog<(FailureKind Kind, FailureLevel Level), FailureReaction> _kindReactions = new();
 
@@ -55,8 +55,10 @@ public sealed class FailureSystem
         _logger = logger ?? (() => null);
         _control = control ?? (() => null);
 
-        foreach (var level in Enum.GetValues<FailureLevel>())
+        foreach (FailureLevel level in Enum.GetValues<FailureLevel>())
+        {
             _reactions.Set(level, FailureReactions.Default(level));
+        }
     }
 
     private static LogLevel LogLevelOf(FailureLevel level)
@@ -82,8 +84,12 @@ public sealed class FailureSystem
     {
         ArgumentNullException.ThrowIfNull(failure);
 
-        if (_kindReactions.TryGet((failure.Kind, failure.Level), out var byKind)) return byKind;
-        return _reactions.TryGet(failure.Level, out var byLevel)
+        if (_kindReactions.TryGet((failure.Kind, failure.Level), out FailureReaction byKind))
+        {
+            return byKind;
+        }
+
+        return _reactions.TryGet(failure.Level, out FailureReaction byLevel)
             ? byLevel
             : FailureReactions.Default(failure.Level);
     }
@@ -93,14 +99,23 @@ public sealed class FailureSystem
     {
         ArgumentNullException.ThrowIfNull(failure);
 
-        var reaction = ReactionTo(failure);
-        if (!failure.MarkReported(reaction)) return failure.Reaction!.Value;
-
-        if ((reaction & FailureReaction.Log) != 0) _logger()?.Log(LogLevelOf(failure.Level), Describe(failure));
-
-        foreach (var subscription in _handlers.AsSpan())
+        FailureReaction reaction = ReactionTo(failure);
+        if (!failure.MarkReported(reaction))
         {
-            if (!subscription.Filter.Matches(failure)) continue;
+            return failure.Reaction!.Value;
+        }
+
+        if ((reaction & FailureReaction.Log) != 0)
+        {
+            _logger()?.Log(LogLevelOf(failure.Level), Describe(failure));
+        }
+
+        foreach (Subscription subscription in _handlers.AsSpan())
+        {
+            if (!subscription.Filter.Matches(failure))
+            {
+                continue;
+            }
 
             try
             {
@@ -114,7 +129,10 @@ public sealed class FailureSystem
             }
         }
 
-        if ((reaction & FailureReaction.StopEngine) != 0) _control()?.RequestStop(StopReason.CriticalError, failure);
+        if ((reaction & FailureReaction.StopEngine) != 0)
+        {
+            _control()?.RequestStop(StopReason.CriticalError, failure);
+        }
 
         return reaction;
     }

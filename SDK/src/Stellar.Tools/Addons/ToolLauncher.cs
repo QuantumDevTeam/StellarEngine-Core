@@ -36,16 +36,21 @@ public static class ToolLauncher
     /// <param name="logger">The output a library gets.</param>
     /// <returns>Its exit code.</returns>
     /// <exception cref="ToolException">Thrown if the tool is not there, or its project does not build.</exception>
-    public static int Run(RegisteredTool tool, IReadOnlyList<string> arguments, string workingDirectory,
+    public static int Run(
+        RegisteredTool tool, IReadOnlyList<string> arguments, string workingDirectory,
         ToolRunOptions options, IToolLogger logger)
     {
         string entry = tool.ResolveEntry();
         if (ToolRegistry.IsProject(entry))
+        {
             entry = Build(tool, entry, options);
+        }
 
         if (ToolLibrary.IsLibrary(entry))
+        {
             return ToolLibrary.Load(entry).Run(new ToolContext(arguments, workingDirectory,
                 StellarInstallation.TryLocate(workingDirectory), logger));
+        }
 
         bool assembly = entry.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
         using Process process = Start(assembly ? "dotnet" : entry,
@@ -71,9 +76,11 @@ public static class ToolLauncher
     /// </summary>
     private static string Build(RegisteredTool tool, string project, ToolRunOptions options)
     {
-        var arguments = new List<string> { "msbuild", project, "-nologo", "-verbosity:quiet" };
+        List<string> arguments = ["msbuild", project, "-nologo", "-verbosity:quiet"];
         if (!options.NoBuild)
+        {
             arguments.AddRange(["-restore", "-target:Build"]);
+        }
 
         arguments.AddRange([$"-property:Configuration={options.Configuration}", "-getProperty:TargetPath"]);
 
@@ -83,21 +90,28 @@ public static class ToolLauncher
         process.WaitForExit();
 
         if (process.ExitCode != 0)
+        {
             throw new ToolException(
-                $"The tool '{tool.Name}' did not build: {project}" +
-                (options.NoBuild ? string.Empty : ". --no-build runs what was built before"));
+                $"The tool '{tool.Name}' did not build: {project}"
+                + (options.NoBuild ? string.Empty : ". --no-build runs what was built before"));
+        }
 
         if (output.Length == 0)
+        {
             throw new ToolException(
                 $"{project} has no single output, as one with several frameworks: add the built program instead");
+        }
 
         if (!File.Exists(output))
+        {
             throw new ToolException($"The tool '{tool.Name}' is not built: there is no {output}");
+        }
 
         return output;
     }
 
-    private static Process Start(string program, IEnumerable<string> arguments, string workingDirectory,
+    private static Process Start(
+        string program, IEnumerable<string> arguments, string workingDirectory,
         bool readOutput)
     {
         var start = new ProcessStartInfo(program, string.Join(" ", arguments.Select(Quote)))
@@ -125,10 +139,12 @@ public static class ToolLauncher
     public static string Quote(string argument)
     {
         if (argument.Length != 0 && !argument.Any(symbol => char.IsWhiteSpace(symbol) || symbol == '"'))
+        {
             return argument;
+        }
 
         var result = new StringBuilder("\"");
-        var backslashes = 0;
+        int backslashes = 0;
 
         foreach (char symbol in argument)
         {

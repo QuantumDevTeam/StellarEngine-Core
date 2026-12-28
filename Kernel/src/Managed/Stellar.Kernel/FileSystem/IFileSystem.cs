@@ -1,4 +1,5 @@
 using System;
+
 using Stellar.Kernel.Data.Catalog;
 using Stellar.Kernel.Quantization;
 

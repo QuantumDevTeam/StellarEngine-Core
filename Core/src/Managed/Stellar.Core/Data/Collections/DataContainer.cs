@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
+
 using Stellar.Core.Data.Registry;
 using Stellar.Core.Quantization;
 using Stellar.Kernel.Data.Collections;
@@ -37,7 +38,10 @@ public abstract class DataContainer<TKey, TValue>
         Registrations = new Registrations(this);
 
         // Called before the constructors of derived classes: an override returns a constant
-        if (RegistersImplicitly) Global.CoreEngine.Current.Registry.RegisterImplicitly(this, typeof(IDataContainer));
+        if (RegistersImplicitly)
+        {
+            Global.CoreEngine.Current.Registry.RegisterImplicitly(this, typeof(IDataContainer));
+        }
     }
 
     /// <inheritdoc/>
@@ -92,7 +96,7 @@ public abstract class DataContainer<TKey, TValue>
     /// <inheritdoc/>
     public TValue Get(TKey key)
     {
-        return Items.TryGet(key, out var value)
+        return Items.TryGet(key, out TValue? value)
             ? value
             : throw new KeyNotFoundException($"{key} is not in {GetType().Name} {UID}");
     }
@@ -144,6 +148,9 @@ public abstract class DataContainer<TKey, TValue>
     /// <exception cref="InvalidOperationException">Thrown if it is.</exception>
     protected void ThrowIfSealed()
     {
-        if (_sealed) throw new InvalidOperationException($"{this} is sealed: its contents never change again");
+        if (_sealed)
+        {
+            throw new InvalidOperationException($"{this} is sealed: its contents never change again");
+        }
     }
 }

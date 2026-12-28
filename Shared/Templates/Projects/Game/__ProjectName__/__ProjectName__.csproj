@@ -1,8 +1,6 @@
 <Project Sdk="Stellar.Sdk">
     <PropertyGroup>
+        <!-- The modules of the engine this project uses are "Dependencies" of {{ProjectName}}.stellar.project -->
         <StellarSdkUsage>ExecutableModule</StellarSdkUsage>
-
-        <!-- The modules of the engine this project uses, separated by ';': Stellar.FileSystem;Stellar.Audio -->
-        <StellarDependencies></StellarDependencies>
     </PropertyGroup>
 </Project>

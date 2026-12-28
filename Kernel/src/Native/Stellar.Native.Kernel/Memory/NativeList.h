@@ -55,7 +55,8 @@ namespace Stellar::Native::Kernel::Memory
             {
                 int32_t current = state.load(std::memory_order_relaxed);
                 if ((current & (STELLAR_NATIVE_LIST_WRITER | STELLAR_NATIVE_LIST_WAITING)) == 0
-                    && state.compare_exchange_weak(current, current + 1, std::memory_order_acquire, std::memory_order_relaxed))
+                    && state.compare_exchange_weak(current, current + 1, std::memory_order_acquire,
+                                                   std::memory_order_relaxed))
                     return;
 
                 Pause(spins);
@@ -81,7 +82,8 @@ namespace Stellar::Native::Kernel::Memory
                 }
                 else if ((current & STELLAR_NATIVE_LIST_WAITING) == 0)
                 {
-                    state.compare_exchange_weak(current, current | STELLAR_NATIVE_LIST_WAITING, std::memory_order_relaxed);
+                    state.compare_exchange_weak(current, current | STELLAR_NATIVE_LIST_WAITING,
+                                                std::memory_order_relaxed);
                 }
 
                 Pause(spins);
@@ -100,8 +102,8 @@ namespace Stellar::Native::Kernel::Memory
         Ptr<StellarNativeList> _list;
 
     public:
-        explicit NativeListReadScope(Link<StellarNativeList> list) noexcept :
-            _list(list) { NativeListLock::EnterRead(list); }
+        explicit NativeListReadScope(Link<StellarNativeList> list) noexcept
+            : _list(list) { NativeListLock::EnterRead(list); }
 
         ~NativeListReadScope() { NativeListLock::ExitRead(*_list); }
 
@@ -115,8 +117,8 @@ namespace Stellar::Native::Kernel::Memory
         Ptr<StellarNativeList> _list;
 
     public:
-        explicit NativeListWriteScope(Link<StellarNativeList> list) noexcept :
-            _list(list) { NativeListLock::EnterWrite(list); }
+        explicit NativeListWriteScope(Link<StellarNativeList> list) noexcept
+            : _list(list) { NativeListLock::EnterWrite(list); }
 
         ~NativeListWriteScope() { NativeListLock::ExitWrite(*_list); }
 
@@ -137,9 +139,9 @@ namespace Stellar::Native::Kernel::Memory
     public:
         /// @param list The header; its element size must be sizeof(T) (IsOf).
         /// @param api The functions of the allocators, for growing.
-        NativeListView(Link<StellarNativeList> list, Link<const StellarMemoryApi> api) noexcept :
-            _list(list),
-            _api(api) {}
+        NativeListView(Link<StellarNativeList> list, Link<const StellarMemoryApi> api) noexcept
+            : _list(list),
+              _api(api) {}
 
         /// @brief Gets whether a header holds elements of type T.
         [[nodiscard]] static bool IsOf(Link<const StellarNativeList> list) noexcept
@@ -218,8 +220,8 @@ namespace Stellar::Native::Kernel::Memory
     public:
         /// @param allocator The allocator of the buffer; the list holds a reference to it.
         /// @param api The functions of the allocators.
-        NativeList(Ptr<StellarAllocator> allocator, Link<const StellarMemoryApi> api) noexcept :
-            _api(api)
+        NativeList(Ptr<StellarAllocator> allocator, Link<const StellarMemoryApi> api) noexcept
+            : _api(api)
         {
             _list.elementSize = static_cast<int32_t>(sizeof(T));
             _list.alignment = static_cast<uint32_t>(alignof(T) < 16 ? 16 : alignof(T));
@@ -229,7 +231,8 @@ namespace Stellar::Native::Kernel::Memory
 
         ~NativeList()
         {
-            _api->free(_list.allocator, _list.data, static_cast<size_t>(_list.elementSize) * static_cast<size_t>(_list.capacity));
+            _api->free(_list.allocator, _list.data,
+                       static_cast<size_t>(_list.elementSize) * static_cast<size_t>(_list.capacity));
             _api->release(_list.allocator);
         }
 

@@ -19,7 +19,7 @@ public sealed class TimeSystem
     {
         Source = source ?? new StopwatchTimeSource();
 
-        var now = Source.Now;
+        double now = Source.Now;
         SystemClock = new Clock(this, ITimeSystem.SystemClockName, null, 1, now);
         EngineClock = new Clock(this, ITimeSystem.EngineClockName, SystemClock, 1, now) { FixedStep = fixedStep };
 
@@ -53,7 +53,7 @@ public sealed class TimeSystem
         {
             lock (Gate)
             {
-                return _clocks.Values.ToList();
+                return [.. _clocks.Values];
             }
         }
     }
@@ -65,7 +65,7 @@ public sealed class TimeSystem
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
 
-        var parentClock = parent switch
+        Clock parentClock = parent switch
         {
             null => EngineClock,
             Clock clock when clock.Belongs(this) => clock,
@@ -75,7 +75,9 @@ public sealed class TimeSystem
         lock (Gate)
         {
             if (_clocks.ContainsKey(name))
+            {
                 throw new ArgumentException($"There is a clock named {name} already", nameof(name));
+            }
 
             var created = new Clock(this, name, parentClock, scale, Source.Now);
             _clocks[name] = created;
@@ -95,13 +97,19 @@ public sealed class TimeSystem
     /// <inheritdoc/>
     public bool Remove(IClock clock)
     {
-        if (clock is not Clock removed || ReferenceEquals(removed, SystemClock) ||
-            ReferenceEquals(removed, EngineClock))
+        if (clock is not Clock removed
+            || ReferenceEquals(removed, SystemClock)
+            || ReferenceEquals(removed, EngineClock))
+        {
             return false;
+        }
 
         lock (Gate)
         {
-            if (!_clocks.TryGetValue(removed.Name, out var known) || !ReferenceEquals(known, removed)) return false;
+            if (!_clocks.TryGetValue(removed.Name, out Clock? known) || !ReferenceEquals(known, removed))
+            {
+                return false;
+            }
 
             RemoveTree(removed);
             removed.Detach();
@@ -111,7 +119,11 @@ public sealed class TimeSystem
 
     private void RemoveTree(Clock clock)
     {
-        foreach (var child in clock.Children.ToList()) RemoveTree(child);
+        foreach (Clock child in clock.Children.ToList())
+        {
+            RemoveTree(child);
+        }
+
         _clocks.Remove(clock.Name);
     }
 }

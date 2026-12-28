@@ -42,5 +42,4 @@ public sealed record ToolContext(
     IReadOnlyList<string> Arguments,
     string WorkingDirectory,
     StellarInstallation? Installation,
-    IToolLogger Logger
-);
+    IToolLogger Logger);

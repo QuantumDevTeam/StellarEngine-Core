@@ -12,6 +12,12 @@
           "type": "string",
           "description": "Full type name of the entry point, or \"default\" for {AssemblyName}.EntryPoint"
         },
+        "Dependencies": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true,
+          "description": "The modules a game depends on. Stellar.Kernel, Stellar.Core and Stellar.Runtime are implicit. A module names its own in its .stellar.module"
+        },
         "Assets": {
           "type": "object",
           "description": "Files copied or embedded as they are. All lists are glob patterns relative to the project",

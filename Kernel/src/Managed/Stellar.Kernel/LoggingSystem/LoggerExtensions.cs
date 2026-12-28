@@ -67,9 +67,7 @@ public static class LoggerExtensions
     public static void Exception(this ILogger logger, string message, Exception exception)
     {
         logger.Log(LogLevel.Exception,
-            $"{message}\n" +
-            $"{exception}\n" +
-            $"{exception.GetType()}:  {exception.Message}");
+            $"{message}\n" + $"{exception}\n" + $"{exception.GetType()}:  {exception.Message}");
     }
 
     /// <summary>

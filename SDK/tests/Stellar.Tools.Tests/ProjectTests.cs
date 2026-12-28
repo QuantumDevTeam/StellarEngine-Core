@@ -53,6 +53,32 @@ public class ProjectFileResolverTests
     }
 
     [Fact]
+    public void Dependencies_AreTheNamesOfTheProjectSection_EachOnce()
+    {
+        using var directory = new TempDirectory();
+
+        StellarProject project = Project(directory, """
+                                                    { "Project": { "Dependencies": [
+                                                        "Stellar.JobSystem",
+                                                        " Stellar.FileSystem ", "", "Stellar.JobSystem"
+                                                    ] } }
+                                                    """);
+
+        project.Dependencies.Should().Equal("Stellar.JobSystem", "Stellar.FileSystem");
+    }
+
+    [Theory]
+    [InlineData("{ }")]
+    [InlineData("""{ "Project": { } }""")]
+    [InlineData("""{ "Project": { "Dependencies": null } }""")]
+    public void Dependencies_AreEmpty_WhenTheFileNamesNone(string json)
+    {
+        using var directory = new TempDirectory();
+
+        Project(directory, json).Dependencies.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Resolve_NeverPicksBuildOutput()
     {
         using var directory = new TempDirectory();
@@ -140,7 +166,7 @@ public class RuntimeConfigurationTests
         directory.Write("Assets/b.txt");
         directory.Write("Loc/en.stellar.loc.index");
 
-        StellarProject project = StellarProject.Load(directory.Write("Demo.stellar.project", """
+        var project = StellarProject.Load(directory.Write("Demo.stellar.project", """
             {
               "Project": {
                 "Assets": { "Include": ["Assets/a.txt"], "Embedded": ["Assets/b.txt"] },
@@ -214,10 +240,10 @@ public class RuntimeConfigurationTests
             new LauncherAssembly("Game.Launcher", "1.0.0"),
             [new LauncherAssembly("Stellar.Runtime", "0.7.0"), new LauncherAssembly("Stellar.Kernel", "0.7.0")]);
 
-        JObject document = Newtonsoft.Json.Linq.JObject.Parse(json);
+        var document = JObject.Parse(json);
         document["runtimeTarget"]!["name"]!.ToString().Should().Be(".NETCoreApp,Version=v9.0");
 
-        var target = (Newtonsoft.Json.Linq.JObject)document["targets"]![".NETCoreApp,Version=v9.0"]!;
+        var target = (JObject)document["targets"]![".NETCoreApp,Version=v9.0"]!;
         target.Properties().Select(property => property.Name).Should()
             .BeEquivalentTo("Game.Launcher/1.0.0", "Stellar.Runtime/0.7.0", "Stellar.Kernel/0.7.0");
         target["Game.Launcher/1.0.0"]!["dependencies"]!["Stellar.Runtime"]!.ToString().Should().Be("0.7.0");
@@ -254,6 +280,20 @@ public class RuntimeModulePlannerTests
         plan.Select(module => module.Id).Should().Equal(
             "Stellar.Kernel", "Stellar.Core", "Stellar.Logging", "Stellar.Audio", "Stellar.Graphic");
         plan.Single(module => module.Id == "Stellar.Graphic").Dependencies.Should().Equal("Stellar.Logging");
+        unknown.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Plan_StartsAModuleAfterTheOnesItNames_WhenTheApplicationHasThem()
+    {
+        CatalogModule jobs = Module("Stellar.Jobs", ModuleLevel.CoreModule) with { After = ["Stellar.Logging"] };
+        CatalogModule[] catalog = [.. Catalog, jobs];
+
+        RuntimeModulePlanner.Plan(catalog, ["Stellar.Jobs", "Stellar.Logging"], out _)
+            .Select(module => module.Id).Should().Equal("Stellar.Logging", "Stellar.Jobs");
+
+        RuntimeModulePlanner.Plan(catalog, ["Stellar.Jobs"], out IReadOnlyList<string> unknown)
+            .Select(module => module.Id).Should().Equal(["Stellar.Jobs"], "After brings no module in");
         unknown.Should().BeEmpty();
     }
 
@@ -420,7 +460,9 @@ public class InstallerTests
                      installation.Modules, installation.Packages, installation.Tools, installation.Manifests,
                      installation.Config, installation.Projects
                  })
+        {
             Directory.Exists(path).Should().BeTrue(path);
+        }
 
         File.Exists(installation.ModuleCatalog).Should().BeTrue();
         File.ReadAllText(Path.Combine(installation.Modules, "Directory.Build.props")).Should().Be("isolation");

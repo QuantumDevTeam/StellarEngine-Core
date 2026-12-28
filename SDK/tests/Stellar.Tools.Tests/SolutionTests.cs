@@ -60,7 +60,10 @@ public class SolutionFileTests
     [Fact]
     public void APathOnAnotherDrive_StaysWhole()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
 
         SolutionFile.Relative(@"C:\games\demo", @"F:\engine\Core.csproj").Should().Be(@"F:\engine\Core.csproj");
     }
@@ -175,7 +178,7 @@ public class SolutionScaffolderTests
             ["Demo.csproj"] = [core], ["Tools.csproj"] = [], ["Stellar.Core.csproj"] = []
         });
 
-        StellarSolution solution = StellarSolution.Find(Path.Combine(directory.Path, "Demo"))!;
+        var solution = StellarSolution.Find(Path.Combine(directory.Path, "Demo"))!;
         string path = solution.Sync(new SolutionGenerator(Path.Combine(directory.Path, "stellar"), references,
             NullToolLogger.Instance));
 

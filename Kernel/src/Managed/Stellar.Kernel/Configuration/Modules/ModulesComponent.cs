@@ -1,5 +1,3 @@
-using System;
-
 namespace Stellar.Kernel.Configuration.Modules;
 
 /// <summary>
@@ -27,5 +25,5 @@ public class ModulesComponent
     /// <summary>
     /// Gets or sets the modules, every module after the ones it depends on.
     /// </summary>
-    public RuntimeModuleData[] Modules { get; set; } = Array.Empty<RuntimeModuleData>();
+    public RuntimeModuleData[] Modules { get; set; } = [];
 }

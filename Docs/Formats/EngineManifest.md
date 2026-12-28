@@ -82,8 +82,10 @@ The modules are rejected, and nothing is written, for:
 - a dependency on an unknown or a disabled module;
 - a dependency on the same or a higher level: a module may only depend on strictly lower levels.
   `Runtime` is the exception, since by its nature it drives the modules above it;
-- dependency cycles.
+- a module that starts after (`After`) one of a higher level;
+- cycles of dependencies and `After`.
 
 Warnings: an implicit dependency listed anyway (`Stellar.Core`), a module folder with no project at all.
 
-The load order is deterministic: dependencies first, then by level, then by name.
+The load order is deterministic: dependencies and the modules of `After` first, then by level, then by
+name.

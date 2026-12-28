@@ -27,7 +27,7 @@ public sealed class ConcurrentList<T>
     /// <param name="comparer">How items compare, for <see cref="Contains"/>, <see cref="IndexOf"/>, <see cref="Remove"/>.</param>
     public ConcurrentList(IEnumerable<T>? items = null, IEqualityComparer<T>? comparer = null)
     {
-        _items = items is null ? [] : items.ToArray();
+        _items = items is null ? [] : [.. items];
         _comparer = comparer ?? EqualityComparer<T>.Default;
     }
 
@@ -87,9 +87,10 @@ public sealed class ConcurrentList<T>
     /// <returns>A new array; empty if the range is.</returns>
     public T[] Slice(int start, int? end = null)
     {
-        var items = _items;
-        var from = Math.Clamp(start < 0 ? items.Length + start : start, 0, items.Length);
-        var to = Math.Clamp(end is null ? items.Length : end.Value < 0 ? items.Length + end.Value : end.Value, 0, items.Length);
+        T[] items = _items;
+        int from = Math.Clamp(start < 0 ? items.Length + start : start, 0, items.Length);
+        int to = Math.Clamp(end is null ? items.Length : end.Value < 0 ? items.Length + end.Value : end.Value, 0,
+            items.Length);
         return to <= from ? [] : items[from..to];
     }
 
@@ -116,8 +117,11 @@ public sealed class ConcurrentList<T>
     public void AddRange(IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        var added = items.ToArray();
-        if (added.Length == 0) return;
+        T[] added = [.. items];
+        if (added.Length == 0)
+        {
+            return;
+        }
 
         int start;
         lock (_writing)
@@ -127,7 +131,12 @@ public sealed class ConcurrentList<T>
         }
 
         if (Changed is { } changed)
-            for (var i = 0; i < added.Length; i++) changed(new CollectionChange<T>(ChangeKind.Added, added[i], start + i));
+        {
+            for (int i = 0; i < added.Length; i++)
+            {
+                changed(new CollectionChange<T>(ChangeKind.Added, added[i], start + i));
+            }
+        }
     }
 
     /// <summary>
@@ -139,7 +148,7 @@ public sealed class ConcurrentList<T>
     {
         lock (_writing)
         {
-            var items = _items;
+            T[] items = _items;
             ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)index, (uint)items.Length, nameof(index));
             _items = [.. items.AsSpan(0, index), item, .. items.AsSpan(index)];
         }
@@ -159,7 +168,11 @@ public sealed class ConcurrentList<T>
         lock (_writing)
         {
             index = IndexOf(item);
-            if (index < 0) return false;
+            if (index < 0)
+            {
+                return false;
+            }
+
             removed = RemoveAtLocked(index);
         }
 
@@ -216,7 +229,11 @@ public sealed class ConcurrentList<T>
     {
         lock (_writing)
         {
-            if (_items.Length == 0) return;
+            if (_items.Length == 0)
+            {
+                return;
+            }
+
             _items = [];
         }
 
@@ -246,10 +263,14 @@ public sealed class ConcurrentList<T>
     /// <returns>The index, or -1.</returns>
     public int IndexOf(T item)
     {
-        var items = _items;
-        for (var i = 0; i < items.Length; i++)
+        T[] items = _items;
+        for (int i = 0; i < items.Length; i++)
+        {
             if (_comparer.Equals(items[i], item))
+            {
                 return i;
+            }
+        }
 
         return -1;
     }
@@ -284,8 +305,8 @@ public sealed class ConcurrentList<T>
 
     private T RemoveAtLocked(int index)
     {
-        var items = _items;
-        var removed = items[index];
+        T[] items = _items;
+        T removed = items[index];
         _items = [.. items.AsSpan(0, index), .. items.AsSpan(index + 1)];
         return removed;
     }

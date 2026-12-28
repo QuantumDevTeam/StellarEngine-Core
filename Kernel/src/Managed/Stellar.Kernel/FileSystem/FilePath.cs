@@ -55,7 +55,7 @@ public readonly struct FilePath
     {
         get
         {
-            var value = Value;
+            string value = Value;
             return value.Substring(value.LastIndexOf('/') + 1);
         }
     }
@@ -67,8 +67,8 @@ public readonly struct FilePath
     {
         get
         {
-            var name = Name;
-            var dot = name.LastIndexOf('.');
+            string name = Name;
+            int dot = name.LastIndexOf('.');
             return dot < 0 ? string.Empty : name.Substring(dot);
         }
     }
@@ -80,8 +80,8 @@ public readonly struct FilePath
     {
         get
         {
-            var name = Name;
-            var dot = name.LastIndexOf('.');
+            string name = Name;
+            int dot = name.LastIndexOf('.');
             return dot < 0 ? name : name.Substring(0, dot);
         }
     }
@@ -94,8 +94,12 @@ public readonly struct FilePath
     {
         get
         {
-            if (_domain is null || Value.Length == 0) throw new InvalidOperationException($"'{this}' has no parent");
-            var slash = Value.LastIndexOf('/');
+            if (_domain is null || Value.Length == 0)
+            {
+                throw new InvalidOperationException($"'{this}' has no parent");
+            }
+
+            int slash = Value.LastIndexOf('/');
             return new FilePath(_domain, slash < 0 ? string.Empty : Value.Substring(0, slash));
         }
     }
@@ -111,8 +115,10 @@ public readonly struct FilePath
     /// </summary>
     /// <param name="domain">The name of the domain.</param>
     /// <returns>The root of <paramref name="domain"/>.</returns>
-    public static FilePath Root(string domain) =>
-        new(FileSystemNames.NormalizeName(domain, nameof(domain)), string.Empty);
+    public static FilePath Root(string domain)
+    {
+        return new FilePath(FileSystemNames.NormalizeName(domain, nameof(domain)), string.Empty);
+    }
 
     /// <summary>
     /// Makes a path from a domain and a path inside it.
@@ -121,9 +127,12 @@ public readonly struct FilePath
     /// <param name="path">The path inside the domain, in any form <see cref="FileSystemNames"/> accepts.</param>
     /// <returns>The path.</returns>
     /// <exception cref="ArgumentException">Thrown if the domain or the path is not valid.</exception>
-    public static FilePath Create(string domain, string path) =>
+    public static FilePath Create(string domain, string path)
+    {
         // ReSharper disable once RedundantArgumentDefaultValue
-        new(FileSystemNames.NormalizeName(domain, nameof(domain)), FileSystemNames.NormalizePath(path, nameof(path)));
+        return new FilePath(FileSystemNames.NormalizeName(domain, nameof(domain)),
+            FileSystemNames.NormalizePath(path, nameof(path)));
+    }
 
     /// <summary>
     /// Reads a path written <c>domain://path</c>.
@@ -131,10 +140,12 @@ public readonly struct FilePath
     /// <param name="text">The text of the path.</param>
     /// <returns>The path.</returns>
     /// <exception cref="FormatException">Thrown if <paramref name="text"/> is not a valid path.</exception>
-    public static FilePath Parse(string text) =>
-        TryParse(text, out var path)
+    public static FilePath Parse(string text)
+    {
+        return TryParse(text, out FilePath path)
             ? path
             : throw new FormatException($"'{text}' is not a path: expected domain://path");
+    }
 
     /// <summary>
     /// Reads a path written <c>domain://path</c>.
@@ -145,15 +156,26 @@ public readonly struct FilePath
     public static bool TryParse(string? text, out FilePath path)
     {
         path = default;
-        if (text is null) return false;
-
-        var separator = text.IndexOf(DomainSeparator, StringComparison.Ordinal);
-        if (separator <= 0) return false;
-
-        if (!FileSystemNames.TryNormalizeName(text.Substring(0, separator), out var domain))
+        if (text is null)
+        {
             return false;
-        if (!FileSystemNames.TryNormalizePath(text.Substring(separator + DomainSeparator.Length), out var value))
+        }
+
+        int separator = text.IndexOf(DomainSeparator, StringComparison.Ordinal);
+        if (separator <= 0)
+        {
             return false;
+        }
+
+        if (!FileSystemNames.TryNormalizeName(text.Substring(0, separator), out string domain))
+        {
+            return false;
+        }
+
+        if (!FileSystemNames.TryNormalizePath(text.Substring(separator + DomainSeparator.Length), out string value))
+        {
+            return false;
+        }
 
         path = new FilePath(domain, value);
         return true;
@@ -168,12 +190,23 @@ public readonly struct FilePath
     /// <exception cref="InvalidOperationException">Thrown for the empty path.</exception>
     public FilePath Combine(string relative)
     {
-        if (_domain is null) throw new InvalidOperationException("The empty path cannot be combined");
-        if (relative is null) throw new ArgumentNullException(nameof(relative));
-        if (relative.Length == 0) return this;
+        if (_domain is null)
+        {
+            throw new InvalidOperationException("The empty path cannot be combined");
+        }
 
-        var rooted = relative[0] is '/' or '\\';
-        var joined = rooted || Value.Length == 0 ? relative : Value + "/" + relative;
+        if (relative is null)
+        {
+            throw new ArgumentNullException(nameof(relative));
+        }
+
+        if (relative.Length == 0)
+        {
+            return this;
+        }
+
+        bool rooted = relative[0] is '/' or '\\';
+        string joined = rooted || Value.Length == 0 ? relative : Value + "/" + relative;
         return new FilePath(_domain, FileSystemNames.NormalizePath(joined, nameof(relative)));
     }
 
@@ -182,8 +215,10 @@ public readonly struct FilePath
     /// </summary>
     /// <param name="domain">The name of the other domain.</param>
     /// <returns>The path inside <paramref name="domain"/>.</returns>
-    public FilePath WithDomain(string domain) =>
-        new(FileSystemNames.NormalizeName(domain, nameof(domain)), Value);
+    public FilePath WithDomain(string domain)
+    {
+        return new FilePath(FileSystemNames.NormalizeName(domain, nameof(domain)), Value);
+    }
 
     /// <summary>
     /// Gets whether this path lies inside a directory, at any depth.
@@ -192,9 +227,20 @@ public readonly struct FilePath
     /// <returns><c>true</c> if this path is inside <paramref name="directory"/>, but not <paramref name="directory"/> itself.</returns>
     public bool IsInside(FilePath directory)
     {
-        if (_domain is null || directory._domain is null) return false;
-        if (!string.Equals(_domain, directory._domain, StringComparison.Ordinal)) return false;
-        if (directory.Value.Length == 0) return Value.Length > 0;
+        if (_domain is null || directory._domain is null)
+        {
+            return false;
+        }
+
+        if (!string.Equals(_domain, directory._domain, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (directory.Value.Length == 0)
+        {
+            return Value.Length > 0;
+        }
 
         return Value.Length > directory.Value.Length
                && Value[directory.Value.Length] == '/'
@@ -204,24 +250,30 @@ public readonly struct FilePath
     #region Utility functions
 
     /// <inheritdoc/>
-    public bool Equals(FilePath other) =>
-        string.Equals(_domain, other._domain, StringComparison.Ordinal) &&
-        string.Equals(Value, other.Value, StringComparison.Ordinal);
+    public bool Equals(FilePath other)
+    {
+        return string.Equals(_domain, other._domain, StringComparison.Ordinal)
+               && string.Equals(Value, other.Value, StringComparison.Ordinal);
+    }
 
     /// <inheritdoc/>
-    public override bool Equals(object? obj) =>
-        obj is FilePath other && Equals(other);
+    public override bool Equals(object? obj)
+    {
+        return obj is FilePath other && Equals(other);
+    }
 
     /// <inheritdoc/>
-    public override int GetHashCode() =>
-        _domain is null
+    public override int GetHashCode()
+    {
+        return _domain is null
             ? 0
             : HashCode.Combine(StringComparer.Ordinal.GetHashCode(_domain), StringComparer.Ordinal.GetHashCode(Value));
+    }
 
     /// <inheritdoc/>
     public int CompareTo(FilePath other)
     {
-        var domain = string.CompareOrdinal(_domain, other._domain);
+        int domain = string.CompareOrdinal(_domain, other._domain);
         return domain != 0 ? domain : string.CompareOrdinal(Value, other.Value);
     }
 
@@ -229,17 +281,26 @@ public readonly struct FilePath
     /// Writes the path as <c>domain://path</c>; the empty path as an empty string.
     /// </summary>
     /// <returns>The text of the path, which <see cref="Parse"/> reads back.</returns>
-    public override string ToString() => _domain is null ? string.Empty : _domain + DomainSeparator + Value;
+    public override string ToString()
+    {
+        return _domain is null ? string.Empty : _domain + DomainSeparator + Value;
+    }
 
     #endregion
 
     #region Operators
 
     /// <summary>Compares two paths by value.</summary>
-    public static bool operator ==(FilePath left, FilePath right) => left.Equals(right);
+    public static bool operator ==(FilePath left, FilePath right)
+    {
+        return left.Equals(right);
+    }
 
     /// <summary>Compares two paths by value.</summary>
-    public static bool operator !=(FilePath left, FilePath right) => !left.Equals(right);
+    public static bool operator !=(FilePath left, FilePath right)
+    {
+        return !left.Equals(right);
+    }
 
     #endregion
 }

@@ -30,14 +30,15 @@ internal static class FakeCore
 
     public static string Module(
         TempDirectory directory, string folder, string id, string json = "",
-        bool withProject = true
-    )
+        bool withProject = true)
     {
         string body = json.Length == 0 ? string.Empty : ", " + json;
         directory.Write($"{folder}/{id}.stellar.module", $$"""{ "Id": "{{id}}"{{body}} }""");
 
         if (withProject)
+        {
             directory.Write($"{folder}/src/Managed/{id}/{id}.csproj", "<Project/>");
+        }
 
         return Path.Combine(directory.Path, folder);
     }
@@ -119,6 +120,34 @@ public class ModuleResolverTests
         module.Descriptor.Version.Should().Be(StellarVersions.Engine);
         module.Descriptor.Level.Should().Be(ModuleLevel.HighLevel);
         module.ProjectPath.Should().EndWith(Path.Combine("src", "Managed", "Stellar.A", "Stellar.A.csproj"));
+    }
+
+    [Fact]
+    public void TheCatalog_NamesAfter_AndTheManifestMayReplaceIt()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Create(directory);
+        FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A", """ "After": ["Stellar.B"] """);
+
+        ModuleCatalogGenerator.Render(ModuleResolver.Resolve(installation, new EngineManifest()).Modules)
+            .Should().Contain("After=\"Stellar.B\"");
+
+        var manifest = new EngineManifest { Modules = [new ModuleOverride { Id = "Stellar.A", After = [] }] };
+        ModuleCatalogGenerator.Render(ModuleResolver.Resolve(installation, manifest).Modules)
+            .Should().NotContain("After=");
+    }
+
+    [Fact]
+    public void Resolve_KeepsAfter()
+    {
+        using var directory = new TempDirectory();
+        StellarInstallation installation = FakeCore.Create(directory);
+        FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A", """ "After": ["Stellar.B", "Stellar.C"] """);
+
+        ModuleResolution resolution = ModuleResolver.Resolve(installation, new EngineManifest());
+
+        resolution.Errors.Should().BeEmpty("a module it starts after may be missing");
+        resolution.Modules.Single().Descriptor.After.Should().Equal("Stellar.B", "Stellar.C");
     }
 
     [Fact]
@@ -577,11 +606,11 @@ public class ModuleBuildPlannerTests
     {
         var runner = new RecordingRunner(-1);
         int callsWhenPacked = 0;
-        BuildStep[] steps = new[]
-        {
-            new BuildStep("A", "pack", "dotnet", ["pack"], true),
-            new BuildStep("A", "test", "dotnet", ["test"])
-        };
+        BuildStep[] steps =
+        [
+            new("A", "pack", "dotnet", ["pack"], true),
+            new("A", "test", "dotnet", ["test"])
+        ];
 
         new ModuleBuilder(runner, NullToolLogger.Instance, () => callsWhenPacked = runner.Calls).Run(steps, ".");
 
@@ -608,12 +637,12 @@ public class ModuleBuildPlannerTests
     public void Builder_StopsAtTheFirstFailure()
     {
         var runner = new RecordingRunner(1);
-        BuildStep[] steps = new[]
-        {
-            new BuildStep("A", "one", "dotnet", ["build"]),
-            new BuildStep("A", "two", "dotnet", ["build"]),
-            new BuildStep("B", "three", "dotnet", ["build"])
-        };
+        BuildStep[] steps =
+        [
+            new("A", "one", "dotnet", ["build"]),
+            new("A", "two", "dotnet", ["build"]),
+            new("B", "three", "dotnet", ["build"])
+        ];
 
         Action action = () => new ModuleBuilder(runner, NullToolLogger.Instance).Run(steps, ".");
 

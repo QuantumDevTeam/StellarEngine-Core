@@ -24,8 +24,8 @@ internal static class IdentifierSource
     /// </summary>
     public static Guid Next()
     {
-        var buffer = _buffer;
-        var offset = _offset;
+        byte[]? buffer = _buffer;
+        int offset = _offset;
         if (buffer is null || offset >= buffer.Length)
         {
             buffer = Refill();
@@ -49,7 +49,7 @@ internal static class IdentifierSource
 
     private static byte[] Refill()
     {
-        var buffer = _buffer ??= new byte[Batch * Identifier.Size];
+        byte[] buffer = _buffer ??= new byte[Batch * Identifier.Size];
 #if NET
         RandomNumberGenerator.Fill(buffer);
 #else

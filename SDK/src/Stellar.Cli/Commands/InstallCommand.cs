@@ -35,8 +35,8 @@ public sealed class InstallSettings
     : CommandSettings
 {
     [CommandArgument(0, "[PATH]")]
-    [Description("The checkout of StellarEngine-Core to turn into an installation. " +
-                 "$STELLAR_ROOT or the current directory when omitted")]
+    [Description("The checkout of StellarEngine-Core to turn into an installation. "
+                 + "$STELLAR_ROOT or the current directory when omitted")]
     public string? Path { get; set; }
 
     [CommandOption("--no-user-registration")]

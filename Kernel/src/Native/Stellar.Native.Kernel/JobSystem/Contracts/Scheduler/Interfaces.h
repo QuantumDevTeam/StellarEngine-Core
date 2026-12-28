@@ -62,6 +62,10 @@ namespace Stellar::Native::Kernel::JobSystem::Scheduler
         /// @brief Stops the threads, cancels every job no thread has started (JobCancelReasons::Reset) and forgets the
         /// ended ones; the running ones are asked to stop early.
         virtual void Reset() = 0;
+
+        /// @brief WaitFor that helps only with that job and the ones it depends on, never with others. By default it is
+        /// WaitFor.
+        virtual bool WaitForOnly(const StellarUid& job, double seconds) { return WaitFor(job, seconds); }
     };
 
     must_be_abstract(IJobScheduler)

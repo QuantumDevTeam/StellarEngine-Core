@@ -1,6 +1,8 @@
 using System;
+
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
+
 using Stellar.Tools.Diagnostics;
 
 namespace Stellar.Sdk.Tasks;

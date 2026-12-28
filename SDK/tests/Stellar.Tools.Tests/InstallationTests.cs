@@ -53,8 +53,8 @@ public class InstallationRegistryTests
 
         registry.Register("1.0.0", other);
         File.WriteAllText(registry.File, File.ReadAllText(registry.File).Replace("\"Installations\": [",
-            $"\"Installations\": [ {{ \"OrchesterVersion\": \"0.8.0\", \"Root\": {Json(installation.Root)} }}, " +
-            $"{{ \"OrchesterVersion\": \"0.9.0\", \"Root\": {Json(installation.Root)} }},"));
+            $"\"Installations\": [ {{ \"OrchesterVersion\": \"0.8.0\", \"Root\": {Json(installation.Root)} }}, "
+            + $"{{ \"OrchesterVersion\": \"0.9.0\", \"Root\": {Json(installation.Root)} }},"));
 
         registry.Unregister(installation).Should().BeEquivalentTo("0.8.0", "0.9.0");
         registry.List().Should().ContainSingle().Which.OrchesterVersion.Should().Be("1.0.0");
@@ -88,7 +88,9 @@ public class InstallationRegistryTests
     public void TryLocate_FindsTheInstallationOfThisOrchestraInTheRegistry()
     {
         if (!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable(StellarInstallation.EnvironmentVariable)))
+        {
             return; // $STELLAR_ROOT wins over the registry, by design
+        }
 
         using var directory = new TempDirectory();
         var registry = new InstallationRegistry(Path.Combine(directory.Path, "home"));
@@ -102,8 +104,7 @@ public class InstallationRegistryTests
 public class UninstallerTests
 {
     private static (StellarInstallation Installation, InstallationRegistry Registry, string Cache) Installed(
-        TempDirectory directory
-    )
+        TempDirectory directory)
     {
         directory.Write("Shared/Templates/Installation/config/Stellar.Sdk.props", "settings {{OrchesterVersion}}");
         directory.Write("Shared/Templates/Installation/projects/Directory.Build.props", "isolation");
@@ -163,7 +164,9 @@ public class UninstallerTests
                      Path.Combine(installation.Modules, "Directory.Build.props"),
                      Path.Combine(installation.Projects, "Directory.Build.props"), installation.ResourceCompilers
                  })
+        {
             Path.Exists(path).Should().BeFalse(path);
+        }
 
         // The content of the user stays, and so do the folders that hold it
         File.Exists(Path.Combine(installation.Modules, "Stellar.FileSystem", "Stellar.FileSystem.stellar.module"))
@@ -184,7 +187,9 @@ public class UninstallerTests
             new UninstallOptions { Registry = registry, PackageCache = cache });
 
         foreach (string path in new[] { installation.Modules, installation.Projects, installation.Tools })
+        {
             Directory.Exists(path).Should().BeFalse(path);
+        }
     }
 
     [Fact]
@@ -228,7 +233,9 @@ public class UninstallerTests
     public void Uninstall_RemovesALinkAsALink_NeverWhatItPointsAt()
     {
         if (!OperatingSystem.IsWindows())
+        {
             return;
+        }
 
         using var directory = new TempDirectory();
         using var outside = new TempDirectory();
@@ -236,7 +243,7 @@ public class UninstallerTests
         (StellarInstallation installation, InstallationRegistry registry, _) = Installed(directory);
 
         string junction = Path.Combine(installation.Packages, "linked");
-        using (Process? mklink = Process.Start(
+        using (var mklink = Process.Start(
                    new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{junction}\" \"{outside.Path}\"")
                        { CreateNoWindow = true, UseShellExecute = false }))
         {

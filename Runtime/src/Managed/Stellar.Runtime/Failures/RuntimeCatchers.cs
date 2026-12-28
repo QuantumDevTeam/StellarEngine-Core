@@ -36,11 +36,13 @@ public sealed class RuntimeCatchers
         _log = log;
         _system = system;
         _engineLogs = engineLogs;
-        var levels = Enum.GetValues<CatchLevel>();
+        CatchLevel[] levels = Enum.GetValues<CatchLevel>();
         _catchers = new Catcher[levels.Max(level => (int)level) + 1];
-        foreach (var level in levels)
+        foreach (CatchLevel level in levels)
+        {
             _catchers[(int)level] = new Catcher(Report, FailureKind.Engine,
                 level == CatchLevel.MainLoop ? FailureLevel.Error : FailureLevel.CriticalError) { Keeps = Kept };
+        }
     }
 
     /// <summary>Gets the catcher of the runtime itself.</summary>
@@ -69,7 +71,11 @@ public sealed class RuntimeCatchers
     /// <returns><c>true</c> at a fatal level, or in the main loop when the reaction stops the work.</returns>
     public static bool MustStop(CatchLevel level, Failure? failure)
     {
-        if (failure is null) return false;
+        if (failure is null)
+        {
+            return false;
+        }
+
         return level != CatchLevel.MainLoop || failure.Reaction?.Stops() == true;
     }
 
@@ -77,10 +83,13 @@ public sealed class RuntimeCatchers
     {
         // Without a failure system nothing decides for the main loop: its failures are logged and the loop goes on;
         // the fatal levels catch at CriticalError and stop
-        var reaction = failure.Level == FailureLevel.CriticalError ? FailureReactions.Default(failure.Level) : FailureReaction.Log;
-        var logged = false;
+        FailureReaction reaction = failure.Level == FailureLevel.CriticalError
+            ? FailureReactions.Default(failure.Level)
+            : FailureReaction.Log;
+        bool logged = false;
 
         if (_system() is { } system)
+        {
             try
             {
                 reaction = system.Report(failure);
@@ -91,8 +100,13 @@ public sealed class RuntimeCatchers
                 _log.Error($"The failure system failed on {failure}: {exception}");
                 reaction |= FailureReaction.StopEngine;
             }
+        }
 
-        if (!logged) _log.Error($"{failure}{(failure.Exception is { } cause ? $": {cause}" : "")}");
+        if (!logged)
+        {
+            _log.Error($"{failure}{(failure.Exception is { } cause ? $": {cause}" : "")}");
+        }
+
         return reaction;
     }
 }

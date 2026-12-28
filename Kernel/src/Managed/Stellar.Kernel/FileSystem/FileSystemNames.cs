@@ -28,10 +28,15 @@ public static class FileSystemNames
     /// <exception cref="ArgumentException">Thrown if <paramref name="name"/> is not a valid name.</exception>
     public static string NormalizeName(string name, string parameter = "name")
     {
-        if (name is null) throw new ArgumentNullException(parameter);
-        return TryNormalizeName(name, out var normalized)
+        if (name is null)
+        {
+            throw new ArgumentNullException(parameter);
+        }
+
+        return TryNormalizeName(name, out string normalized)
             ? normalized
-            : throw new ArgumentException($"'{name}' is not a valid name: a letter or a digit, then letters, digits, '.', '_' or '-'", parameter);
+            : throw new ArgumentException(
+                $"'{name}' is not a valid name: a letter or a digit, then letters, digits, '.', '_' or '-'", parameter);
     }
 
     /// <summary>
@@ -43,15 +48,31 @@ public static class FileSystemNames
     public static bool TryNormalizeName(string? name, out string normalized)
     {
         normalized = string.Empty;
-        if (string.IsNullOrEmpty(name)) return false;
-
-        var lower = true;
-        for (var i = 0; i < name.Length; i++)
+        if (string.IsNullOrEmpty(name))
         {
-            var c = name[i];
-            if (c is >= 'A' and <= 'Z') { lower = false; continue; }
-            if (c is >= 'a' and <= 'z' or >= '0' and <= '9') continue;
-            if (i > 0 && c is '.' or '_' or '-') continue;
+            return false;
+        }
+
+        bool lower = true;
+        for (int i = 0; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (c is >= 'A' and <= 'Z')
+            {
+                lower = false;
+                continue;
+            }
+
+            if (c is >= 'a' and <= 'z' or >= '0' and <= '9')
+            {
+                continue;
+            }
+
+            if (i > 0 && c is '.' or '_' or '-')
+            {
+                continue;
+            }
+
             return false;
         }
 
@@ -63,35 +84,64 @@ public static class FileSystemNames
     {
         normalized = string.Empty;
         error = string.Empty;
-        if (path is null) { error = "no path"; return false; }
-        if (path.Length == 0) return true;
+        if (path is null)
+        {
+            error = "no path";
+            return false;
+        }
+
+        if (path.Length == 0)
+        {
+            return true;
+        }
 
         // Most paths are in their form already: check them without allocating
         if (IsNormalized(path, out error))
         {
-            if (error.Length != 0) return false;
+            if (error.Length != 0)
+            {
+                return false;
+            }
+
             normalized = path;
             return true;
         }
 
-        var segments = new string[path.Length];
-        var count = 0;
-        var start = 0;
-        for (var i = 0; i <= path.Length; i++)
+        string[] segments = new string[path.Length];
+        int count = 0;
+        int start = 0;
+        for (int i = 0; i <= path.Length; i++)
         {
-            if (i < path.Length && path[i] is not ('/' or '\\')) continue;
+            if (i < path.Length && path[i] is not ('/' or '\\'))
+            {
+                continue;
+            }
 
-            var length = i - start;
-            if (length == 0 || (length == 1 && path[start] == '.')) { start = i + 1; continue; }
+            int length = i - start;
+            if (length == 0 || (length == 1 && path[start] == '.'))
+            {
+                start = i + 1;
+                continue;
+            }
+
             if (length == 2 && path[start] == '.' && path[start + 1] == '.')
             {
-                if (count == 0) { error = "'..' goes above the root of the domain"; return false; }
+                if (count == 0)
+                {
+                    error = "'..' goes above the root of the domain";
+                    return false;
+                }
+
                 count--;
                 start = i + 1;
                 continue;
             }
 
-            if (!IsValidSegment(path, start, length, out error)) return false;
+            if (!IsValidSegment(path, start, length, out error))
+            {
+                return false;
+            }
+
             segments[count++] = path.Substring(start, length);
             start = i + 1;
         }
@@ -109,8 +159,12 @@ public static class FileSystemNames
     /// <exception cref="ArgumentException">Thrown if <paramref name="path"/> is not a valid path.</exception>
     public static string NormalizePath(string path, string parameter = "path")
     {
-        if (path is null) throw new ArgumentNullException(parameter);
-        return TryNormalizePath(path, out var normalized, out var error)
+        if (path is null)
+        {
+            throw new ArgumentNullException(parameter);
+        }
+
+        return TryNormalizePath(path, out string normalized, out string error)
             ? normalized
             : throw new ArgumentException($"'{path}' is not a valid path: {error}", parameter);
     }
@@ -121,47 +175,76 @@ public static class FileSystemNames
     /// <param name="path">The path, relative to the root of the domain.</param>
     /// <param name="normalized">The path in its one form, or an empty string if it is not valid.</param>
     /// <returns><c>true</c> if <paramref name="path"/> is a valid path.</returns>
-    public static bool TryNormalizePath(string? path, out string normalized) =>
-        TryNormalizePath(path, out normalized, out _);
+    public static bool TryNormalizePath(string? path, out string normalized)
+    {
+        return TryNormalizePath(path, out normalized, out _);
+    }
 
     // true with an empty error: the path is in its form; true with an error: it is invalid; false: rewrite it
     private static bool IsNormalized(string path, out string error)
     {
         error = string.Empty;
-        var start = 0;
-        for (var i = 0; i <= path.Length; i++)
+        int start = 0;
+        for (int i = 0; i <= path.Length; i++)
         {
             if (i < path.Length && path[i] != '/')
             {
-                if (path[i] == '\\') return false;
+                if (path[i] == '\\')
+                {
+                    return false;
+                }
+
                 continue;
             }
 
-            var length = i - start;
-            if (length == 0) return false;
-            if (path[start] == '.' && (length == 1 || (length == 2 && path[start + 1] == '.'))) return false;
-            if (!IsValidSegment(path, start, length, out error)) return true;
+            int length = i - start;
+            if (length == 0)
+            {
+                return false;
+            }
+
+            if (path[start] == '.' && (length == 1 || (length == 2 && path[start + 1] == '.')))
+            {
+                return false;
+            }
+
+            if (!IsValidSegment(path, start, length, out error))
+            {
+                return true;
+            }
+
             start = i + 1;
         }
+
         return true;
     }
 
     private static bool IsValidSegment(string path, int start, int length, out string error)
     {
         error = string.Empty;
-        for (var i = start; i < start + length; i++)
+        for (int i = start; i < start + length; i++)
         {
-            var c = path[i];
-            if (c < ' ' || c == '\u007f') { error = "a control character"; return false; }
-            if (c is ':' or '*' or '?' or '"' or '<' or '>' or '|') { error = $"'{c}' is not allowed"; return false; }
+            char c = path[i];
+            if (c < ' ' || c == '\u007f')
+            {
+                error = "a control character";
+                return false;
+            }
+
+            if (c is ':' or '*' or '?' or '"' or '<' or '>' or '|')
+            {
+                error = $"'{c}' is not allowed";
+                return false;
+            }
         }
 
-        var last = path[start + length - 1];
+        char last = path[start + length - 1];
         if (last is '.' or ' ')
         {
             error = $"'{path.Substring(start, length)}' ends with '{last}'";
             return false;
         }
+
         return true;
     }
 }

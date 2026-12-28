@@ -41,7 +41,10 @@ public sealed class RuntimeHostTests : IDisposable
         using var host = new RuntimeHost(new RuntimeLaunch(Application, arguments, Fixtures),
             log: new RuntimeLog(fallback: _output));
 
-        if (locator is not null) host.Context.ConfigurationLocator = locator;
+        if (locator is not null)
+        {
+            host.Context.ConfigurationLocator = locator;
+        }
 
         return host.Run();
     }

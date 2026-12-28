@@ -50,16 +50,23 @@ public sealed class MSBuildProjectReferenceReader
         process.WaitForExit();
 
         if (process.ExitCode != 0)
+        {
             throw new ToolException($"MSBuild could not read {projectPath}: {output}{error.Result}".Trim());
+        }
 
         string json = output.Substring(Math.Max(0, output.IndexOf('{')));
-        if (JObject.Parse(json)["Items"]?["ProjectReference"] is not JArray references) return [];
+        if (JObject.Parse(json)["Items"]?["ProjectReference"] is not JArray references)
+        {
+            return [];
+        }
 
-        return references
-            .Select(reference => reference["FullPath"]?.ToString() ?? reference["Identity"]?.ToString())
-            .OfType<string>()
-            .Select(path => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(projectPath)!, path)))
-            .ToList();
+        return
+        [
+            .. references
+                .Select(reference => reference["FullPath"]?.ToString() ?? reference["Identity"]?.ToString())
+                .OfType<string>()
+                .Select(path => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(projectPath)!, path)))
+        ];
     }
 }
 
@@ -94,7 +101,7 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
     /// <returns>The projects written, the engine with them.</returns>
     public IReadOnlyList<SolutionProject> Generate(string solutionPath, IReadOnlyList<SolutionProject> projects)
     {
-        List<SolutionProject> all = new(projects);
+        List<SolutionProject> all = [.. projects];
         HashSet<string> known = new(projects.Select(project => Normalize(project.Path)),
             StringComparer.OrdinalIgnoreCase);
         Queue<string> pending = new(projects.Where(project => !project.IsNative).Select(project => project.Path));
@@ -117,7 +124,10 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
 
             foreach (string reference in referenced)
             {
-                if (!known.Add(Normalize(reference)) || !File.Exists(reference)) continue;
+                if (!known.Add(Normalize(reference)) || !File.Exists(reference))
+                {
+                    continue;
+                }
 
                 all.Add(new SolutionProject(reference, FolderOf(reference), FolderOf(reference) is null));
                 pending.Enqueue(reference);
@@ -132,7 +142,10 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
     private string? FolderOf(string project)
     {
         string path = Normalize(project);
-        if (!path.StartsWith(_root, StringComparison.OrdinalIgnoreCase)) return null;
+        if (!path.StartsWith(_root, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
 
         return path.Substring(_root.Length)
             .StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)

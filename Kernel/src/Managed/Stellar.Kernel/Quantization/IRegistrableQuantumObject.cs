@@ -1,4 +1,5 @@
 using System;
+
 using Stellar.Kernel.Data.Registry;
 
 namespace Stellar.Kernel.Quantization;

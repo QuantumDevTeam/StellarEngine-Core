@@ -12,12 +12,10 @@ internal static unsafe partial class Exports
 
     [LibraryImport(Library)]
     internal static partial NativeResult stellar_identifier_parse(
-        NativeStringView text, Identifier* identifier, int* parsed
-    );
+        NativeStringView text, Identifier* identifier, int* parsed);
 
     [LibraryImport(Library)]
     internal static partial NativeResult stellar_identifier_format(
         Identifier* identifier, byte* buffer, nuint capacity,
-        nuint* required
-    );
+        nuint* required);
 }

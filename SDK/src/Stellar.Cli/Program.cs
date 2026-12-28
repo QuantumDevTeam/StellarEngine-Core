@@ -150,9 +150,11 @@ app.Configure(config =>
             .WithDescription("Forget a tool. Its files stay");
 
         foreach (RegisteredTool added in addedTools)
+        {
             tool.AddCommand<RunToolCommand>(added.Name)
                 .WithDescription((added.Describe() ?? added.Source).EscapeMarkup())
                 .WithData(new ToolCall(added, toolArguments));
+        }
     }).WithAlias("tools");
 
     config.AddBranch("resources", resources =>

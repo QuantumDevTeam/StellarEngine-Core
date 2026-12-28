@@ -1,7 +1,32 @@
 {
+  "Repositories": ["modules/*", "tools/*"],
   "Marks": {
     "MVP": { "Level": "Info", "Description": "The minimum that works is reached here" },
     "WIP": { "Level": "Release", "Description": "Not finished: it cannot be released" },
-    "DRAFT": { "Level": "Commit", "Description": "A trial of one machine: it cannot be committed" }
-  }
+    "DRAFT": { "Level": "Commit", "Description": "A trial of one machine: it cannot be committed" },
+    "UNRV": { "Level": "Info", "Description": "Not reviewed by the author of the project" }
+  },
+  "Files": [
+    {
+      "Line": "//", "Open": "/*", "Close": "*/",
+      "Extensions": [
+        ".cs", ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl", ".ixx", ".rc",
+        ".hlsl", ".hlsli", ".glsl", ".vert", ".frag", ".comp", ".misl", ".misn",
+        ".js", ".ts", ".css", ".jsonc", ".kt", ".kts", ".proto"
+      ]
+    },
+    { "Line": "#", "Open": "<#", "Close": "#>", "Extensions": [".ps1", ".psm1", ".psd1"] },
+    {
+      "Line": "#",
+      "Extensions": [".yml", ".yaml", ".sh", ".py", ".toml", ".editorconfig", ".gitignore", ".gitattributes"]
+    },
+    {
+      "Open": "<!--", "Close": "-->",
+      "Extensions": [
+        ".xml", ".csproj", ".vcxproj", ".props", ".targets", ".filters", ".config", ".html", ".xaml", ".axaml",
+        ".svg", ".resx"
+      ]
+    },
+    { "Extensions": [".md"] }
+  ]
 }

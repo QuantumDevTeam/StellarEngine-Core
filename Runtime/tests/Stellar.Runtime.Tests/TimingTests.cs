@@ -16,8 +16,8 @@ public class TimingTests
     [Fact]
     public void AClock_RunsAtItsScale_TimesItsParents()
     {
-        var game = _time.CreateClock("Game", scale: 2);
-        var slowMotion = _time.CreateClock("SlowMotion", game, 0.25);
+        IClock game = _time.CreateClock("Game", scale: 2);
+        IClock slowMotion = _time.CreateClock("SlowMotion", game, 0.25);
 
         _source.Now = 4;
 
@@ -31,8 +31,8 @@ public class TimingTests
     [Fact]
     public void Pausing_StopsTheClockAndEveryClockBelow_WithoutAJump()
     {
-        var game = _time.CreateClock("Game");
-        var world = _time.CreateClock("World", game, 2);
+        IClock game = _time.CreateClock("Game");
+        IClock world = _time.CreateClock("World", game, 2);
 
         _source.Now = 1;
         game.Pause();
@@ -54,7 +54,7 @@ public class TimingTests
     [Fact]
     public void ChangingTheScale_KeepsTheTimeReached()
     {
-        var game = _time.CreateClock("Game");
+        IClock game = _time.CreateClock("Game");
 
         _source.Now = 2;
         game.Scale = 3;
@@ -75,8 +75,8 @@ public class TimingTests
     public void TheFixedStep_IsTheNearestAbove()
     {
         var time = new TimeSystem(_source, 0.02);
-        var game = time.CreateClock("Game");
-        var physics = time.CreateClock("Physics", game);
+        IClock game = time.CreateClock("Game");
+        IClock physics = time.CreateClock("Physics", game);
 
         physics.EffectiveFixedStep.Should().Be(0.02);
 
@@ -87,7 +87,7 @@ public class TimingTests
     [Fact]
     public void Clocks_AreNamed_AndRemovedWithWhatIsBelow()
     {
-        var game = _time.CreateClock("Game");
+        IClock game = _time.CreateClock("Game");
         _time.CreateClock("World", game);
 
         ((Action)(() => _time.CreateClock("Game"))).Should().Throw<ArgumentException>();

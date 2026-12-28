@@ -3,8 +3,10 @@
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 
 using System.Linq;
+
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
+
 using Stellar.Tools.Build;
 using Stellar.Tools.Projects;
 
@@ -27,6 +29,10 @@ public sealed class ResolveStellarProject
     /// <summary>Gets the full name of the entry point class.</summary>
     [Output]
     public string EntryPoint { get; private set; } = string.Empty;
+
+    /// <summary>Gets the modules the file names in <c>Dependencies</c>.</summary>
+    [Output]
+    public string[] Dependencies { get; private set; } = [];
 
     /// <summary>Gets the assets copied to the output.</summary>
     [Output]
@@ -59,20 +65,27 @@ public sealed class ResolveStellarProject
     protected override void Run()
     {
         var project = StellarProject.Load(ConfigurationFile);
-        var files = ProjectFileResolver.Resolve(project);
+        ResolvedProjectFiles files = ProjectFileResolver.Resolve(project);
 
         EntryPoint = project.ResolveEntryPoint(AssemblyName);
+        Dependencies = [.. project.Dependencies];
 
-        ExternalAssets = files.ExternalAssets
-            .Select(ToExternalItem)
-            .ToArray();
+        ExternalAssets =
+        [
+            .. files.ExternalAssets
+                .Select(ToExternalItem)
+        ];
 
-        EmbeddedAssets = files.EmbeddedAssets
-            .Select(file => ToEmbeddedItem(project, file))
-            .ToArray();
+        EmbeddedAssets =
+        [
+            .. files.EmbeddedAssets
+                .Select(file => ToEmbeddedItem(project, file))
+        ];
 
-        LocalizationFiles = files.LocalizationFiles
-            .Select(localization => ToExternalItem(localization.File))
-            .ToArray();
+        LocalizationFiles =
+        [
+            .. files.LocalizationFiles
+                .Select(localization => ToExternalItem(localization.File))
+        ];
     }
 }

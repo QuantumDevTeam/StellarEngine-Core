@@ -53,4 +53,7 @@ public sealed class ModuleOverride
 
     /// <summary>Gets or sets a replacement for <see cref="ModuleDescriptor.Dependencies"/>.</summary>
     public string[]? Dependencies { get; set; }
+
+    /// <summary>Gets or sets a replacement for <see cref="ModuleDescriptor.After"/>.</summary>
+    public string[]? After { get; set; }
 }

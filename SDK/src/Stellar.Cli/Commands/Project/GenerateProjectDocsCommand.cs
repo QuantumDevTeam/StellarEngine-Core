@@ -1,6 +1,8 @@
 using System.ComponentModel;
+
 using Spectre.Console;
 using Spectre.Console.Cli;
+
 using XmlDocMarkdown.Core;
 
 namespace Stellar.Cli.Commands.Project;
@@ -8,9 +10,7 @@ namespace Stellar.Cli.Commands.Project;
 public sealed class GenerateProjectDocsSettings
     : CommandSettings
 {
-    [CommandArgument(0, "<INPUT>")]
-    [Description("The assembly")]
-    public string Input { get; set; } = string.Empty;
+    [CommandArgument(0, "<INPUT>")] [Description("The assembly")] public string Input { get; set; } = string.Empty;
 
     [CommandArgument(1, "<OUTPUT>")]
     [Description("The output directory")]

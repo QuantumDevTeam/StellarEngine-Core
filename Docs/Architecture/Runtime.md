@@ -253,7 +253,16 @@ on it, the frames run on it, and `await` there comes back to it (`MainThreadSync
 any thread, and the first request wins. Ctrl+C stops the engine properly, and a second Ctrl+C kills the process.
 
 Dedicated loops run on threads of their own, each with its own dispatcher. Modules of one level never depend on each other. With `ModuleInitializationParallelism` above 1, those above the core
-start side by side on worker threads.
+start side by side on worker threads, each once the ones it names in
+[`After`](../Formats/ModuleDescriptor.md#dependencies-and-after) are ready. The levels still go one after another.
+
+Once a module has published an `IJobSystem`, the next levels start as its jobs (`ModuleStartJob`): the setting then only
+turns it on, and how many run at once is up to the threads of the job system. A module that fails cancels the ones that
+start after it.
+
+Before each phase of a frame the primary loop waits for the jobs that must end by then (`IJob.Deadline`), if there is a
+job system (`IJobScheduler.WaitForDeadline`), and helps with them. It asks ten times a second whether the engine stops,
+so a job that does not end holds the frame, not the engine. The time is the marker `Loop.Jobs` of the profiler.
 
 ## Settings
 

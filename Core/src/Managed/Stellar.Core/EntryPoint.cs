@@ -36,9 +36,12 @@ public sealed class EntryPoint(RuntimeConfiguration runtimeConfiguration)
     public override int Run<TContext>(ref readonly TContext context)
     {
         // The engine of the context wins: it is the one the runtime runs this entry point for
-        if (context.Engine is { } instance) _engine ??= CoreEngine.For(instance);
+        if (context.Engine is { } instance)
+        {
+            _engine ??= CoreEngine.For(instance);
+        }
 
-        var core = Core;
+        CoreEngine core = Core;
 
         // The logger and the control of the engine may come after: they are looked up when a failure needs them
         _failures = new FailureSystem(() => core.Services.Find<ILogger>(), () => core.Services.Find<IEngineControl>());
@@ -55,13 +58,19 @@ public sealed class EntryPoint(RuntimeConfiguration runtimeConfiguration)
     /// <inheritdoc/>
     public override void Dispose()
     {
-        if (_failures is null) return;
+        if (_failures is null)
+        {
+            return;
+        }
 
-        var core = Core;
+        CoreEngine core = Core;
         core.Services.Remove<IFailureSystem>();
         _failures = null;
 
         // The engine is gone with its Core module: its registries, managed and native, go with it
-        if (core.Instance is { } instance) CoreEngine.Release(instance);
+        if (core.Instance is { } instance)
+        {
+            CoreEngine.Release(instance);
+        }
     }
 }

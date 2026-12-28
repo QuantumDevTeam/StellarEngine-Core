@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Emit;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Stellar.Sdk.Analyzers.Tests;
@@ -14,32 +16,35 @@ namespace Stellar.Sdk.Analyzers.Tests;
 internal static class AnalyzerHarness
 {
     private static readonly ImmutableArray<MetadataReference> Runtime =
-        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+    [
+        .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator)
         .Where(path =>
             Path.GetFileName(path) is "System.Runtime.dll" or "System.Private.CoreLib.dll" or "netstandard.dll")
         .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
-        .ToImmutableArray();
+    ];
 
     /// <summary>
     /// Builds an assembly the way the SDK stamps a module.
     /// </summary>
     public static MetadataReference Module(string id, string level, string dependencies = "")
     {
-        var source = $$"""
-                       [assembly: System.Reflection.AssemblyMetadata("StellarModuleId", "{{id}}")]
-                       [assembly: System.Reflection.AssemblyMetadata("StellarModuleLevel", "{{level}}")]
-                       [assembly: System.Reflection.AssemblyMetadata("StellarModuleDependencies", "{{dependencies}}")]
-                       namespace {{id}} { public static class Marker { } }
-                       """;
+        string source = $$"""
+                          [assembly: System.Reflection.AssemblyMetadata("StellarModuleId", "{{id}}")]
+                          [assembly: System.Reflection.AssemblyMetadata("StellarModuleLevel", "{{level}}")]
+                          [assembly: System.Reflection.AssemblyMetadata("StellarModuleDependencies", "{{dependencies}}")]
+                          namespace {{id}} { public static class Marker { } }
+                          """;
 
         var compilation = CSharpCompilation.Create(id, [CSharpSyntaxTree.ParseText(source)], Runtime,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         using var stream = new MemoryStream();
-        var result = compilation.Emit(stream);
+        EmitResult result = compilation.Emit(stream);
         if (!result.Success)
+        {
             throw new InvalidOperationException(string.Join("\n", result.Diagnostics));
+        }
 
         return MetadataReference.CreateFromImage(stream.ToArray());
     }
@@ -57,7 +62,7 @@ internal static class AnalyzerHarness
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         var options = new AnalyzerOptions(
-            additionalFiles.Select(file => (AdditionalText)new InMemoryText(file.Path, file.Text)).ToImmutableArray(),
+            [.. additionalFiles.Select(file => (AdditionalText)new InMemoryText(file.Path, file.Text))],
             new GlobalOptionsProvider(properties.ToDictionary(pair => "build_property." + pair.Key,
                 pair => pair.Value)));
 

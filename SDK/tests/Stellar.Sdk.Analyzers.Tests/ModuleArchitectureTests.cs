@@ -1,3 +1,7 @@
+using System.Collections.Immutable;
+
+using Microsoft.CodeAnalysis;
+
 using Stellar.Sdk.Analyzers.Analyzers.Configuration;
 using Stellar.Sdk.Analyzers.Analyzers.Modules;
 
@@ -16,7 +20,7 @@ public class ModuleArchitectureTests
         };
     }
 
-    private static IEnumerable<string> Ids(IEnumerable<Microsoft.CodeAnalysis.Diagnostic> diagnostics)
+    private static IEnumerable<string> Ids(IEnumerable<Diagnostic> diagnostics)
     {
         return diagnostics.Select(diagnostic => diagnostic.Id);
     }
@@ -24,7 +28,7 @@ public class ModuleArchitectureTests
     [Fact]
     public void ALowerModuleMustNotDependOnAHigherOne()
     {
-        var diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
+        ImmutableArray<Diagnostic> diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
             Module("Stellar.Logging", "CoreModule", "Stellar.Graphic"),
             [AnalyzerHarness.Module("Stellar.Graphic", "HighLevel")]);
 
@@ -39,7 +43,7 @@ public class ModuleArchitectureTests
     [InlineData("CoreModule", "Core")]
     public void TheLevelRuleAllows(string level, string dependencyLevel)
     {
-        var diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
+        ImmutableArray<Diagnostic> diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
             Module("Stellar.Subject", level, "Stellar.Other"),
             [AnalyzerHarness.Module("Stellar.Other", dependencyLevel)]);
 
@@ -49,9 +53,9 @@ public class ModuleArchitectureTests
     [Fact]
     public void AProjectThatIsNotAModuleIsCheckedByItsKind()
     {
-        var game = new Dictionary<string, string> { ["StellarSdkUsage"] = "EngineCoreModule" };
+        Dictionary<string, string> game = new() { ["StellarSdkUsage"] = "EngineCoreModule" };
 
-        var diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(), game,
+        ImmutableArray<Diagnostic> diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(), game,
             [AnalyzerHarness.Module("Stellar.Graphic", "HighLevel")]);
 
         // Not a module: the level rule holds, the descriptor rule does not apply
@@ -61,11 +65,11 @@ public class ModuleArchitectureTests
     [Fact]
     public void AModuleMustDeclareTheModulesItUses()
     {
-        var undeclared = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
+        ImmutableArray<Diagnostic> undeclared = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
             Module("Stellar.Graphic", "HighLevel"),
             [AnalyzerHarness.Module("Stellar.Logging", "CoreModule"), AnalyzerHarness.Module("Stellar.Core", "Core")]);
 
-        var declared = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
+        ImmutableArray<Diagnostic> declared = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
             Module("Stellar.Graphic", "HighLevel", "Stellar.Logging;Stellar.Other"),
             [AnalyzerHarness.Module("Stellar.Logging", "CoreModule")]);
 
@@ -77,7 +81,7 @@ public class ModuleArchitectureTests
     public void OnlyDirectDependenciesAreChecked()
     {
         // Stellar.Graphic brings Stellar.Logging along: the project depends on Stellar.Graphic only
-        var diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
+        ImmutableArray<Diagnostic> diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
             Module("Stellar.Editor", "EndPoint", "Stellar.Graphic"),
             [
                 AnalyzerHarness.Module("Stellar.Graphic", "HighLevel", "Stellar.Logging"),
@@ -90,7 +94,7 @@ public class ModuleArchitectureTests
     [Fact]
     public void TheDescriptorMustNameTheProject()
     {
-        var diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
+        ImmutableArray<Diagnostic> diagnostics = AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(),
             Module("Stellar.Graphic", "HighLevel"),
             additionalFiles: ("C:/modules/Stellar.Graphic/Stellar.Graphic.stellar.module",
                 """{ "Id": "Stellar.Graphics" }"""));
@@ -124,7 +128,8 @@ public class ConfigurationFileTests
     [InlineData("{ \"Id\": \"Stellar.A }", 0)]
     public void TheMistakeIsPointedAt(string json, int line)
     {
-        var diagnostics = AnalyzerHarness.Run(new ConfigurationFileAnalyzer(), new Dictionary<string, string>(),
+        ImmutableArray<Diagnostic> diagnostics = AnalyzerHarness.Run(new ConfigurationFileAnalyzer(),
+            new Dictionary<string, string>(),
             additionalFiles: ("Stellar.A.stellar.module", json));
 
         diagnostics.Should().ContainSingle().Which.Id.Should().Be("STLR0301");

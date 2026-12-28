@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Threading;
 using Stellar.Runtime.Failures;
@@ -55,6 +56,7 @@ public sealed class MainThreadDispatcher
         ArgumentNullException.ThrowIfNull(action);
 
         if (IsMainThread)
+        {
             try
             {
                 action();
@@ -64,6 +66,7 @@ public sealed class MainThreadDispatcher
             {
                 return Task.FromException(exception);
             }
+        }
 
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -93,14 +96,21 @@ public sealed class MainThreadDispatcher
     public bool Drain(Catcher catcher, CatchLevel level)
     {
         if (!IsMainThread)
+        {
             throw new InvalidOperationException("The work of the main thread runs on the main thread only");
+        }
 
-        if (_queue.IsEmpty) return false;
+        if (_queue.IsEmpty)
+        {
+            return false;
+        }
 
-        var mustStop = false;
+        bool mustStop = false;
 
-        for (var count = _queue.Count; count > 0 && _queue.TryDequeue(out var action); count--)
+        for (int count = _queue.Count; count > 0 && _queue.TryDequeue(out Action? action); count--)
+        {
             mustStop |= RuntimeCatchers.MustStop(level, catcher.Guard(action, "work posted to the main thread"));
+        }
 
         return mustStop;
     }

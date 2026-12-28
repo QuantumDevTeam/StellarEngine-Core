@@ -48,15 +48,15 @@ public static class LauncherGenerator
     /// <returns>The C# source code.</returns>
     public static string Generate(LauncherInfo info)
     {
-        var attributes = new List<(string Name, string Value)>
-        {
+        List<(string Name, string Value)> attributes =
+        [
             ("AssemblyTitle", info.Title),
             ("AssemblyCompany", info.Company),
             ("AssemblyProduct", info.Product),
             ("AssemblyCopyright", info.Copyright),
             ("AssemblyFileVersion", info.FileVersion),
             ("AssemblyInformationalVersion", info.InformationalVersion)
-        };
+        ];
 
         var builder = new StringBuilder();
         builder.AppendLine("//------------------------------------------------------------------------------");
@@ -64,8 +64,10 @@ public static class LauncherGenerator
         builder.AppendLine("//------------------------------------------------------------------------------");
         builder.AppendLine();
 
-        foreach (var (name, value) in attributes.Where(attribute => !string.IsNullOrEmpty(attribute.Value)))
+        foreach ((string name, string value) in attributes.Where(attribute => !string.IsNullOrEmpty(attribute.Value)))
+        {
             builder.AppendLine($"[assembly: global::System.Reflection.{name}(\"{Escape(value)}\")]");
+        }
 
         builder.AppendLine();
         builder.AppendLine("namespace Stellar.Generated;");
