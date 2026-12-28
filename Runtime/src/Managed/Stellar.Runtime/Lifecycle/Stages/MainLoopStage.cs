@@ -33,6 +33,13 @@ public sealed class MainLoopStage
                 "There is no loop to run: no module gave the clocks (ITimingSystem). Stellar.Core gives them");
         }
 
+        if (!context.UseTimeSource())
+        {
+            throw new InvalidOperationException(
+                $"No module has added the time source of the setting TimeSource, {context.Settings.TimeSource}. "
+                + $"There are: {string.Join(", ", context.Engine.Timing.Sources.Keys)}");
+        }
+
         context.Control.SetState(EngineState.Running);
         context.Loops!.Start();
         context.MainLoop.Run();

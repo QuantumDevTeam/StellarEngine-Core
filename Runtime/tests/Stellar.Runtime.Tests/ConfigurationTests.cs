@@ -105,6 +105,20 @@ public class ConfigurationTests
     }
 
     [Fact]
+    public void Settings_ThatCannotBeRead_AreTold()
+    {
+        var settings = RuntimeSettings.Create(null,
+        [
+            "--stellar:FixedTimeStep=0,02", "--stellar:MainLoop=yes", "--stellar:MaxFixedSteps=1.5",
+            "--stellar:TargetFrameRate=-1", "--stellar:MaxFrames=3", "--stellar:Custom=anything"
+        ]);
+
+        settings.Problems.Should().HaveCount(4);
+        settings.Problems.Should().Contain("FixedTimeStep is \"0,02\", expected a number, 0 or more");
+        settings.TimeSource.Should().Be("System");
+    }
+
+    [Fact]
     public void Plan_RejectsDuplicates_AndWrongOrder()
     {
         var core = new RuntimeModuleData { Id = "Core", Level = ModuleLevel.Core };

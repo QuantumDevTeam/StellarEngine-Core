@@ -20,7 +20,7 @@ internal sealed class StepClock(IClock clock)
     private const double Tolerance = 1e-9;
 
     /// <summary>
-    /// The time of the clock from which the steps are counted; not a number until the first <see cref="Read"/>. Moves
+    /// How long the clock had run when the steps began to count; not a number until the first <see cref="Read"/>. Moves
     /// on when time is dropped.
     /// </summary>
     private double _origin = double.NaN;
@@ -36,12 +36,12 @@ internal sealed class StepClock(IClock clock)
     private double _baseTime;
 
     /// <summary>
-    /// The time of the clock at the last <see cref="Read"/>.
+    /// How long the clock has run (<see cref="IClock.Elapsed"/>) at the last <see cref="Read"/>.
     /// </summary>
     private double _now;
 
     /// <summary>
-    /// How fast the clock ran at the last <see cref="Read"/>, compared with real time.
+    /// How fast the clock ran at the last <see cref="Read"/>, compared with its time source.
     /// </summary>
     private double _rate;
 
@@ -81,7 +81,7 @@ internal sealed class StepClock(IClock clock)
     public double Time => TimeOf(Step);
 
     /// <summary>
-    /// Gets how long ago the next step was due, in real seconds; negative when it is still ahead.
+    /// Gets how long ago the next step was due, in seconds of the time source; negative when it is still ahead.
     /// </summary>
     private double Lateness => _rate > 0 && Length > 0
         ? (_now - _origin - TimeOf(Step + 1)) / _rate
@@ -120,10 +120,10 @@ internal sealed class StepClock(IClock clock)
     /// <summary>
     /// Reads the clock. The first time, the steps begin to count from there.
     /// </summary>
-    /// <param name="now">The moment, as the time source says it.</param>
-    public void Read(double now)
+    /// <param name="moments">What time it is.</param>
+    public void Read(FrameMoments moments)
     {
-        _now = Clock.TimeAt(now);
+        moments.Read(Clock, out _now, out _);
         _rate = Clock.Rate;
         Made = 0;
 

@@ -7,13 +7,13 @@ namespace Stellar.Runtime.Loop;
 /// <summary>
 /// Work scheduled on a clock by a main loop.
 /// </summary>
-public sealed class Timer
+public sealed class LoopTimer
     : ITimer
 {
     private long _runs;
     private volatile bool _active = true;
 
-    internal Timer(IClock clock, double dueTime, double period, Action callback)
+    internal LoopTimer(IClock clock, double delay, double period, Action callback)
     {
         if (period is < 0 or double.NaN)
         {
@@ -21,7 +21,7 @@ public sealed class Timer
         }
 
         Clock = clock;
-        DueTime = dueTime;
+        DueElapsed = clock.Elapsed + delay;
         Period = period;
         Callback = callback;
     }
@@ -29,8 +29,22 @@ public sealed class Timer
     /// <inheritdoc/>
     public IClock Clock { get; }
 
+    /// <summary>
+    /// Gets how long the clock will have run when the timer runs next (<see cref="IClock.Elapsed"/>): setting the time
+    /// of the clock makes nobody wait longer or less.
+    /// </summary>
+    internal double DueElapsed { get; private set; }
+
     /// <inheritdoc/>
-    public double DueTime { get; private set; }
+    /// <remarks>Moves with the time of the clock when that is set.</remarks>
+    public double DueTime
+    {
+        get
+        {
+            double now = Clock.Source.Now;
+            return Clock.TimeAt(now) + (DueElapsed - Clock.ElapsedAt(now));
+        }
+    }
 
     /// <inheritdoc/>
     public double Period { get; }
@@ -51,10 +65,11 @@ public sealed class Timer
     }
 
     /// <summary>
-    /// Records a run at a time of the clock, and finds the next one: a repeating timer that fell behind runs once,
-    /// not once per period missed, and goes on along the same grid.
+    /// Records a run, and finds the next one: a repeating timer that fell behind runs once, not once per period missed,
+    /// and goes on along the same grid.
     /// </summary>
-    internal void Ran(double time)
+    /// <param name="elapsed">How long the clock had run.</param>
+    internal void Ran(double elapsed)
     {
         Interlocked.Increment(ref _runs);
 
@@ -64,14 +79,14 @@ public sealed class Timer
             return;
         }
 
-        double next = DueTime + (Math.Floor((time - DueTime) / Period) + 1) * Period;
-        if (next <= time)
+        double next = DueElapsed + (Math.Floor((elapsed - DueElapsed) / Period) + 1) * Period;
+        if (next <= elapsed)
         {
             // The division has rounded down
             next += Period;
         }
 
         // A period next to nothing has no grid: it means every frame
-        DueTime = double.IsFinite(next) && next > time ? next : time + Period;
+        DueElapsed = double.IsFinite(next) && next > elapsed ? next : elapsed + Period;
     }
 }

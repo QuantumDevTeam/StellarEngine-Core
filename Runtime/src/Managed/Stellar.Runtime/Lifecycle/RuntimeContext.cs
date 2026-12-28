@@ -27,6 +27,7 @@ public sealed class RuntimeContext
 {
     private readonly Lock _gate = new();
     private readonly List<LoadedModule> _started = [];
+    private volatile int _timeSourceUsed;
 
     /// <summary>
     /// Gets what is run.
@@ -179,6 +180,34 @@ public sealed class RuntimeContext
             }
         };
         Engine.SetLoops(timing, Loops);
+    }
+
+    /// <summary>
+    /// Gives the system clock and the engine clock the time source of the settings, once: as soon as a module has added
+    /// it, so that the clocks the modules after it make have it too. Safe from any thread.
+    /// </summary>
+    /// <returns><c>false</c> when nobody has added it yet.</returns>
+    public bool UseTimeSource()
+    {
+        if (_timeSourceUsed != 0)
+        {
+            return true;
+        }
+
+        ITimingSystem timing = Engine.Timing;
+        if (!timing.Sources.TryGet(Settings.TimeSource, out ITimeSource? source))
+        {
+            return false;
+        }
+
+        // To set a source is to take its time, so the one they have already is not set again
+        if (Interlocked.Exchange(ref _timeSourceUsed, 1) == 0 && !ReferenceEquals(source, timing.System.Source))
+        {
+            timing.System.Source = source;
+            timing.Engine.Source = source;
+        }
+
+        return true;
     }
 
     /// <summary>

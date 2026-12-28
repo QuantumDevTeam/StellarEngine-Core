@@ -77,6 +77,11 @@ public static class ModuleStarter
             RuntimeServices.PublishLoops(context, services);
         }
 
+        if (context.Loops is not null)
+        {
+            context.UseTimeSource();
+        }
+
         if (context.MainLoop is { } mainLoop && TakesPartInFrames(entryPoint))
         {
             mainLoop.Add(entryPoint, order: module.IsApplication ? ApplicationOrder : EngineOrder);

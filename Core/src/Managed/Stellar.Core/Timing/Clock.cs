@@ -9,7 +9,8 @@ namespace Stellar.Core.Timing;
 /// <remarks>
 /// Its time is a straight line between two changes: <c>time at the change + (now - moment of the change) * rate</c>.
 /// A change of scale or pause first fixes the time reached so far, for the clock and every clock below it, then changes
-/// the rate. So the time can be read at any moment, from any thread, and a change never makes it jump.
+/// the rate. So the time can be read at any moment, from any thread, and a change never makes it jump. Only setting
+/// the time or the source does.
 /// </remarks>
 public sealed class Clock
     : Quant<ClockMeta>, IClock
@@ -38,10 +39,20 @@ public sealed class Clock
 
     internal bool IsRemovedUnlocked => MetaQuant.IsRemoved || (_parent?.IsRemovedUnlocked ?? false);
 
+    private double SinceChange(double now)
+    {
+        return Math.Max(0, now - MetaQuant.ChangedAt) * RateUnlocked;
+    }
+
     // A moment before the last change reads as the change itself: the rate from before it is not known any more
     private double ReadUnlocked(double now)
     {
-        return MetaQuant.TimeAtChange + Math.Max(0, now - MetaQuant.ChangedAt) * RateUnlocked;
+        return MetaQuant.TimeAtChange + SinceChange(now);
+    }
+
+    private double ElapsedUnlocked(double now)
+    {
+        return MetaQuant.ElapsedAtChange + SinceChange(now);
     }
 
     /// <inheritdoc/>
@@ -51,24 +62,20 @@ public sealed class Clock
     public IClock? Parent => _parent;
 
     /// <inheritdoc/>
-    public double Time
-    {
-        get
-        {
-            // The moment is taken under the lock: a change made while the reader waited would come after it otherwise
-            lock (_system.Gate)
-            {
-                return ReadUnlocked(_system.Source.Now);
-            }
-        }
-    }
-
-    /// <inheritdoc/>
     public double TimeAt(double now)
     {
         lock (_system.Gate)
         {
             return ReadUnlocked(now);
+        }
+    }
+
+    /// <inheritdoc/>
+    public double ElapsedAt(double now)
+    {
+        lock (_system.Gate)
+        {
+            return ElapsedUnlocked(now);
         }
     }
 
@@ -119,20 +126,71 @@ public sealed class Clock
         }
     }
 
-    // Fixes the time reached so far, here and below: a change of the rate starts from there
-    private void FixTime(double now)
+    // Fixes the time reached so far, here and below: a change of the rate starts from there. The clocks of one source
+    // are fixed at one moment
+    private void FixTime(ITimeSource source, double now)
     {
+        if (!ReferenceEquals(source, MetaQuant.Source))
+        {
+            source = MetaQuant.Source;
+            now = source.Now;
+        }
+
         MetaQuant.TimeAtChange = ReadUnlocked(now);
+        MetaQuant.ElapsedAtChange = ElapsedUnlocked(now);
         MetaQuant.ChangedAt = now;
 
         foreach (Clock child in _children)
         {
-            child.FixTime(now);
+            child.FixTime(source, now);
+        }
+    }
+
+    private void FixTime()
+    {
+        FixTime(MetaQuant.Source, MetaQuant.Source.Now);
+    }
+
+    // Moves the clocks below by some seconds of this one, once the time is fixed. One that stands, or goes by another
+    // source, stays, and so does all below it
+    private void MoveBelow(double seconds)
+    {
+        foreach (Clock child in _children)
+        {
+            ClockMeta meta = child.MetaQuant;
+            if (meta.IsPaused || !ReferenceEquals(meta.Source, MetaQuant.Source))
+            {
+                continue;
+            }
+
+            double moved = seconds * meta.Scale;
+            meta.TimeAtChange = Math.Max(0, meta.TimeAtChange + moved);
+            child.MoveBelow(moved);
+        }
+    }
+
+    private void ThrowIfRemoved()
+    {
+        if (IsRemovedUnlocked)
+        {
+            throw new InvalidOperationException($"The clock {Name} was removed: it has stopped for good");
         }
     }
 
     /// <summary>
-    /// Tells that the rate has changed, here and below. Outside the lock: whoever listens may read any clock.
+    /// Refuses what is not a time.
+    /// </summary>
+    internal static void CheckTime(double time, string name)
+    {
+        if (!double.IsFinite(time) || time < 0)
+        {
+            throw new ArgumentOutOfRangeException(name);
+        }
+    }
+
+    /// <summary>
+    /// Tells that the rate or the time has changed, here and below. Outside the lock: whoever listens may read any
+    /// clock.
     /// </summary>
     internal void TellChanged()
     {
@@ -147,6 +205,79 @@ public sealed class Clock
         foreach (Clock child in below)
         {
             child.TellChanged();
+        }
+    }
+
+    /// <inheritdoc/>
+    public double Time
+    {
+        get
+        {
+            // The moment is taken under the lock: a change made while the reader waited would come after it otherwise
+            lock (_system.Gate)
+            {
+                return ReadUnlocked(MetaQuant.Source.Now);
+            }
+        }
+        set
+        {
+            CheckTime(value, nameof(value));
+
+            lock (_system.Gate)
+            {
+                ThrowIfRemoved();
+                FixTime();
+
+                double moved = value - MetaQuant.TimeAtChange;
+                MetaQuant.TimeAtChange = value;
+                MoveBelow(moved);
+            }
+
+            TellChanged();
+        }
+    }
+
+    /// <inheritdoc/>
+    public double Elapsed
+    {
+        get
+        {
+            lock (_system.Gate)
+            {
+                return ElapsedUnlocked(MetaQuant.Source.Now);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    public ITimeSource Source
+    {
+        get
+        {
+            lock (_system.Gate)
+            {
+                return MetaQuant.Source;
+            }
+        }
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+
+            lock (_system.Gate)
+            {
+                ThrowIfRemoved();
+
+                double shown = value.Now;
+                CheckTime(shown, nameof(value));
+
+                // Only this clock: those below have sources of their own
+                MetaQuant.ElapsedAtChange = ElapsedUnlocked(MetaQuant.Source.Now);
+                MetaQuant.TimeAtChange = shown;
+                MetaQuant.ChangedAt = shown;
+                MetaQuant.Source = value;
+            }
+
+            Changed?.Invoke(this);
         }
     }
 
@@ -168,7 +299,7 @@ public sealed class Clock
 
             lock (_system.Gate)
             {
-                FixTime(_system.Source.Now);
+                FixTime();
                 MetaQuant.Scale = value;
             }
 
@@ -190,7 +321,7 @@ public sealed class Clock
                 return;
             }
 
-            FixTime(_system.Source.Now);
+            FixTime();
             MetaQuant.IsPaused = paused;
         }
 
@@ -254,7 +385,7 @@ public sealed class Clock
     // ReSharper disable InconsistentlySynchronizedField the caller holds the lock
     internal void Detach()
     {
-        FixTime(_system.Source.Now);
+        FixTime();
         MetaQuant.IsRemoved = true;
         _parent?._children.Remove(this);
     }

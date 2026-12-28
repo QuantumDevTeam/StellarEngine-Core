@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 
+using Stellar.Kernel.Data.Catalog;
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.Timing;
@@ -25,12 +26,18 @@ public interface ITimingSystem
     const string EngineClockName = "Engine";
 
     /// <summary>
-    /// Gets where the time comes from.
+    /// The name of the source every clock starts with: the machine.
     /// </summary>
-    ITimeSource Source { get; }
+    const string SystemSourceName = "System";
 
     /// <summary>
-    /// Gets the system clock: real time, the root of every clock.
+    /// Gets the time sources there are, by name, in any case. Modules and games add their own; a clock takes one with
+    /// <see cref="IClock.Source"/>, and keeps it whatever happens here later.
+    /// </summary>
+    ICatalog<string, ITimeSource> Sources { get; }
+
+    /// <summary>
+    /// Gets the system clock, the root of every clock: never scaled, never paused.
     /// </summary>
     IClock System { get; }
 
@@ -57,10 +64,14 @@ public interface ITimingSystem
     /// <param name="name">The name, unique within this system.</param>
     /// <param name="parent">The parent; the engine clock by default.</param>
     /// <param name="scale">How fast it runs compared with its parent.</param>
-    /// <returns>The clock, at time 0.</returns>
+    /// <param name="source">Where its seconds come from (<see cref="IClock.Source"/>); the source the parent has now by
+    /// default.</param>
+    /// <returns>The clock: at time 0, or at the time of the source that was given.</returns>
     /// <exception cref="System.ArgumentException">Thrown if the name is taken, or the parent belongs to another system
     /// or was removed.</exception>
-    IClock CreateClock(string name, IClock? parent = null, double scale = 1);
+    /// <exception cref="System.ArgumentOutOfRangeException">Thrown for a scale that makes no sense, or a source whose
+    /// time is none (<see cref="IClock.Source"/>).</exception>
+    IClock CreateClock(string name, IClock? parent = null, double scale = 1, ITimeSource? source = null);
 
     /// <summary>
     /// Finds a clock by name.

@@ -33,6 +33,11 @@ public sealed class Game(RuntimeConfiguration configuration)
                    + $"main={context.Services?.Find<IMainThreadDispatcher>()?.IsMainThread} "
                    + $"engine={context.Engine?.Name} clock={context.Services?.Find<ITimingSystem>()?.Engine.Name}");
 
+        if (Behavior == "add-source")
+        {
+            context.Engine!.Timing.Sources.Set("Game", new StandingTime());
+        }
+
         return Behavior switch
         {
             "fail-run" => 3,
@@ -45,6 +50,10 @@ public sealed class Game(RuntimeConfiguration configuration)
     {
         _frames++;
         Events.Add($"app:update {context.FrameIndex}");
+        if (Behavior == "add-source" && _frames == 1)
+        {
+            Events.Add($"app:time {context.Time}");
+        }
 
         if (Behavior == "throw-update" && _frames == 1)
         {
@@ -70,5 +79,11 @@ public sealed class Game(RuntimeConfiguration configuration)
     public override void Dispose()
     {
         Events.Add("app:dispose");
+    }
+
+    private sealed class StandingTime
+        : ITimeSource
+    {
+        public double Now => 100;
     }
 }

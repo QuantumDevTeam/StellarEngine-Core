@@ -1,4 +1,5 @@
 using Stellar.Core.Quantization;
+using Stellar.Kernel.Timing;
 
 namespace Stellar.Core.Timing;
 
@@ -38,7 +39,12 @@ public sealed class ClockMeta
     public bool IsRemoved { get; internal set; }
 
     /// <summary>
-    /// Gets the moment of the last change of the rate, as the time source says it.
+    /// Gets where the seconds of the clock come from.
+    /// </summary>
+    public ITimeSource Source { get; internal set; }
+
+    /// <summary>
+    /// Gets the moment of the last change, as the <see cref="Source"/> says it.
     /// </summary>
     public double ChangedAt { get; internal set; }
 
@@ -47,7 +53,12 @@ public sealed class ClockMeta
     /// </summary>
     public double TimeAtChange { get; internal set; }
 
-    internal ClockMeta(string name, double scale, double now)
+    /// <summary>
+    /// Gets how long the clock had run by that change: its time, had nobody set it.
+    /// </summary>
+    public double ElapsedAtChange { get; internal set; }
+
+    internal ClockMeta(string name, double scale, ITimeSource source, double time = 0)
     {
         if (scale is < 0 or double.NaN)
         {
@@ -56,6 +67,8 @@ public sealed class ClockMeta
 
         Name = name;
         Scale = scale;
-        ChangedAt = now;
+        Source = source;
+        ChangedAt = source.Now;
+        TimeAtChange = time;
     }
 }

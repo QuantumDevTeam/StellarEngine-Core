@@ -6,9 +6,9 @@ What changed for the code that uses the core, from 0.12. Not released yet: the l
 
 | Component | 0.12 | 0.13 | Why |
 |---|---|---|---|
-| Kernel | 0.11.0 | 0.12.0 | Breaking: `IFixedUpdatable.FixedUpdate` gets a `FixedContext`; `IFrameContext` gained `FixedAlpha` (see [Fixed steps](#fixed-steps)); `ITimeSystem` is `ITimingSystem`, `IClock` gained members (see [Clocks and timers](#clocks-and-timers)). Also the deadlines of jobs (`IJob.Deadline`) |
+| Kernel | 0.11.0 | 0.12.0 | Breaking: `IFixedUpdatable.FixedUpdate` gets a `FixedContext`; `IFrameContext` gained `FixedAlpha` (see [Fixed steps](#fixed-steps)); `ITimeSystem` is `ITimingSystem`, `IClock`, `ITimingSystem` and `IMainLoop` gained members (see [Clocks and timers](#clocks-and-timers)). Also the deadlines of jobs (`IJob.Deadline`) |
 | Core | 0.10.1 | 0.10.2 | Compatible: gives the clocks of the engine (`Stellar.Core.Timing`), which were in the runtime |
-| Runtime | 0.11.0 | 0.12.0 | Breaking: the fixed steps follow their clocks, not the frames; `FixedTimeStep` 0 turns them off; the clocks are no longer here, the loops are made once Stellar.Core has given them. Also modules start as jobs once there is a job system, and the loop keeps the deadlines of jobs |
+| Runtime | 0.11.0 | 0.12.0 | Breaking: the fixed steps follow their clocks, not the frames; `FixedTimeStep` 0 turns them off; the clocks are no longer here, the loops are made once Stellar.Core has given them; a setting that cannot be read stops the start. Also modules start as jobs once there is a job system, and the loop keeps the deadlines of jobs |
 | Stellar.Sdk | 0.4.3 | 0.4.4 | A game names its modules in its `.stellar.project` |
 | `stellar` (CLI) | 0.2.5 | 0.2.6 | `stellar tool`: tools of your own |
 
@@ -49,12 +49,20 @@ How they work: [Fixed steps](Architecture/Runtime.md#fixed-steps).
 | `ITimeSystem` | `ITimingSystem` |
 | `IEngineInstance.Time` | `IEngineInstance.Timing` |
 | `Stellar.Runtime.Timing`: `TimeSystem`, `Clock`, `StopwatchTimeSource` | `Stellar.Core.Timing`: `TimingSystem`, `Clock`; `Stellar.Core.Timing.Sources`: `StopwatchTimeSource` |
-| `Stellar.Runtime.Timing.Timer` | `Stellar.Runtime.Loop.Timer` |
+| `Stellar.Runtime.Timing.Timer` | `Stellar.Runtime.Loop.LoopTimer` |
 
 New in the contracts:
 
-- `IClock.TimeAt(now)`: the time at a moment of the time source. Clocks read at one moment agree.
-- `IClock.Changed`: raised after the rate of the clock changed, and after it was removed.
+- `IClock.TimeAt(now)`: the time at a moment of the source of the clock. Clocks of one source, read at one moment, agree.
+- `IClock.Time` can be set, and `IClock.Elapsed` (`ElapsedAt`) is how long the clock has run whatever was set: see
+  [Setting the time](Architecture/Runtime.md#setting-the-time).
+- `IClock.Source`: every clock has its own, to change at any moment. `ITimeSystem.Source` is gone: ask a clock. The
+  sources by name are in `ITimingSystem.Sources`, the setting `TimeSource` picks one: see
+  [Time sources](Architecture/Runtime.md#time-sources).
+- `IMainLoop.TargetFrameRate`, `MaxDeltaTime`, `MaxFixedSteps`: to change while the loop runs.
+- `IMainLoop.PaceClock`: the clock the frame rate is counted on, see
+  [The pace of the frames](Architecture/Runtime.md#the-pace-of-the-frames).
+- `IClock.Changed`: raised after the rate of the clock changed, after its time was set, and after it was removed.
 - `IClock.IsRemoved`.
 - `ITimingSystem.Effects` (`IClockEffects`): holds, freezes and smooth changes of scale; `null` until a module
   sets them.
@@ -64,4 +72,14 @@ New in the contracts:
 without Stellar.Core has no clocks: its own module that owns the services has to publish an `ITimingSystem`, or the main
 loop does not run.
 
+`MainLoop.RunFrame` takes no moment any more: the loop asks the sources itself. The frame rate is kept by the machine, no
+longer by the time source. A setting of the runtime that cannot be read
+(`"FixedTimeStep": "0,02"`) was taken for its default; now the engine does not start and names it.
+
 Remove a clock only once nothing on it has to run, or move the participants to another clock first.
+
+## The orchestra
+
+| Module | Version | What changed |
+|---|---|---|
+| `Stellar.TimingSystem` | new, 0.12.0 | What a game does with the clocks of the engine: the effects of `ITimingSystem.Effects`, `Cooldown`, `ClockStopwatch`, a `Timer` that can be paused, the time sources `FrameTimeSource` and `ManualTimeSource`. The clocks themselves are in Stellar.Core, and work without it |

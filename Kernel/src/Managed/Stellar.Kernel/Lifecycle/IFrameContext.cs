@@ -29,7 +29,8 @@ public interface IFrameContext
     double DeltaTime { get; }
 
     /// <summary>
-    /// Gets the real time since the previous frame of the loop, in seconds: no scale, no pause.
+    /// Gets the time since the previous frame of the loop, in seconds of the time source of its clock: no scale, no
+    /// pause.
     /// </summary>
     double UnscaledDeltaTime { get; }
 

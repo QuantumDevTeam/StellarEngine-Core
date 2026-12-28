@@ -23,6 +23,8 @@
         <Compile Include="$(StellarRoot)Core/src/Managed/Stellar.Core/Timing/**/*.cs" LinkBase="Core/Timing"/>
         <Compile Include="$(StellarRoot)Core/src/Managed/Stellar.Core/Quantization/Quant.cs;$(StellarRoot)Core/src/Managed/Stellar.Core/Quantization/MetaQuant.cs"
                  LinkBase="Core/Quantization"/>
+        <Compile Include="$(StellarRoot)Core/src/Managed/Stellar.Core/Data/Catalog/Catalog.cs;$(StellarRoot)Core/src/Managed/Stellar.Core/Data/Collections/ConcurrentMap.cs;$(StellarRoot)Core/src/Managed/Stellar.Core/Data/Collections/CollectionChange.cs"
+                 LinkBase="Core/Data"/>
     </ItemGroup>
 
     <!--

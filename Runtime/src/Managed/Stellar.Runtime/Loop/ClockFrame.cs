@@ -1,3 +1,5 @@
+using Stellar.Kernel.Timing;
+
 namespace Stellar.Runtime.Loop;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace Stellar.Runtime.Loop;
 /// <remarks>
 /// <see cref="LoopClocks"/> writes it at the start of a frame; <see cref="LoopPhases"/> reads it to call the
 /// participants. Participants of one clock share one object. It lives from frame to frame: <see cref="Delta"/> is
-/// counted from the <see cref="Time"/> of the previous one.
+/// counted from the <see cref="Elapsed"/> of the previous one.
 /// </remarks>
 internal sealed class ClockFrame
 {
@@ -14,6 +16,16 @@ internal sealed class ClockFrame
     /// The time of the clock in this frame, in seconds: <c>FrameContext.Time</c>.
     /// </summary>
     public double Time;
+
+    /// <summary>
+    /// How long the clock has run by this frame, in seconds. Unlike <see cref="Time"/>, nobody can set it.
+    /// </summary>
+    public double Elapsed;
+
+    /// <summary>
+    /// What the clock went by in this frame.
+    /// </summary>
+    public required ITimeSource Source;
 
     /// <summary>
     /// How far the clock went since the previous frame, in seconds: <c>FrameContext.DeltaTime</c>. Shortened when the

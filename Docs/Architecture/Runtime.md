@@ -129,7 +129,7 @@ Every engine has a timing system (`ITimingSystem`, `IEngineInstance.Timing`): a 
 | The Stellar.TimingSystem module | what a game does with a clock: `ITimingSystem.Effects`, `null` without the module |
 
 ```
-System        real time: never scaled, never paused
+System        never scaled, never paused
 └── Engine    the time of the engine, the clock of the primary loop
     ├── Simulation   made by a game: paused while the menu is open
     │   └── Physics  slowed down for a slow-motion effect
@@ -137,9 +137,9 @@ System        real time: never scaled, never paused
 ```
 
 A clock runs at `Scale` times the rate of its parent; a paused clock stops, and every clock below it with it. Its
-time is a function of real time, so it can be read at any moment from any thread, and pausing or scaling never makes
-it jump or go back, whichever thread does it. Pausing a clock pauses what follows it, not the loop: the participants on
-other clocks go on. `IClock.Changed` tells that the rate has changed, here or above.
+time can be read at any moment from any thread, and pausing or scaling never makes it jump or go back, whichever thread
+does it. Only [setting it](#setting-the-time) or its [source](#time-sources) does. Pausing a clock pauses what follows
+it, not the loop: the participants on other clocks go on. `IClock.Changed` tells that the rate has changed or the time was set, here or above.
 
 A removed clock (`ITimingSystem.Remove`, then `IClock.IsRemoved`) stops for good at the time it reached, and so
 do the clocks below it: their participants and timers are not called any more, and no clock can be made under them.
@@ -147,7 +147,57 @@ do the clocks below it: their participants and timers are not called any more, a
 A clock has a fixed step (`FixedStep`, or the nearest one above, the engine clock having `FixedTimeStep`): the step of
 the fixed updates of the participants that follow it (see [Fixed steps](#fixed-steps)). A clock without one makes none.
 
-The time comes from an `ITimeSource`: the machine by default, something else for a test or a replay.
+### Setting the time
+
+```csharp
+game.Time = save.Time;       // a saved game
+game.Time = timeline.Click;  // the timeline of an editor: a paused clock takes it too
+```
+
+The clocks below move by as much, each at its scale; one that is paused, or goes by another [source](#time-sources),
+stays, and none goes below 0. Nothing runs because of it: the next frame has its usual `DeltaTime`, no fixed step is made
+or missed, and a timer waits as long as it was asked to. All of them go by `IClock.Elapsed`, how long the clock has run,
+which nobody can set. Measure with it too.
+
+A clock does not bring the world back to that time: that is up to the game.
+
+### Time sources
+
+Every clock has a source of its seconds, an `ITimeSource`. The parent gives a clock its rate, the scale and the pauses;
+the source gives the seconds. So the clocks of one tree can go by the machine, by the frames and by a server at once:
+
+```csharp
+IClock net = timing.CreateClock("Net", source: serverTime);  // shows the time of the server
+IClock players = timing.CreateClock("Players", net);         // the source its parent has now
+
+net.Source = otherServer;                                    // net alone: players keeps the first one
+```
+
+A clock that is given a source shows the time of that source. To go on from the time it had, set it back:
+
+```csharp
+double time = net.Time;
+net.Source = otherServer;
+net.Time = time;
+```
+
+`ITimingSystem.Sources` keeps sources by name, for others to find: `System`, the machine, is always there, and modules and
+games add theirs. The setting `TimeSource` names the one for the system clock and the engine clock. The runtime gives it to
+them as soon as a module has added it, before the next modules start; if nobody has by the first frame, the engine stops
+and says which there are.
+
+### The pace of the frames
+
+`IMainLoop.TargetFrameRate` counts in seconds of the machine, whatever the clocks go by. To slow the loop itself down, not
+only the time the game sees, lower it, or give the loop a clock to count on:
+
+```csharp
+loop.TargetFrameRate = 60;
+loop.PaceClock = pace;     // pace.Scale = 0.5: 30 frames a second
+```
+
+While that clock stands no frame comes; the work posted to the loop still runs. So do not give it a clock that moves with
+the frames, and resume a paused one from outside them. `null` is the machine again.
 
 ## The loops
 
@@ -337,11 +387,17 @@ wins:
 | `TargetFrameRate` | `0` | Frames per second, 0 for as fast as possible |
 | `MaxDeltaTime` | `0.25` | The longest time step a frame reports, in seconds |
 | `MaxFrames` | `0` | Stop after this many frames, 0 for never |
+| `TimeSource` | `System` | The [time source](#time-sources) of the system clock and the engine clock |
 | `FixedTimeStep` | `0.016666` | The fixed step of the engine clock, in seconds. 0: it makes none |
 | `MaxFixedSteps` | `8` | The most fixed steps a clock makes in one frame; the time beyond is dropped |
 | `CollectibleModules` | `true` | The contexts of modules can be unloaded |
 | `ModuleInitializationParallelism` | `1` | How many modules of one level start at once |
 | `Verbose` | `false` | The runtime tells every step on the error output |
+
+The engine does not start with a value that cannot be read, and says which one it is.
+
+These are the values to start with. While the engine runs: `IMainLoop.TargetFrameRate`, `MaxDeltaTime` and
+`MaxFixedSteps`, `IClock.FixedStep`, `IClock.Source`.
 
 Modules find all of them in `RuntimeConfiguration.Settings`, the command line included, by names in any case.
 

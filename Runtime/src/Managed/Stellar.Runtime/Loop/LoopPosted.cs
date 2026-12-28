@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Profiling;
@@ -14,17 +16,32 @@ namespace Stellar.Runtime.Loop;
 /// <param name="loop">The loop.</param>
 /// <param name="dispatcher">The dispatcher of its thread.</param>
 /// <param name="owns">Whether the loop runs the work; an attached one leaves it to its host.</param>
-/// <param name="source">Where the time comes from.</param>
 /// <param name="catcher">Catches what the work throws.</param>
 /// <param name="control">The control of the engine.</param>
 internal sealed class LoopPosted(
-    MainLoop loop, MainThreadDispatcher dispatcher, bool owns, ITimeSource source, Catcher catcher,
-    EngineControl control)
+    MainLoop loop, MainThreadDispatcher dispatcher, bool owns, Catcher catcher, EngineControl control)
 {
     /// <summary>
     /// The span of the posted work in the profiler.
     /// </summary>
     private static readonly ProfilerMarker Marker = new("Loop.Posted", ProfilerCategory.Jobs);
+
+    /// <summary>
+    /// How long the loop sleeps at most on a clock of its own before it looks at it again: nobody tells how that clock
+    /// will go.
+    /// </summary>
+    private const double Slice = 0.01;
+
+    /// <summary>
+    /// The clock <see cref="_frame"/> is counted on; <c>null</c> for the machine.
+    /// </summary>
+    private IClock? _pace;
+
+    /// <summary>
+    /// When the last frame was due. The next one is counted from here, not from its end, so the lengths of the frames
+    /// do not add up to a drift.
+    /// </summary>
+    private double _frame;
 
     /// <summary>
     /// Runs what is in the queue now, and stops the engine if a failure in it demands that.
@@ -52,30 +69,72 @@ internal sealed class LoopPosted(
         Drain();
     }
 
+    // The seconds the frames are counted in. The machine does not wait for the time sources: one that stands, or moves
+    // only with the frames, would never let the next frame come
+    private double Now => _pace?.Elapsed ?? Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+
+    /// <summary>
+    /// Counts the frames on the clock the loop has now, if it was given another one. The next frame is then counted
+    /// from this moment.
+    /// </summary>
+    private void FollowPace()
+    {
+        IClock? pace = loop.PaceClock is { IsRemoved: false } clock ? clock : null;
+        if (!ReferenceEquals(pace, _pace))
+        {
+            _pace = pace;
+            _frame = Now;
+        }
+    }
+
+    /// <summary>
+    /// Says that the first frame starts now.
+    /// </summary>
+    public void Start()
+    {
+        FollowPace();
+        _frame = Now;
+    }
+
+    // How long to sleep, at most a second: a rate next to nothing asks for a wait no system can make
+    private TimeSpan SleepFor(double remaining)
+    {
+        double seconds = _pace is null
+            ? Math.Min(remaining, 1)
+            : Math.Min(_pace.Rate > 0 ? remaining / _pace.Rate : Slice, Slice);
+        return TimeSpan.FromSeconds(seconds);
+    }
+
     /// <summary>
     /// Waits until the next frame is due, running the work posted meanwhile: a <c>Post</c> does not have to wait for a
-    /// frame.
+    /// frame. The frame rate and the clock are looked at all the time, so a change made meanwhile counts at once.
     /// </summary>
-    /// <param name="nextFrame">When the next frame is due, in seconds of the time source.</param>
-    /// <param name="frameDuration">How long a frame lasts, in seconds.</param>
-    /// <returns>When it starts: now, if the loop is late by more than a frame, so the missed ones are not run.</returns>
-    public double WaitForFrame(double nextFrame, double frameDuration)
+    public void WaitForFrame()
     {
+        double duration = 0;
+
         while (!loop.IsStopRequested)
         {
-            double remaining = nextFrame - source.Now;
-            if (remaining <= 0)
+            FollowPace();
+
+            double frameRate = loop.TargetFrameRate;
+            duration = frameRate > 0 ? 1 / frameRate : 0;
+
+            double remaining = _frame + duration - Now;
+            if (duration <= 0 || remaining <= 0)
             {
                 break;
             }
 
-            if (dispatcher.WaitForWork(TimeSpan.FromSeconds(remaining)) && owns)
+            if (dispatcher.WaitForWork(SleepFor(remaining)) && owns)
             {
                 Drain();
             }
         }
 
-        double now = source.Now;
-        return nextFrame < now - frameDuration ? now : nextFrame;
+        // Late by more than a frame: the missed ones are not run
+        double now = Now;
+        double due = _frame + duration;
+        _frame = due < now - duration ? now : due;
     }
 }

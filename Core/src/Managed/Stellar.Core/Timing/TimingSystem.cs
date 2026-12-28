@@ -1,5 +1,7 @@
+using Stellar.Core.Data.Catalog;
 using Stellar.Core.Quantization;
 using Stellar.Core.Timing.Sources;
+using Stellar.Kernel.Data.Catalog;
 using Stellar.Kernel.Timing;
 
 namespace Stellar.Core.Timing;
@@ -17,21 +19,23 @@ public sealed class TimingSystem
     private readonly Clock _systemClock;
     private readonly Clock _engineClock;
     private readonly Dictionary<string, Clock> _clocks = new(StringComparer.Ordinal);
+    private readonly Catalog<string, ITimeSource> _sources = new(StringComparer.OrdinalIgnoreCase);
     private IClockEffects? _effects;
 
     /// <summary>
     /// Makes the clocks of an engine.
     /// </summary>
-    /// <param name="source">Where the time comes from; the machine by default.</param>
+    /// <param name="source">What the clocks go by at first, the source named
+    /// <see cref="ITimingSystem.SystemSourceName"/>; the machine by default.</param>
     /// <param name="fixedStep">The fixed step of the engine clock, in seconds.</param>
     public TimingSystem(ITimeSource? source = null, double fixedStep = 1.0 / 60)
         : base(new MetaQuant())
     {
-        Source = source ?? new StopwatchTimeSource();
+        source ??= new StopwatchTimeSource();
+        _sources.Set(ITimingSystem.SystemSourceName, source);
 
-        double now = Source.Now;
-        _systemClock = new Clock(this, new ClockMeta(ITimingSystem.SystemClockName, 1, now), null);
-        _engineClock = new Clock(this, new ClockMeta(ITimingSystem.EngineClockName, 1, now), _systemClock)
+        _systemClock = new Clock(this, new ClockMeta(ITimingSystem.SystemClockName, 1, source), null);
+        _engineClock = new Clock(this, new ClockMeta(ITimingSystem.EngineClockName, 1, source), _systemClock)
         {
             FixedStep = fixedStep
         };
@@ -46,7 +50,7 @@ public sealed class TimingSystem
     internal Lock Gate { get; } = new();
 
     /// <inheritdoc/>
-    public ITimeSource Source { get; }
+    public ICatalog<string, ITimeSource> Sources => _sources;
 
     /// <inheritdoc/>
     public IClock System => _systemClock;
@@ -74,7 +78,7 @@ public sealed class TimingSystem
     }
 
     /// <inheritdoc/>
-    public IClock CreateClock(string name, IClock? parent = null, double scale = 1)
+    public IClock CreateClock(string name, IClock? parent = null, double scale = 1, ITimeSource? source = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
 
@@ -84,6 +88,13 @@ public sealed class TimingSystem
             Clock clock when clock.Belongs(this) => clock,
             _ => throw new ArgumentException("The parent clock belongs to another timing system", nameof(parent))
         };
+
+        double time = 0;
+        if (source is not null)
+        {
+            time = source.Now;
+            Clock.CheckTime(time, nameof(source));
+        }
 
         lock (Gate)
         {
@@ -97,7 +108,8 @@ public sealed class TimingSystem
                 throw new ArgumentException($"There is a clock named {name} already", nameof(name));
             }
 
-            return _clocks[name] = new Clock(this, new ClockMeta(name, scale, Source.Now), parentClock);
+            var meta = new ClockMeta(name, scale, source ?? parentClock.MetaQuant.Source, time);
+            return _clocks[name] = new Clock(this, meta, parentClock);
         }
     }
 

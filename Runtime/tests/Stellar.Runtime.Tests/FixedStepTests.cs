@@ -53,7 +53,7 @@ public sealed class FixedStepTests
         foreach (double time in times)
         {
             _source.Now = time;
-            Loop.RunFrame(time);
+            Loop.RunFrame();
         }
     }
 
@@ -73,6 +73,35 @@ public sealed class FixedStepTests
 
             return true;
         });
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1000)]
+    public void ATimeSet_NeitherMakesNorMissesSteps(double time)
+    {
+        ulong last = 0;
+        Loop.Add(new StepCounter(step => last = step));
+        Frames(0, 1);
+        last.Should().Be(8);
+
+        _timing.Engine.Time = time;
+        Frames(1.25);
+
+        last.Should().Be(10);
+    }
+
+    [Fact]
+    public void TheMostStepsInAFrame_ChangesWhileTheLoopRuns()
+    {
+        ulong last = 0;
+        Loop.Add(new StepCounter(step => last = step));
+        Frames(0);
+
+        Loop.MaxFixedSteps = 2;
+        Frames(1);
+
+        last.Should().Be(2);
     }
 
     [Fact]
@@ -356,6 +385,15 @@ public sealed class FixedStepTests
         }
 
         springs.Should().Be(expected, "to the last bit");
+    }
+
+    private sealed class StepCounter(Action<ulong> made)
+        : Core.Quantization.Quant<Core.Quantization.MetaQuant>(new Core.Quantization.MetaQuant()), IFixedUpdatable
+    {
+        public void FixedUpdate(in FixedContext context)
+        {
+            made(context.Step);
+        }
     }
 
     private sealed class ManualTimeSource

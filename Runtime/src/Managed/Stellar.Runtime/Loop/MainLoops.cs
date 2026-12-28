@@ -78,7 +78,7 @@ public sealed class MainLoops
         _control = control;
 
         PrimaryLoop = new MainLoop(primary with { Threading = MainLoopThreading.Dedicated },
-            primary.Clock ?? timing.Engine, timing.Source, dispatcher, true, catcher, control, true);
+            primary.Clock ?? timing.Engine, dispatcher, true, catcher, control, true);
         _loops.Add(PrimaryLoop);
     }
 
@@ -131,13 +131,13 @@ public sealed class MainLoops
                     throw new ArgumentException("The host loop belongs to another engine", nameof(options));
                 }
 
-                loop = new MainLoop(options, clock, _timing.Source, (MainThreadDispatcher)host.Dispatcher,
+                loop = new MainLoop(options, clock, (MainThreadDispatcher)host.Dispatcher,
                     false, _catcher, _control);
                 host.Attach(loop);
             }
             else
             {
-                loop = new MainLoop(options, clock, _timing.Source, new MainThreadDispatcher(),
+                loop = new MainLoop(options, clock, new MainThreadDispatcher(),
                     true, _catcher, _control);
                 if (_started)
                 {

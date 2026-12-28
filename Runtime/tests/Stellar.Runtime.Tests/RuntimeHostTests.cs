@@ -137,6 +137,33 @@ public sealed class RuntimeHostTests : IDisposable
     }
 
     [Fact]
+    public void Run_AWrongSetting_IsAStartupFailure_AndNothingRuns()
+    {
+        Run(arguments: ["--stellar:FixedTimeStep=fast"]).Should().Be(RuntimeExitCodes.StartupFailure);
+
+        _events.Should().BeEmpty();
+        _output.ToString().Should().Contain("FixedTimeStep is \"fast\"");
+    }
+
+    [Fact]
+    public void Run_TakesTheTimeSourceOfTheSettings_OnceAModuleHasAddedIt()
+    {
+        Run("add-source", ["--stellar:TimeSource=game"]).Should().Be(RuntimeExitCodes.Success, _output.ToString());
+
+        _events.Should().Contain("app:time 100");
+    }
+
+    [Fact]
+    public void Run_ATimeSourceNobodyAdds_SaysWhichThereAre()
+    {
+        Run(arguments: ["--stellar:TimeSource=Sound"]).Should().Be(RuntimeExitCodes.Failure);
+
+        _events.Should().Contain(e =>
+            e.StartsWith("report:CriticalError:No module has added the time source") && e.EndsWith("There are: System"));
+        _events.Should().NotContain(e => e.StartsWith("app:update"));
+    }
+
+    [Fact]
     public void Run_AMissingModule_IsAStartupFailure_AndNothingRuns()
     {
         var locator = new RuntimeConfigurationLocator([

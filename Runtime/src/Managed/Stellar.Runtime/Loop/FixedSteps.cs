@@ -70,7 +70,7 @@ internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJ
         StepClock? next = null;
         foreach (StepClock clock in _clocks)
         {
-            if (clock.Made < loop.Options.MaxFixedSteps
+            if (clock.Made < loop.MaxFixedSteps
                 && clock.IsDue
                 && (next is null || clock.IsBefore(next)))
             {
@@ -89,7 +89,7 @@ internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJ
     /// <param name="profiler">The recording, or <c>null</c>.</param>
     private void Finish(StepClock clock, IProfilerSession? profiler)
     {
-        if (clock.Made >= loop.Options.MaxFixedSteps)
+        if (clock.Made >= loop.MaxFixedSteps)
         {
             clock.DropRest();
         }
@@ -131,15 +131,15 @@ internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJ
     /// <summary>
     /// Makes every step due by a moment.
     /// </summary>
-    /// <param name="now">The moment, as the time source says it.</param>
+    /// <param name="moments">What time it is.</param>
     /// <param name="scheduler">The scheduler of jobs, or <c>null</c> when there is no job system.</param>
     /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
-    public void CatchUp(double now, IJobScheduler? scheduler, IProfilerSession? profiler)
+    public void CatchUp(FrameMoments moments, IJobScheduler? scheduler, IProfilerSession? profiler)
     {
         Regroup();
         foreach (StepClock clock in _clocks)
         {
-            clock.Read(now);
+            clock.Read(moments);
         }
 
         while (FindNext() is { } next)
@@ -159,13 +159,13 @@ internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJ
     /// <summary>
     /// Lets the steps due by a moment go by without making them: the loop is paused.
     /// </summary>
-    /// <param name="now">The moment, as the time source says it.</param>
-    public void Skip(double now)
+    /// <param name="moments">What time it is.</param>
+    public void Skip(FrameMoments moments)
     {
         Regroup();
         foreach (StepClock clock in _clocks)
         {
-            clock.Read(now);
+            clock.Read(moments);
             clock.DropRest();
         }
     }

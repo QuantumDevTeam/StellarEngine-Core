@@ -28,4 +28,5 @@ irm https://quantumdevteam.github.io/StellarEngine-Core/install.ps1 | iex
 | [Core](../index.md) | the kernel, the core, the runtime, the SDK and the tools: what every module stands on |
 | [Stellar.LoggingSystem](../../modules/Stellar.LoggingSystem/Docs/index.md) | the loggers of the engine |
 | [Stellar.FileSystem](../../modules/Stellar.FileSystem/Docs/index.md) | the file system: the folders of the engine, safe writes |
+| [Stellar.TimingSystem](../../modules/Stellar.TimingSystem/Docs/index.md) | what a game does with the clocks: holds, freezes, slow motion, timers, time sources |
 | [Stellar.JobSystem](../../modules/Stellar.JobSystem/Docs/index.md) | the job system: worker threads, a ready queue, dependencies; released, not used by the runtime yet |

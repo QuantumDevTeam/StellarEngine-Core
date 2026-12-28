@@ -228,6 +228,220 @@ public class TimingTests
     }
 
     [Fact]
+    public void SettingTheTime_MovesTheClocksBelow_AtTheirScale_AndNotThePausedOnes()
+    {
+        IClock game = _timing.CreateClock("Game");
+        IClock slow = _timing.CreateClock("Slow", game, 0.5);
+        IClock menu = _timing.CreateClock("Menu", game);
+        _source.Now = 10;
+        menu.Pause();
+
+        game.Time = 4;
+
+        game.Time.Should().Be(4);
+        slow.Time.Should().Be(2);
+        menu.Time.Should().Be(10);
+        _timing.Engine.Time.Should().Be(10, "the clocks above do not move");
+
+        _source.Now = 11;
+        game.Time.Should().Be(5);
+    }
+
+    [Fact]
+    public void APausedClock_TakesATime_AndSoDoTheClocksBelow()
+    {
+        // The timeline of an editor: the game stands, the time is dragged
+        IClock game = _timing.CreateClock("Game");
+        IClock world = _timing.CreateClock("World", game, 2);
+        _source.Now = 1;
+        game.Pause();
+
+        game.Time = 5;
+
+        game.Time.Should().Be(5);
+        world.Time.Should().Be(10);
+        game.IsPaused.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ATimeSet_DoesNotChangeHowLongTheClockHasRun()
+    {
+        IClock game = _timing.CreateClock("Game");
+        IClock late = _timing.CreateClock("Late", game);
+        _source.Now = 10;
+        game.Time = 100;
+        _source.Now = 12;
+
+        game.Time.Should().Be(102);
+        game.Elapsed.Should().Be(12);
+        game.ElapsedAt(11).Should().Be(11);
+
+        game.Time = 1;
+        late.Time.Should().Be(1);
+        late.Time = 0;
+        game.Time = 0;
+        late.Time.Should().Be(0, "no clock goes below 0");
+        late.Elapsed.Should().Be(12);
+    }
+
+    [Fact]
+    public void SettingTheTime_IsTold_HereAndBelow()
+    {
+        IClock game = _timing.CreateClock("Game");
+        IClock world = _timing.CreateClock("World", game);
+        List<string> told = [];
+        game.Changed += clock => told.Add(clock.Name);
+        world.Changed += clock => told.Add(clock.Name);
+
+        game.Time = 3;
+
+        told.Should().Equal("Game", "World");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void ATimeThatIsNone_IsRefused(double time)
+    {
+        ((Action)(() => _timing.Engine.Time = time)).Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void ARemovedClock_TakesNoTime_AndNoSource()
+    {
+        IClock game = _timing.CreateClock("Game");
+        _timing.Remove(game);
+
+        ((Action)(() => game.Time = 1)).Should().Throw<InvalidOperationException>();
+        ((Action)(() => game.Source = new Source())).Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void ANewClock_GoesByTheSourceOfItsParent_OrByItsOwn()
+    {
+        var server = new Source { Now = 40 };
+        IClock net = _timing.CreateClock("Net", source: server);
+        IClock players = _timing.CreateClock("Players", net);
+        IClock game = _timing.CreateClock("Game");
+
+        _source.Now = 3;
+        server.Now = 41;
+
+        net.Time.Should().Be(41, "it shows the time of the source it was given");
+        net.Elapsed.Should().Be(1);
+        players.Source.Should().BeSameAs(server);
+        players.Time.Should().Be(1);
+        game.Source.Should().BeSameAs(_source);
+        game.Time.Should().Be(3);
+    }
+
+    [Fact]
+    public void ASourceSet_ChangesThatClockAlone()
+    {
+        IClock net = _timing.CreateClock("Net");
+        IClock below = _timing.CreateClock("Below", net);
+        _source.Now = 15;
+        var server = new Source { Now = 4 };
+        List<string> told = [];
+        net.Changed += clock => told.Add(clock.Name);
+        below.Changed += clock => told.Add(clock.Name);
+
+        net.Source = server;
+
+        net.Time.Should().Be(4, "it takes the time of the source");
+        net.Elapsed.Should().Be(15);
+        below.Source.Should().BeSameAs(_source);
+        below.Time.Should().Be(15);
+        told.Should().Equal("Net");
+
+        server.Now = 6;
+        _source.Now = 100;
+        net.Time.Should().Be(6);
+        net.Elapsed.Should().Be(17);
+        below.Time.Should().Be(100);
+        _timing.Engine.Time.Should().Be(100);
+    }
+
+    [Fact]
+    public void AClockWithItsOwnSource_StillHasTheRateOfItsParent()
+    {
+        var server = new Source();
+        IClock world = _timing.CreateClock("World", scale: 0.5);
+        IClock net = _timing.CreateClock("Net", world, source: server);
+
+        server.Now = 10;
+        net.Time.Should().Be(5);
+
+        world.Pause();
+        server.Now = 20;
+        _source.Now = 7;
+        net.Time.Should().Be(5, "a pause holds everything below");
+
+        world.Resume();
+        server.Now = 22;
+        net.Time.Should().Be(6);
+        world.Time.Should().Be(0);
+    }
+
+    [Fact]
+    public void ATimeSetAfterASource_GoesOnFromIt()
+    {
+        var server = new Source { Now = 4 };
+        _source.Now = 15;
+        IClock engine = _timing.Engine;
+
+        double time = engine.Time;
+        engine.Source = server;
+        engine.Time = time;
+
+        server.Now = 6;
+        engine.Time.Should().Be(17);
+    }
+
+    [Fact]
+    public void SettingTheTime_LeavesTheClocksOfAnotherSource_AndAllBelowThem()
+    {
+        IClock game = _timing.CreateClock("Game");
+        IClock world = _timing.CreateClock("World", game);
+        IClock net = _timing.CreateClock("Net", game, source: new Source { Now = 4 });
+        IClock machine = _timing.CreateClock("Machine", net, source: _source);
+
+        game.Time = 100;
+
+        world.Time.Should().Be(100);
+        net.Time.Should().Be(4);
+        machine.Time.Should().Be(0);
+    }
+
+    [Fact]
+    public void AClock_KeepsItsSource_WhateverHappensToTheCatalog()
+    {
+        var other = new Source { Now = 4 };
+        _timing.Sources.Set("Other", other);
+        _timing.Engine.Source = _timing.Sources.Get("other");
+
+        _timing.Sources.Remove("Other").Should().BeTrue();
+        other.Now = 5;
+
+        _timing.Engine.Time.Should().Be(5);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    public void ASourceWithoutATime_IsRefused_AndLeavesNothingBehind(double now)
+    {
+        var broken = new Source { Now = now };
+
+        ((Action)(() => _timing.Engine.Source = broken)).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => _timing.CreateClock("Broken", source: broken))).Should().Throw<ArgumentOutOfRangeException>();
+
+        _timing.Engine.Source.Should().BeSameAs(_source);
+        _timing.Find("Broken").Should().BeNull();
+    }
+
+    [Fact]
     public void TwoTimingSystems_AreApart()
     {
         var editor = new TimingSystem(_source);

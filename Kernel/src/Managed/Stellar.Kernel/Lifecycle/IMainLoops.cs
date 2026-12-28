@@ -22,7 +22,7 @@ public enum MainLoopThreading
 }
 
 /// <summary>
-/// How to create a loop.
+/// How to create a loop. The frame rate and the limits can be changed later, on the loop.
 /// </summary>
 public sealed record MainLoopOptions
 {

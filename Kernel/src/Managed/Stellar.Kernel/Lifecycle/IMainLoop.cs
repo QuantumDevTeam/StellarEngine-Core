@@ -49,6 +49,36 @@ public interface IMainLoop
     ulong FrameIndex { get; }
 
     /// <summary>
+    /// Gets or sets the frames per second the loop aims at, in seconds of <see cref="PaceClock"/>; 0 for as fast as
+    /// possible. An attached loop has the frames of its host.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown for a negative number, or not a number.</exception>
+    double TargetFrameRate { get; set; }
+
+    /// <summary>
+    /// Gets or sets the clock whose seconds <see cref="TargetFrameRate"/> counts; <c>null</c>, the default, for the
+    /// time of the machine. At half the rate of this clock the frames come half as often.
+    /// </summary>
+    /// <remarks>
+    /// While the clock stands no frame comes, only posted work runs: do not give a clock that moves with the frames of
+    /// this loop, and resume a paused one from outside the frames. Once the clock is removed the loop goes by the
+    /// machine again.
+    /// </remarks>
+    IClock? PaceClock { get; set; }
+
+    /// <summary>
+    /// Gets or sets the longest step a frame reports, in seconds of the time source of each clock; 0 for no limit.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown for a negative number, or not a number.</exception>
+    double MaxDeltaTime { get; set; }
+
+    /// <summary>
+    /// Gets or sets the most fixed steps a clock makes in one frame; the time beyond is dropped. 0: it makes none.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown for a negative number.</exception>
+    int MaxFixedSteps { get; set; }
+
+    /// <summary>
     /// Adds a participant.
     /// </summary>
     /// <param name="participant">

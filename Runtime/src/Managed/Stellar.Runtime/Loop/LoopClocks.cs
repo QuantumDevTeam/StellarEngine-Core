@@ -22,24 +22,24 @@ internal sealed class LoopClocks
     private readonly List<IClock> _unused = [];
 
     /// <summary>
-    /// The moment of the frame on the time source: <c>now</c> of <see cref="Begin"/>.
+    /// What time it is in the frame: <c>moments</c> of <see cref="Begin"/>.
     /// </summary>
-    private double _now;
+    private FrameMoments _moments = new();
 
     /// <summary>
-    /// What the steps of the clocks are multiplied by: below 1 when the frame took longer than <c>MaxDeltaTime</c>.
+    /// The longest step a time source may make in a frame; 0 for no limit.
     /// </summary>
-    private double _shrink;
+    private double _maxDelta;
 
     /// <summary>
     /// Starts reading the clocks of a frame.
     /// </summary>
-    /// <param name="now">The moment of the frame.</param>
-    /// <param name="shrink">The part of the real step that counts, when the frame took too long.</param>
-    public void Begin(double now, double shrink)
+    /// <param name="moments">What time it is in the frame.</param>
+    /// <param name="maxDelta"><c>MaxDeltaTime</c> of the loop.</param>
+    public void Begin(FrameMoments moments, double maxDelta)
     {
-        _now = now;
-        _shrink = shrink;
+        _moments = moments;
+        _maxDelta = maxDelta;
 
         foreach (ClockFrame frame in _frames.Values)
         {
@@ -58,9 +58,20 @@ internal sealed class LoopClocks
             return frame;
         }
 
-        frame = new ClockFrame { Time = clock.TimeAt(_now) };
+        ITimeSource source = _moments.Read(clock, out double elapsed, out _);
+        frame = new ClockFrame { Source = source, Elapsed = elapsed };
         _frames[clock] = frame;
         return frame;
+    }
+
+    /// <summary>
+    /// Finds the part of a step that counts: below 1 when the frame took longer than <c>MaxDeltaTime</c>.
+    /// </summary>
+    /// <param name="source">The time source of the step.</param>
+    private double Shrink(ITimeSource source)
+    {
+        double step = _moments.StepOf(source);
+        return _maxDelta > 0 && step > _maxDelta ? _maxDelta / step : 1;
     }
 
     /// <summary>
@@ -77,9 +88,19 @@ internal sealed class LoopClocks
 
         frame.Used = true;
 
-        double time = clock.TimeAt(_now);
-        frame.Delta = Math.Max(0, time - frame.Time) * _shrink;
+        // The step is what the clock ran: a time or a source set meanwhile is not a step
+        ITimeSource source = _moments.Read(clock, out double elapsed, out double time);
+        double shrink = Shrink(source);
+        if (!ReferenceEquals(source, frame.Source))
+        {
+            // It ran by the one before for a part of the step
+            shrink = Math.Min(shrink, Shrink(frame.Source));
+        }
+
+        frame.Delta = Math.Max(0, elapsed - frame.Elapsed) * shrink;
+        frame.Elapsed = elapsed;
         frame.Time = time;
+        frame.Source = source;
         frame.Running = clock.IsRunning;
         frame.FixedAlpha = 0;
     }
@@ -139,15 +160,15 @@ internal sealed class LoopClocks
     }
 
     /// <summary>
-    /// Finds the time of a clock in this frame.
+    /// Finds how long a clock has run by this frame.
     /// </summary>
     /// <param name="clock">The clock.</param>
-    /// <param name="time">Its time, in seconds; 0 when it is not found.</param>
+    /// <param name="elapsed">Its seconds; 0 when it is not found.</param>
     /// <returns><c>false</c> for a clock that was not followed when the frame began.</returns>
-    public bool TryGetTime(IClock clock, out double time)
+    public bool TryGetElapsed(IClock clock, out double elapsed)
     {
         bool found = _frames.TryGetValue(clock, out ClockFrame? frame);
-        time = found ? frame!.Time : 0;
+        elapsed = found ? frame!.Elapsed : 0;
         return found;
     }
 }

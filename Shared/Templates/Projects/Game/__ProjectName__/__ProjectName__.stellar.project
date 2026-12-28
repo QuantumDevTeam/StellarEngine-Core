@@ -13,6 +13,7 @@
     }
   },
   "Runtime": {
-    "TargetFrameRate": 60
+    "TargetFrameRate": 60,
+    "FixedTimeStep": 0.016666666666666666
   }
 }

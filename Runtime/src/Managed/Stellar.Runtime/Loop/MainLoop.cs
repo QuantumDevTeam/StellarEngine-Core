@@ -46,9 +46,9 @@ public sealed class MainLoop
     private readonly EngineControl _control;
 
     /// <summary>
-    /// Where the moments of the frames come from.
+    /// What time it is in the frames of this loop. An attached loop has the moments of its host.
     /// </summary>
-    private readonly ITimeSource _source;
+    private readonly FrameMoments _moments = new();
 
     /// <summary>
     /// Whom the loop calls.
@@ -121,36 +121,37 @@ public sealed class MainLoop
     /// </summary>
     private ulong _frameIndex;
 
-    /// <summary>
-    /// The moment of the previous frame; not a number before the first one, whose step is 0.
-    /// </summary>
-    private double _previousNow = double.NaN;
+    private IClock? _paceClock;
+    private double _targetFrameRate;
+    private double _maxDeltaTime;
+    private int _maxFixedSteps;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MainLoop"/> class.
     /// </summary>
     /// <param name="options">How the loop runs.</param>
     /// <param name="clock">The clock of the loop.</param>
-    /// <param name="source">Where the time comes from: the source of the time system of the clocks.</param>
     /// <param name="dispatcher">The dispatcher of the thread of the loop.</param>
     /// <param name="ownsDispatcher">Whether the loop runs the posted work (it does unless it is attached).</param>
     /// <param name="catcher">Catches what the participants throw.</param>
     /// <param name="control">The control of the engine: every loop stops with it.</param>
     /// <param name="isPrimary">Whether stopping this loop stops the engine.</param>
     public MainLoop(
-        MainLoopOptions options, IClock clock, ITimeSource source, MainThreadDispatcher dispatcher,
-        bool ownsDispatcher, Catcher catcher, EngineControl control, bool isPrimary = false)
+        MainLoopOptions options, IClock clock, MainThreadDispatcher dispatcher, bool ownsDispatcher, Catcher catcher,
+        EngineControl control, bool isPrimary = false)
     {
         Options = options;
         Clock = clock;
-        _source = source;
         _dispatcher = dispatcher;
         _control = control;
         IsPrimary = isPrimary;
+        TargetFrameRate = options.TargetFrameRate;
+        MaxDeltaTime = options.MaxDeltaTime;
+        MaxFixedSteps = options.MaxFixedSteps;
 
         var failures = new LoopFailures(this, catcher, control);
         _timers = new LoopTimers(failures);
-        _posted = new LoopPosted(this, dispatcher, ownsDispatcher, source, catcher, control);
+        _posted = new LoopPosted(this, dispatcher, ownsDispatcher, catcher, control);
         _jobs = new LoopJobs(this, failures);
         _phases = new LoopPhases(this, _participants, failures);
         _fixedSteps = new FixedSteps(this, _participants, _jobs, _phases);
@@ -158,7 +159,7 @@ public sealed class MainLoop
     }
 
     /// <summary>
-    /// Gets how the loop runs.
+    /// Gets how the loop was made. The frame rate and the limits in force are those of the loop.
     /// </summary>
     public MainLoopOptions Options { get; }
 
@@ -193,6 +194,43 @@ public sealed class MainLoop
 
     /// <inheritdoc/>
     public ulong FrameIndex => Interlocked.Read(ref _frameIndex);
+
+    private static double NotNegative(double value)
+    {
+        return value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
+    /// <inheritdoc/>
+    public double TargetFrameRate
+    {
+        get => Volatile.Read(ref _targetFrameRate);
+        set => Volatile.Write(ref _targetFrameRate, NotNegative(value));
+    }
+
+    /// <inheritdoc/>
+    public IClock? PaceClock
+    {
+        get => Volatile.Read(ref _paceClock);
+        set => Volatile.Write(ref _paceClock, value);
+    }
+
+    /// <inheritdoc/>
+    public double MaxDeltaTime
+    {
+        get => Volatile.Read(ref _maxDeltaTime);
+        set => Volatile.Write(ref _maxDeltaTime, NotNegative(value));
+    }
+
+    /// <inheritdoc/>
+    public int MaxFixedSteps
+    {
+        get => Volatile.Read(ref _maxFixedSteps);
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            Volatile.Write(ref _maxFixedSteps, value);
+        }
+    }
 
     /// <summary>
     /// Gets whether the loop, or its engine, was asked to stop.
@@ -230,7 +268,7 @@ public sealed class MainLoop
         }
 
         IClock timerClock = clock ?? Clock;
-        var timer = new Timer(timerClock, timerClock.TimeAt(_source.Now) + delay, period, callback);
+        var timer = new LoopTimer(timerClock, delay, period, callback);
 
         _timers.Add(timer);
         return timer;
@@ -272,12 +310,11 @@ public sealed class MainLoop
             throw new InvalidOperationException($"The loop {Name} runs on the thread of its dispatcher");
         }
 
-        double frameDuration = Options.TargetFrameRate > 0 ? 1 / Options.TargetFrameRate : 0;
-        double nextFrame = _source.Now;
+        _posted.Start();
 
         while (!IsStopRequested)
         {
-            RunFrame(_source.Now);
+            RunFrame();
 
             if (MaxFrames > 0 && FrameIndex >= MaxFrames)
             {
@@ -285,10 +322,7 @@ public sealed class MainLoop
                 break;
             }
 
-            if (frameDuration > 0)
-            {
-                nextFrame = _posted.WaitForFrame(nextFrame + frameDuration, frameDuration);
-            }
+            _posted.WaitForFrame();
         }
 
         SetState(EngineState.Stopped);
@@ -297,12 +331,11 @@ public sealed class MainLoop
     /// <summary>
     /// Reads every clock somebody follows, participants and timers, and forgets the others.
     /// </summary>
-    /// <param name="now">The moment of the frame.</param>
-    /// <param name="shrink">The part of the real step that counts: below 1 when the frame took longer than
-    /// <c>MaxDeltaTime</c>.</param>
-    private void ReadClocks(double now, double shrink)
+    /// <param name="moments">What time it is in the frame.</param>
+    /// <param name="maxDelta"><c>MaxDeltaTime</c> of the frame.</param>
+    private void ReadClocks(FrameMoments moments, double maxDelta)
     {
-        _clocks.Begin(now, shrink);
+        _clocks.Begin(moments, maxDelta);
         foreach (Participant participant in _participants.Items)
         {
             _clocks.Follow(participant);
@@ -316,10 +349,10 @@ public sealed class MainLoop
     /// Runs the phases in order, each after the jobs it needs. A request to stop is looked at before every one. The
     /// fixed steps have a pace of their own: the frame only tells them what time it is.
     /// </summary>
-    /// <param name="now">The moment of the frame.</param>
+    /// <param name="moments">What time it is in the frame.</param>
     /// <param name="unscaledDelta">The step of the frame, not scaled by any clock.</param>
     /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
-    private void RunPhases(double now, double unscaledDelta, IProfilerSession? profiler)
+    private void RunPhases(FrameMoments moments, double unscaledDelta, IProfilerSession? profiler)
     {
         // Read once: only this thread changes it, and Interlocked.Read is not free
         ulong frameIndex = _frameIndex;
@@ -329,7 +362,7 @@ public sealed class MainLoop
         {
             if (phase == FramePhase.FixedUpdate)
             {
-                _fixedSteps.CatchUp(now, jobs, profiler);
+                _fixedSteps.CatchUp(moments, jobs, profiler);
                 continue;
             }
 
@@ -350,18 +383,17 @@ public sealed class MainLoop
     }
 
     /// <summary>
-    /// Runs one frame.
+    /// Runs one frame, at the moments its host has read.
     /// </summary>
-    /// <param name="now">The moment of the frame, as the time source says it.</param>
-    public void RunFrame(double now)
+    /// <param name="moments">What time it is in the frame.</param>
+    private void RunFrame(FrameMoments moments)
     {
-        double realDelta = double.IsNaN(_previousNow)
-            ? 0
-            : Math.Max(0, now - _previousNow);
-        double delta = Options.MaxDeltaTime > 0
-            ? Math.Min(realDelta, Options.MaxDeltaTime)
-            : realDelta;
-        _previousNow = now;
+        // The first frame has no step. The source is asked before anything runs: this is when the frame begins
+        ITimeSource source = Clock.Source;
+        moments.Of(source);
+        double step = _frameIndex == 0 ? 0 : moments.StepOf(source);
+        double maxDelta = MaxDeltaTime;
+        double delta = maxDelta > 0 ? Math.Min(step, maxDelta) : step;
 
         // Read once a frame: null while nobody records, and then nothing below costs more than a check
         IProfilerSession? profiler = Profiler.Current;
@@ -369,7 +401,7 @@ public sealed class MainLoop
 
         _posted.Run(profiler);
         _participants.Apply();
-        ReadClocks(now, realDelta > 0 ? delta / realDelta : 1);
+        ReadClocks(moments, maxDelta);
 
         using (TimersMarker.Auto(profiler))
         {
@@ -379,11 +411,11 @@ public sealed class MainLoop
         SetState(_paused ? EngineState.Paused : EngineState.Running);
         if (!_paused)
         {
-            RunPhases(now, delta, profiler);
+            RunPhases(moments, delta, profiler);
         }
         else
         {
-            _fixedSteps.Skip(now);
+            _fixedSteps.Skip(moments);
         }
 
         _profile.Count(profiler);
@@ -394,12 +426,21 @@ public sealed class MainLoop
             {
                 if (!attached.IsStopRequested)
                 {
-                    attached.RunFrame(now);
+                    attached.RunFrame(moments);
                 }
             }
         }
 
         Interlocked.Increment(ref _frameIndex);
+    }
+
+    /// <summary>
+    /// Runs one frame, now.
+    /// </summary>
+    public void RunFrame()
+    {
+        _moments.Begin();
+        RunFrame(_moments);
     }
 
     /// <summary>

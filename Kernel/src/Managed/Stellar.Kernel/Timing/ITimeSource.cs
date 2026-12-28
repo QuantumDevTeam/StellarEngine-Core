@@ -3,7 +3,7 @@ using Stellar.Kernel.Quantization;
 namespace Stellar.Kernel.Timing;
 
 /// <summary>
-/// Where time comes from: a monotonic reading of real time. Every clock of the engine is derived from one.
+/// Where the seconds of a clock come from (<see cref="IClock.Source"/>). Many clocks may share one.
 /// </summary>
 /// <remarks>The machine by default; a test, a replay or a recording gives another.</remarks>
 public interface ITimeSource
