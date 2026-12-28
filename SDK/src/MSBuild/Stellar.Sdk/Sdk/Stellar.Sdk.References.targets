@@ -79,8 +79,7 @@
     <ItemGroup Condition="'$(StellarSdkUsage)' != ''">
         <StellarDependency Include="Stellar.Kernel" Condition="'$(StellarImplicitKernelReference)' != 'false'"/>
         <StellarDependency Include="Stellar.Core" Condition="'$(StellarSdkUsage)' != 'EngineCore' and '$(StellarImplicitCoreReference)' != 'false'"/>
-        <!-- The launcher of an executable module calls the runtime: it must be next to it -->
-        <StellarDependency Include="Stellar.Runtime" Condition="'$(_StellarIsExecutable)' == 'true' and '$(StellarImplicitRuntimeReference)' != 'false'"/>
+        <StellarDependency Include="Stellar.Runtime" Condition="'$(StellarSdkUsage)' != 'EngineCore' and '$(StellarModuleLevel)' != 'Runtime' and '$(StellarImplicitRuntimeReference)' != 'false'"/>
     </ItemGroup>
 
     <!-- Sources are the default of Debug, but they are missing on a machine that only has packages -->

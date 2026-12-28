@@ -130,6 +130,8 @@ public class ModuleGraphTests
     [Theory]
     [InlineData(ModuleLevel.Core, ModuleLevel.HighLevel)]
     [InlineData(ModuleLevel.CoreModule, ModuleLevel.CoreModule)]
+    [InlineData(ModuleLevel.HighLevel, ModuleLevel.HighLevel)]
+    [InlineData(ModuleLevel.Runtime, ModuleLevel.CoreModule)]
     public void Analyze_RejectsDependencyOnSameOrHigherLevel(ModuleLevel level, ModuleLevel dependencyLevel)
     {
         ModuleGraphResult result = ModuleGraph.Analyze([Module("A", level, "B"), Module("B", dependencyLevel)]);
@@ -137,16 +139,15 @@ public class ModuleGraphTests
         result.IsValid.Should().BeFalse();
     }
 
-    [Fact]
-    public void Analyze_AllowsRuntimeToReachUp()
+    [Theory]
+    [InlineData(ModuleLevel.CoreModule, ModuleLevel.Runtime)]
+    [InlineData(ModuleLevel.EndPoint, ModuleLevel.EndPoint)]
+    public void Analyze_AllowsLowerLevels_AndAnEndPointOnAnother(ModuleLevel level, ModuleLevel dependencyLevel)
     {
-        ModuleGraphResult result = ModuleGraph.Analyze(
-        [
-            Module("Runtime", ModuleLevel.Runtime, "Graphic"),
-            Module("Graphic", ModuleLevel.HighLevel)
-        ]);
+        ModuleGraphResult result = ModuleGraph.Analyze([Module("A", level, "B"), Module("B", dependencyLevel)]);
 
         result.IsValid.Should().BeTrue();
+        result.LoadOrder.Select(module => module.Id).Should().Equal("B", "A");
     }
 
     [Fact]
@@ -154,8 +155,8 @@ public class ModuleGraphTests
     {
         ModuleGraphResult result = ModuleGraph.Analyze(
         [
-            Module("A", ModuleLevel.Runtime, "B"),
-            Module("B", ModuleLevel.Runtime, "A")
+            Module("A", ModuleLevel.EndPoint, "B"),
+            Module("B", ModuleLevel.EndPoint, "A")
         ]);
 
         result.Errors.Should().ContainSingle().Which.Should().Contain("cycle");

@@ -72,7 +72,7 @@ public sealed class ModuleLevelConverter
     : TypeConverter
 {
     private static readonly ModuleLevel[] ModuleLevels =
-        [ModuleLevel.CoreModule, ModuleLevel.Runtime, ModuleLevel.HighLevel, ModuleLevel.EndPoint];
+        [ModuleLevel.Runtime, ModuleLevel.CoreModule, ModuleLevel.HighLevel, ModuleLevel.EndPoint];
 
     public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType)
     {
@@ -108,7 +108,7 @@ public sealed class NewModuleSettings
     public string Id { get; set; } = string.Empty;
 
     [CommandOption("-l|--level <LEVEL>")]
-    [Description("CoreModule, Runtime, HighLevel or EndPoint. HighLevel by default")]
+    [Description("Runtime, CoreModule, HighLevel or EndPoint. HighLevel by default")]
     [DefaultValue(ModuleLevel.HighLevel)]
     [TypeConverter(typeof(ModuleLevelConverter))]
     public ModuleLevel Level { get; set; } = ModuleLevel.HighLevel;

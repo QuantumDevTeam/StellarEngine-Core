@@ -46,6 +46,19 @@ public class SolutionModulesTests
     }
 
     [Fact]
+    public void AModule_MayDependOnAnotherModuleOfTheSolution()
+    {
+        using var directory = new TempDirectory();
+        Module(directory, "Physics", "Physics");
+        Module(directory, "Weapons", "Weapons", """ "Dependencies": ["Physics", "Stellar.Runtime"] """);
+
+        IReadOnlyList<ResolvedModule> modules = SolutionModules.Resolve(Solution(directory), Installed);
+
+        modules.Single(module => module.Id == "Weapons").Descriptor.Dependencies.Should()
+            .Equal(["Physics"], "the core is implicit");
+    }
+
+    [Fact]
     public void AModuleOutsideTheDirectory_IsFound_WhenTheSolutionListsIt()
     {
         using var directory = new TempDirectory();

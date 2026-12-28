@@ -77,11 +77,11 @@ The modules are rejected, and nothing is written, for:
 
 - a descriptor that is malformed, has no `Id`, or is not named `<Id>.stellar.module`;
 - a module found twice, or two entries for one module;
-- `Stellar.Kernel` or `Stellar.Core` declared as a module: they are the core;
+- `Stellar.Kernel`, `Stellar.Core` or `Stellar.Runtime` declared as a module: they are the core;
 - a `Path` without the descriptor, a `Project` that does not exist, a package-only module without `Version`;
 - a dependency on an unknown or a disabled module;
 - a dependency on the same or a higher level: a module may only depend on strictly lower levels.
-  `Runtime` is the exception, since by its nature it drives the modules above it;
+  `EndPoint` is the exception: a game may depend on its own modules, and they on each other;
 - a module that starts after (`After`) one of a higher level;
 - cycles of dependencies and `After`.
 

@@ -12,6 +12,17 @@ What changed for the code that uses the core, from 0.12. Not released yet: the l
 | Stellar.Sdk | 0.4.3 | 0.4.4 | A game names its modules in its `.stellar.project` |
 | `stellar` (CLI) | 0.2.5 | 0.2.6 | `stellar tool`: tools of your own |
 
+## The levels of the modules
+
+`Stellar.Runtime` is below the core modules now: `ModuleLevel.Runtime` is 2 and `ModuleLevel.CoreModule` is 3. Descriptors
+name the levels, nothing changes in them; code that kept the numbers has to be built again.
+
+- Every project gets `Stellar.Runtime` implicitly, as it gets the Kernel and the Core. `StellarImplicitRuntimeReference`
+  set to `false` turns it off.
+- A module of the level `Runtime` may no longer depend on higher levels.
+- An `EndPoint` may depend on another one: the modules of a game on each other.
+- `ModuleResolver.CoreModules` (Stellar.Tools) is `ModuleRules.CoreModules` in the Kernel.
+
 ## Fixed steps
 
 ```csharp

@@ -19,7 +19,7 @@
     },
     "Level": {
       "$ref": "#/$defs/level",
-      "description": "The architectural level: a module depends only on strictly lower levels. HighLevel when omitted"
+      "description": "The architectural level: a module depends only on strictly lower levels, an EndPoint also on other EndPoints. HighLevel when omitted"
     },
     "Description": {
       "type": "string",
@@ -47,7 +47,7 @@
       "type": "array",
       "items": { "type": "string" },
       "uniqueItems": true,
-      "description": "The modules this one depends on. Stellar.Kernel and Stellar.Core are implicit"
+      "description": "The modules this one depends on. Stellar.Kernel, Stellar.Core and Stellar.Runtime are implicit"
     },
     "After": {
       "type": "array",

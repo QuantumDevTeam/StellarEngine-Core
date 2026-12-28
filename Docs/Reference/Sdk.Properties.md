@@ -52,7 +52,7 @@ The project wins over `config/`, `config/` over the defaults.
 | `StellarEngine` | from `"Engine"` of the `.stellar.solution` | `Sources`: the games of the solution build the engine from its sources in Debug |
 | `StellarImplicitKernelReference` | `true` | Reference `Stellar.Kernel` |
 | `StellarImplicitCoreReference` | `true` | Reference `Stellar.Core` |
-| `StellarImplicitRuntimeReference` | `true` for `ExecutableModule` | Reference `Stellar.Runtime`, which the launcher calls |
+| `StellarImplicitRuntimeReference` | `true`, except for `EngineCore` and modules of the level `Runtime` | Reference `Stellar.Runtime`; the launcher of a game calls it |
 | `StellarModuleAutoUsage` | `true` | Take `StellarSdkUsage` from the level |
 | `StellarModuleAutoVersion` | `true` | Take `Version` from the descriptor |
 | `StellarModuleAutoDependencies` | `true` | Take `StellarDependency` items from the descriptor |

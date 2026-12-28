@@ -35,11 +35,6 @@ public sealed record ModuleResolution(
 public static class ModuleResolver
 {
     /// <summary>
-    /// The modules of the core. They are not modules of an installation and cannot be declared as such.
-    /// </summary>
-    public static readonly string[] CoreModules = ["Stellar.Kernel", "Stellar.Core"];
-
-    /// <summary>
     /// Resolves the modules of an installation.
     /// </summary>
     /// <param name="installation">The installation.</param>
@@ -110,7 +105,7 @@ public static class ModuleResolver
         {
             overrides.TryGetValue(id, out ModuleOverride? entry);
 
-            if (CoreModules.Contains(id))
+            if (ModuleRules.IsCore(id))
             {
                 errors.Add($"{id} is part of the core, not a module of the installation");
                 continue;
@@ -157,7 +152,7 @@ public static class ModuleResolver
                 errors.Add($"{module.Id} depends on {dependency}, which the manifest turned off");
             }
 
-            foreach (string dependency in module.Descriptor.Dependencies.Where(CoreModules.Contains))
+            foreach (string dependency in module.Descriptor.Dependencies.Where(ModuleRules.IsCore))
             {
                 warnings.Add($"{module.Id}: {dependency} is implicit, it need not be listed in Dependencies");
             }
@@ -165,7 +160,7 @@ public static class ModuleResolver
             module.Descriptor.Dependencies =
             [
                 .. module.Descriptor.Dependencies
-                    .Where(dependency => !CoreModules.Contains(dependency))
+                    .Where(dependency => !ModuleRules.IsCore(dependency))
             ];
 
             if (module.Directory is not null && module.ProjectPath is null && module.NativeProjectPaths.Length == 0)

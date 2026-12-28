@@ -73,15 +73,15 @@ internal static class StellarDiagnosticDescriptors
 
     internal static readonly DiagnosticDescriptor ModuleLevelViolation = new(
         StellarDiagnosticIds.ModuleLevelViolation,
-        "A module depends on a module of the same or a higher level",
-        "'{0}' ({1}) must not depend on '{2}' ({3}): a module depends only on strictly lower levels",
+        "A module depends on a module its level does not allow",
+        "'{0}' ({1}) must not depend on '{2}' ({3}): a module depends only on strictly lower levels, an end point also on end points",
         ModulesCategory,
         DiagnosticSeverity.Error,
         true,
         customTags: WellKnownDiagnosticTags.CompilationEnd,
         description:
-        "The levels of the engine are Kernel, Core, CoreModule, Runtime, HighLevel and EndPoint. A module may depend "
-        + "only on lower levels; the runtime may reach up, and end-user code may build on end-user code. "
+        "The levels of the engine are Kernel, Core, Runtime, CoreModule, HighLevel and EndPoint. A module may depend "
+        + "only on lower levels, and end-user code may build on end-user code. "
         + "See Docs/Architecture/Core.md."
     );
 

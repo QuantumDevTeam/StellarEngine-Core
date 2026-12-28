@@ -8,6 +8,8 @@
 
         <!-- The runtime starts before Stellar.Core: its tests use stand-ins (Fixtures/) instead -->
         <StellarImplicitCoreReference>false</StellarImplicitCoreReference>
+        <!-- Referenced below, from its sources -->
+        <StellarImplicitRuntimeReference>false</StellarImplicitRuntimeReference>
         <StellarReferenceNativeWrapper>false</StellarReferenceNativeWrapper>
     </PropertyGroup>
 

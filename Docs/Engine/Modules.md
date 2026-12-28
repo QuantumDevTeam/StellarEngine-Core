@@ -136,7 +136,7 @@ core; the wrapper goes into the package of the module. Projects take their files
 
 | Rule | Checked by |
 |---|---|
-| A module depends only on strictly lower levels | `modules sync` (descriptors), STLR0201 (the compiled references) |
+| A module depends only on strictly lower levels, an end point also on end points | `modules sync` (descriptors), STLR0201 (the compiled references) |
 | A module uses only the modules its descriptor lists | STLR0202 |
 | The descriptor names the project it belongs to | STLR0203, and `modules sync` for the file name |
 | The descriptor and the project file are well-formed | STLR0301 |

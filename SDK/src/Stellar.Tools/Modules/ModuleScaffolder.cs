@@ -93,7 +93,7 @@ public sealed class ModuleScaffolder
                 $"'{request.Id}' is not a valid module identifier: use dotted PascalCase, e.g. Stellar.Logging");
         }
 
-        if (Array.IndexOf(ModuleResolver.CoreModules, request.Id) >= 0)
+        if (ModuleRules.IsCore(request.Id))
         {
             throw new ToolException($"{request.Id} is part of the core");
         }

@@ -9,6 +9,7 @@ using Microsoft.CodeAnalysis.Text;
 
 using Stellar.Sdk.Analyzers.Configuration;
 using Stellar.Sdk.Analyzers.Diagnostics;
+using Stellar.Kernel.Modules;
 using Stellar.Sdk.Analyzers.Internal;
 
 namespace Stellar.Sdk.Analyzers.Analyzers.Modules;
@@ -132,7 +133,7 @@ public sealed class ModuleArchitectureAnalyzer
 
         string id = Property("StellarModuleId") ?? context.Compilation.AssemblyName ?? string.Empty;
         bool isModule = string.Equals(Property("StellarIsModule"), "true", StringComparison.OrdinalIgnoreCase);
-        int? level = ModuleLevels.Parse(Property("StellarModuleLevel"))
+        ModuleLevel? level = ModuleLevels.Parse(Property("StellarModuleLevel"))
                      ?? ModuleLevels.FromUsage(Property("StellarSdkUsage"));
 
         if (level is null)
@@ -176,19 +177,19 @@ public sealed class ModuleArchitectureAnalyzer
         {
             string dependencyId = pair.Key;
             pair.Value.TryGetValue("StellarModuleLevel", out string? dependencyLevelName);
-            int? dependencyLevel = ModuleLevels.Parse(dependencyLevelName);
+            ModuleLevel? dependencyLevel = ModuleLevels.Parse(dependencyLevelName);
 
             // ── STLR0201: module level violation ──────────────────────────
-            if (dependencyLevel is { } known && !ModuleLevels.MayDependOn(level.Value, known))
+            if (dependencyLevel is { } known && !ModuleRules.MayDependOn(level.Value, known))
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     StellarDiagnosticDescriptors.ModuleLevelViolation,
                     Location.None,
-                    id, ModuleLevels.Name(level.Value), dependencyId, ModuleLevels.Name(known)));
+                    id, level.Value, dependencyId, known));
             }
 
             // ── STLR0202: undeclared module dependency ────────────────────
-            if (isModule && !ModuleLevels.IsCore(dependencyId) && !declared.Contains(dependencyId))
+            if (isModule && !ModuleRules.IsCore(dependencyId) && !declared.Contains(dependencyId))
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     StellarDiagnosticDescriptors.UndeclaredModuleDependency,

@@ -42,13 +42,13 @@ descriptor. See [Modules](../Engine/Modules.md). Every property: [Sdk.Properties
 |---|---|---|
 | `ExecutableModule` | A game or an application | A generated launcher, `Exe` in Debug and `WinExe` otherwise (`StellarOutputType`) |
 | `Module` | A custom library (level 5) | |
-| `EngineModule` | An engine module of level 3 or 4 | The engine version, XML documentation |
-| `EngineCoreModule` | A core system of level 2 | The engine version, XML documentation |
+| `EngineModule` | An engine module of the level `HighLevel` (or `Runtime`) | The engine version, XML documentation |
+| `EngineCoreModule` | A core system, level `CoreModule` | The engine version, XML documentation |
 | `Tests` | A test project | xUnit and FluentAssertions (`StellarTestFrameworks=false` to bring others), no `.stellar.project` |
 | `EngineCore` | `Stellar.Core` itself | The Kernel and the native wrapper only, no `.stellar.project` |
 
-`Stellar.Kernel` and `Stellar.Core` are referenced implicitly by all of them, `EngineCore` excepted
-(`StellarImplicitKernelReference`, `StellarImplicitCoreReference`). `.stellar.project` is required by games only: a
+`Stellar.Kernel`, `Stellar.Core` and `Stellar.Runtime` are referenced implicitly by all of them, `EngineCore` excepted
+(`StellarImplicitKernelReference`, `StellarImplicitCoreReference`, `StellarImplicitRuntimeReference`). `.stellar.project` is required by games only: a
 library without one has no assets, resources and runtime configuration.
 
 ## The wrapper of the native core

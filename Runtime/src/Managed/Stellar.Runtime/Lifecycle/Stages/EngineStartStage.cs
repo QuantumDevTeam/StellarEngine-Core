@@ -13,8 +13,8 @@ namespace Stellar.Runtime.Lifecycle.Stages;
 /// the loops are made on them before the next module starts.
 /// </summary>
 /// <remarks>
-/// Modules of one level never depend on each other: with <c>ModuleInitializationParallelism</c> above 1 those
-/// above the core start side by side, on worker threads. By default, every module starts on the main thread, in order.
+/// With <c>ModuleInitializationParallelism</c> above 1 the modules of a level above the core start side by side, on
+/// worker threads, each once the ones it depends on or starts after are ready. By default, every module starts on the main thread, in order.
 /// The modules stop in the reverse order they started.
 /// </remarks>
 public sealed class EngineStartStage
@@ -25,6 +25,14 @@ public sealed class EngineStartStage
 
     /// <inheritdoc/>
     public CatchLevel CatchLevel => CatchLevel.Initialization;
+
+    // End points may depend on each other inside their level, so both lists count
+    private static IEnumerable<string> StartsAfter(LoadedModule module)
+    {
+        return module.Data.Dependencies
+            .Concat(module.Data.After)
+            .Distinct();
+    }
 
     private static async Task StartAsJobs(
         IJobSystem system,
@@ -37,7 +45,7 @@ public sealed class EngineStartStage
         {
             Identifier[] earlier =
             [
-                .. module.Data.After
+                .. StartsAfter(module)
                     .Where(jobs.ContainsKey)
                     .Select(id => jobs[id].UID)
             ];
@@ -88,7 +96,7 @@ public sealed class EngineStartStage
             // create
             Task[] earlier =
             [
-                .. module.Data.After
+                .. StartsAfter(module)
                     .Where(started.ContainsKey)
                     .Select(id => started[id])
             ];

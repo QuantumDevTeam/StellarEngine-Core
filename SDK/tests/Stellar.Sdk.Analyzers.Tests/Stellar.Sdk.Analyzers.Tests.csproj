@@ -9,6 +9,7 @@
         <!-- The analyzers run inside the compiler: they need neither the engine nor its native core -->
         <StellarImplicitKernelReference>false</StellarImplicitKernelReference>
         <StellarImplicitCoreReference>false</StellarImplicitCoreReference>
+        <StellarImplicitRuntimeReference>false</StellarImplicitRuntimeReference>
         <StellarReferenceNativeWrapper>false</StellarReferenceNativeWrapper>
     </PropertyGroup>
 

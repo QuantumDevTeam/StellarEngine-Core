@@ -274,11 +274,11 @@ public class RuntimeModulePlannerTests
     public void Plan_TakesTheDependenciesOfTheDependencies_LowerLevelsFirst()
     {
         IReadOnlyList<RuntimeModuleData> plan = RuntimeModulePlanner.Plan(Catalog,
-            ["Stellar.Graphic", "Stellar.Audio", "Stellar.Core"],
+            ["Stellar.Graphic", "Stellar.Audio", "Stellar.Core", "Stellar.Runtime"],
             out IReadOnlyList<string> unknown);
 
         plan.Select(module => module.Id).Should().Equal(
-            "Stellar.Kernel", "Stellar.Core", "Stellar.Logging", "Stellar.Audio", "Stellar.Graphic");
+            "Stellar.Kernel", "Stellar.Core", "Stellar.Runtime", "Stellar.Logging", "Stellar.Audio", "Stellar.Graphic");
         plan.Single(module => module.Id == "Stellar.Graphic").Dependencies.Should().Equal("Stellar.Logging");
         unknown.Should().BeEmpty();
     }

@@ -22,9 +22,23 @@ The core of the engine, the implementation of the basic concepts
 
 ---
 
-### Level 2 — Core Modules
+### Level 2 — Stellar.Runtime
 
-They communicate only through the Kernel and Stellar.Core, completely independent of each other in Build-time,
+Creating the foundation for the engine core to work
+
+- Loading modules
+- Initialization and de-initialization
+- Start and stop control
+- The main loop
+
+It is part of this repository (`Runtime/`). It depends on the Kernel only and starts first, then loads Stellar.Core and
+every other module. Everything above it gets it implicitly. See [Runtime](Runtime.md).
+
+---
+
+### Level 3 — Core Modules
+
+They communicate only through the Kernel, Stellar.Core and Stellar.Runtime, completely independent of each other in Build-time,
 but rely on collaboration at runtime
 
 - Logging
@@ -34,20 +48,6 @@ but rely on collaboration at runtime
 - AssetPipeline
 
 Time and the loops are not a module: they belong to Stellar.Runtime.
-
----
-
-### Level 3 — Stellar.Runtime
-
-Creating the foundation for the engine core to work
-
-- Loading modules
-- Initialization and de-initialization
-- Start and stop control
-- The main loop
-
-It is part of this repository (`Runtime/`) and the exception to the order of the levels: it depends on the Kernel
-only and starts first, then loads Stellar.Core and every other module. See [Runtime](Runtime.md).
 
 ---
 
@@ -67,3 +67,5 @@ High-level modules that provide ready-made tools for working with the engine
 - The end user of the engine
 - custom modules using the Stellar.SDK
 - Game / program code
+
+An end point may depend on another one: a game on its own modules, and they on each other.

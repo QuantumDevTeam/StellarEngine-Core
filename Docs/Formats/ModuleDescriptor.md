@@ -24,13 +24,13 @@ Only `Id` is required. A module needs exactly as much description as it differs 
 |---|---|---|
 | `Id` | | The identifier, also the assembly and the package name. The file must be named after it |
 | `Version` | the engine version | The version of the module and of its package |
-| `Level` | `HighLevel` | `CoreModule`, `Runtime`, `HighLevel` or `EndPoint`, see [levels](../Architecture/Core.md) |
+| `Level` | `HighLevel` | `Runtime`, `CoreModule`, `HighLevel` or `EndPoint`, see [levels](../Architecture/Core.md) |
 | `Description` | | One sentence. It becomes the package description |
 | `Project` | `src/Managed/<Id>/<Id>.csproj`, `src/<Id>/<Id>.csproj` or `<Id>.csproj` | The managed project. `""`: the module has none |
 | `NativeProjects` | every `.vcxproj` under `src/Native`, then `src/NativeInterop` | The native projects, in build order |
 | `TestProjects` | every `.csproj` and `.vcxproj` under `tests` | The test projects |
 | `Repository` | | Where the sources come from. It becomes the package project URL |
-| `Dependencies` | `[]` | The modules this one depends on. `Stellar.Kernel` and `Stellar.Core` are implicit |
+| `Dependencies` | `[]` | The modules this one depends on. `Stellar.Kernel`, `Stellar.Core` and `Stellar.Runtime` are implicit |
 | `After` | `[]` | The modules this one starts after, when they are there, see [below](#dependencies-and-after) |
 
 Paths are relative to the module folder. An entry of the [manifest](EngineManifest.md) may replace any field for one
@@ -44,9 +44,9 @@ installation.
 | A reference in the build | yes | no |
 | Brought into a game with it | yes | no |
 | A missing one | an error | skipped |
-| Levels | strictly lower | the same or lower |
+| Levels | strictly lower; `EndPoint` also the same | the same or lower |
 
-Modules of one level never depend on each other, they meet through the services of the Kernel. `After` gives them an
+Modules of one level do not depend on each other, end points excepted: they meet through the services of the Kernel. `After` gives them an
 order all the same: the job system starts after the logging system, so it has a logger to tell its problems to, and
 works without one.
 

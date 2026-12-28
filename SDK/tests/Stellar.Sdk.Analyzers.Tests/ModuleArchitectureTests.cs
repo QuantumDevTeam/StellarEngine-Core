@@ -38,7 +38,7 @@ public class ModuleArchitectureTests
 
     [Theory]
     [InlineData("HighLevel", "CoreModule")]
-    [InlineData("Runtime", "HighLevel")]
+    [InlineData("CoreModule", "Runtime")]
     [InlineData("EndPoint", "EndPoint")]
     [InlineData("CoreModule", "Core")]
     public void TheLevelRuleAllows(string level, string dependencyLevel)
