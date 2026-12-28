@@ -25,7 +25,8 @@ namespace Stellar.Runtime.Loop;
 /// <para>Each call of each participant is caught on its own (<see cref="CatchLevel.MainLoop"/>): a failing
 /// participant does not take down the frame, the failure system decides whether the engine stops.</para>
 /// <para>The loop holds the order of a frame; each step is a class of its own: <see cref="LoopPosted"/>,
-/// <see cref="LoopClocks"/>, <see cref="LoopTimers"/>, <see cref="LoopJobs"/>, <see cref="LoopPhases"/>.</para>
+/// <see cref="LoopClocks"/>, <see cref="LoopTimers"/>, <see cref="LoopJobs"/>, <see cref="LoopPhases"/>,
+/// <see cref="FixedSteps"/>.</para>
 /// </remarks>
 public sealed class MainLoop
     : IMainLoop
@@ -79,6 +80,11 @@ public sealed class MainLoop
     /// Calls the participants.
     /// </summary>
     private readonly LoopPhases _phases;
+
+    /// <summary>
+    /// Makes the fixed steps, at the pace of their clocks.
+    /// </summary>
+    private readonly FixedSteps _fixedSteps;
 
     /// <summary>
     /// Shows the frames to the profiler.
@@ -148,6 +154,7 @@ public sealed class MainLoop
         _posted = new LoopPosted(this, dispatcher, ownsDispatcher, source, catcher, control);
         _jobs = new LoopJobs(this, failures);
         _phases = new LoopPhases(this, _participants, failures);
+        _fixedSteps = new FixedSteps(this, _participants, _jobs, _phases);
         _profile = new LoopProfile(options.Name);
     }
 
@@ -296,7 +303,7 @@ public sealed class MainLoop
     /// <c>MaxDeltaTime</c>.</param>
     private void ReadClocks(double now, double shrink)
     {
-        _clocks.Begin(now, shrink, Options.MaxFixedSteps);
+        _clocks.Begin(now, shrink);
         foreach (Participant participant in _participants.Items)
         {
             _clocks.Follow(participant);
@@ -307,11 +314,13 @@ public sealed class MainLoop
     }
 
     /// <summary>
-    /// Runs the phases in order, each after the jobs it needs. A request to stop is looked at before every step.
+    /// Runs the phases in order, each after the jobs it needs. A request to stop is looked at before every one. The
+    /// fixed steps have a pace of their own: the frame only tells them what time it is.
     /// </summary>
+    /// <param name="now">The moment of the frame.</param>
     /// <param name="unscaledDelta">The step of the frame, not scaled by any clock.</param>
     /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
-    private void RunPhases(double unscaledDelta, IProfilerSession? profiler)
+    private void RunPhases(double now, double unscaledDelta, IProfilerSession? profiler)
     {
         // Read once: only this thread changes it, and Interlocked.Read is not free
         ulong frameIndex = _frameIndex;
@@ -319,6 +328,12 @@ public sealed class MainLoop
 
         foreach (FramePhase phase in LoopPhases.All)
         {
+            if (phase == FramePhase.FixedUpdate)
+            {
+                _fixedSteps.CatchUp(now, jobs, profiler);
+                continue;
+            }
+
             if (IsStopRequested)
             {
                 return;
@@ -365,7 +380,11 @@ public sealed class MainLoop
         SetState(_paused ? EngineState.Paused : EngineState.Running);
         if (!_paused)
         {
-            RunPhases(delta, profiler);
+            RunPhases(now, delta, profiler);
+        }
+        else
+        {
+            _fixedSteps.Skip(now);
         }
 
         _profile.Count(profiler);

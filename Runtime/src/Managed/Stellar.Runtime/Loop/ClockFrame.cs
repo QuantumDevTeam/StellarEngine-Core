@@ -5,8 +5,8 @@ namespace Stellar.Runtime.Loop;
 /// </summary>
 /// <remarks>
 /// <see cref="LoopClocks"/> writes it at the start of a frame; <see cref="LoopPhases"/> reads it to call the
-/// participants. Participants of one clock share one object. It lives from frame to frame, because
-/// <see cref="Accumulator"/> does.
+/// participants. Participants of one clock share one object. It lives from frame to frame: <see cref="Delta"/> is
+/// counted from the <see cref="Time"/> of the previous one.
 /// </remarks>
 internal sealed class ClockFrame
 {
@@ -27,20 +27,10 @@ internal sealed class ClockFrame
     public bool Running;
 
     /// <summary>
-    /// The length of one fixed step, in seconds; 0 when the clock has none: then there is one fixed update a frame, as
-    /// long as <see cref="Delta"/>.
+    /// How far the clock is between two fixed steps: <c>FrameContext.FixedAlpha</c>. 0 until the steps of the frame are
+    /// made (<see cref="FixedSteps"/>).
     /// </summary>
-    public double FixedStep;
-
-    /// <summary>
-    /// The time not yet spent on fixed steps, in seconds: it is carried into the next frame.
-    /// </summary>
-    public double Accumulator;
-
-    /// <summary>
-    /// How many times <c>FixedUpdate</c> is called in this frame: 0, 1 or several.
-    /// </summary>
-    public int FixedSteps;
+    public double FixedAlpha;
 
     /// <summary>
     /// Whether the clock was read in this frame. It keeps a clock with many participants from being read twice, and

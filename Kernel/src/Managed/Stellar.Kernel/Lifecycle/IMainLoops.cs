@@ -52,12 +52,13 @@ public sealed record MainLoopOptions
     public double TargetFrameRate { get; init; }
 
     /// <summary>
-    /// Gets the longest step a frame reports, in real seconds; 0 for no limit.
+    /// Gets the longest step a frame reports, in real seconds; 0 for no limit. The fixed steps have a limit of their
+    /// own, <see cref="MaxFixedSteps"/>.
     /// </summary>
     public double MaxDeltaTime { get; init; } = 0.25;
 
     /// <summary>
-    /// Gets the most fixed steps a participant runs in one frame.
+    /// Gets the most fixed steps a clock makes in one frame; the time beyond is dropped.
     /// </summary>
     public int MaxFixedSteps { get; init; } = 8;
 }

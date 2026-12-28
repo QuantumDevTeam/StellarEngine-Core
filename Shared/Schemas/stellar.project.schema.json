@@ -62,8 +62,8 @@
         "TargetFrameRate": { "type": ["number", "string"], "default": 0, "description": "Frames per second the main loop aims at, 0 for as fast as possible" },
         "MaxDeltaTime": { "type": ["number", "string"], "default": 0.25, "description": "The longest time step a frame reports, in seconds" },
         "MaxFrames": { "type": ["integer", "string"], "default": 0, "description": "Stop after this many frames, 0 for never" },
-        "FixedTimeStep": { "type": ["number", "string"], "default": 0.016666666666666666, "description": "The fixed step of the engine clock, in seconds. 0: one fixed update per frame" },
-        "MaxFixedSteps": { "type": ["integer", "string"], "default": 8, "description": "The most fixed steps a participant runs in one frame" },
+        "FixedTimeStep": { "type": ["number", "string"], "default": 0.016666666666666666, "description": "The fixed step of the engine clock, in seconds. 0: it makes none" },
+        "MaxFixedSteps": { "type": ["integer", "string"], "default": 8, "description": "The most fixed steps a clock makes in one frame; the time beyond is dropped" },
         "CollectibleModules": { "type": ["boolean", "string"], "default": true, "description": "Whether the contexts of modules can be unloaded" },
         "ModuleInitializationParallelism": { "type": ["integer", "string"], "default": 1, "description": "How many modules of one level start at once" },
         "Verbose": { "type": ["boolean", "string"], "default": false, "description": "Whether the runtime tells every step on the error output" }

@@ -43,13 +43,12 @@ public sealed class RuntimeSettings
     public ulong MaxFrames => (ulong)GetDouble(nameof(MaxFrames), 0);
 
     /// <summary>
-    /// Gets the fixed step of the engine clock, in seconds: the step of the fixed updates. 0 makes a fixed update
-    /// once per frame, with the step of the frame.
+    /// Gets the fixed step of the engine clock, in seconds: the step of the fixed updates. 0: the clock makes none.
     /// </summary>
     public double FixedTimeStep => GetDouble(nameof(FixedTimeStep), 1.0 / 60);
 
     /// <summary>
-    /// Gets the most fixed steps a participant runs in one frame.
+    /// Gets the most fixed steps a clock makes in one frame; the time beyond is dropped.
     /// </summary>
     public int MaxFixedSteps => Math.Max(1, (int)GetDouble(nameof(MaxFixedSteps), 8));
 

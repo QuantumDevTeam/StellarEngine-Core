@@ -132,7 +132,7 @@ time is a function of real time, so it can be read at any moment from any thread
 it jump. Pausing a clock pauses what follows it, not the loop: the participants on other clocks go on.
 
 A clock has a fixed step (`FixedStep`, or the nearest one above, the engine clock having `FixedTimeStep`): the step of
-the fixed updates of the participants that follow it.
+the fixed updates of the participants that follow it (see [Fixed steps](#fixed-steps)). A clock without one makes none.
 
 The time comes from an `ITimeSource`: the machine by default, something else for a test or a replay.
 
@@ -156,7 +156,7 @@ Every frame of a loop:
 2. the participants added or removed since the previous frame,
 3. the clocks, read once: every participant gets the step of its own clock,
 4. the timers that are due,
-5. `PreUpdate`, `FixedUpdate` (once per fixed step of the clock, at most `MaxFixedSteps`), `Update`, `PostUpdate`,
+5. `PreUpdate`, the [fixed steps](#fixed-steps) that are due, `Update`, `PostUpdate`,
    `PreRender`, `Render`, `PostRender`, for the participants of each, skipping those whose clock is paused. A
    participant is not called for a phase it has only the empty default of (`PreUpdate`, `PostUpdate`, `PreRender`,
    `PostRender`),
@@ -164,7 +164,7 @@ Every frame of a loop:
 7. the wait for the next frame, if the frame rate is limited. Posted work runs meanwhile.
 
 A phase gets a `FrameContext` (`in`): the phase, the frame, the clock of the participant, its time and its step (`DeltaTime`),
-and the real step (`UnscaledDeltaTime`). An entry point that is `IUpdatable`, `IFixedUpdatable` or `IRenderable` joins
+the real step (`UnscaledDeltaTime`), and how far it is to the next fixed step (`FixedAlpha`). An entry point that is `IUpdatable`, `IFixedUpdatable` or `IRenderable` joins
 the primary loop when it starts and leaves it when it stops. Adding, removing, scheduling and pausing are safe from any
 thread. `Pause()` skips the phases and keeps the frames, and posted work still runs.
 
@@ -178,6 +178,54 @@ created by modules:
 
 Each loop has its own clock (a new one below the engine clock, unless it is given one), so it can be paused or slowed
 apart from the others.
+
+## Fixed steps
+
+`FixedUpdate` is an update at the pace of a clock, not of the frames. The frame only says what time it is; the steps due
+by then are made right before `Update`: none, one or several. The render comes after all the updates.
+
+```csharp
+public void Update(in FrameContext context)
+{
+    _jump |= Input.JumpPressed;                // between two steps there may be many frames, or none
+}
+
+public void FixedUpdate(in FixedContext context)
+{
+    if (_jump && _onGround)
+    {
+        _speed = JumpSpeed;                    // set, not added: however many frames asked for it
+    }
+
+    _jump = false;
+    _speed -= Gravity * context.DeltaTime;     // always the same length
+    _previous = _position;
+    _position += _speed * context.DeltaTime;
+}
+
+public void Render(in FrameContext context)
+{
+    Draw(_previous + (_position - _previous) * context.FixedAlpha); // smooth between two steps
+}
+```
+
+A step gets a `FixedContext`: its number (`Step`, from 1), its moment (`Time`: the number times the step), its length
+(`DeltaTime`), the clock and the loop. It says nothing about the frame, so what is worked out from it comes out the same
+at any frame rate.
+
+- **Order.** Everyone on a clock makes a step before anyone makes the next one. The steps of different clocks go in the
+  order of their moments; at the same moment, the clock whose participant is called first goes first.
+- **Jobs.** Each step waits for the jobs due before it (`JobDeadline.FixedUpdate`, `NextPhase`). A frame without steps
+  does not wait for them.
+- **Pause.** A clock paused inside a step does not make the next one. A paused loop makes no steps and saves none for
+  later.
+- **Too slow.** A clock makes at most `MaxFixedSteps` steps in a frame. The time beyond is dropped: the steps fall behind
+  the clock, their numbers go on without a gap. The counter `Loop.FixedDropped` of the profiler shows how much, in
+  microseconds.
+- **Failures.** A participant that throws in a step stops neither the others nor its own next step.
+
+The frame still decides when input is read, timers run and participants come and go. Which step that falls on depends on
+the frame rate: a replay has to keep the number of the step with the input.
 
 ## Failures
 
@@ -260,8 +308,8 @@ Once a module has published an `IJobSystem`, the next levels start as its jobs (
 turns it on, and how many run at once is up to the threads of the job system. A module that fails cancels the ones that
 start after it.
 
-Before each phase of a frame the primary loop waits for the jobs that must end by then (`IJob.Deadline`), if there is a
-job system (`IJobScheduler.WaitForDeadline`), and helps with them. It asks ten times a second whether the engine stops,
+Before each phase of a frame, and before each fixed step, the primary loop waits for the jobs that must end by then
+(`IJob.Deadline`), if there is a job system (`IJobScheduler.WaitForDeadline`), and helps with them. It asks ten times a second whether the engine stops,
 so a job that does not end holds the frame, not the engine. The time is the marker `Loop.Jobs` of the profiler.
 
 ## Settings
@@ -275,8 +323,8 @@ wins:
 | `TargetFrameRate` | `0` | Frames per second, 0 for as fast as possible |
 | `MaxDeltaTime` | `0.25` | The longest time step a frame reports, in seconds |
 | `MaxFrames` | `0` | Stop after this many frames, 0 for never |
-| `FixedTimeStep` | `0.016666` | The fixed step of the engine clock, in seconds. 0: one fixed update per frame |
-| `MaxFixedSteps` | `8` | The most fixed steps a participant runs in one frame |
+| `FixedTimeStep` | `0.016666` | The fixed step of the engine clock, in seconds. 0: it makes none |
+| `MaxFixedSteps` | `8` | The most fixed steps a clock makes in one frame; the time beyond is dropped |
 | `CollectibleModules` | `true` | The contexts of modules can be unloaded |
 | `ModuleInitializationParallelism` | `1` | How many modules of one level start at once |
 | `Verbose` | `false` | The runtime tells every step on the error output |

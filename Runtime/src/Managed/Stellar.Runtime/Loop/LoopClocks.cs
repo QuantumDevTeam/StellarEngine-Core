@@ -33,11 +33,6 @@ internal sealed class LoopClocks
     private double _shrink;
 
     /// <summary>
-    /// The most fixed steps a clock may ask for in one frame.
-    /// </summary>
-    private int _maxFixedSteps;
-
-    /// <summary>
     /// Reads a clock at a moment of the time source. A clock of the engine is asked for exactly that moment, so all of
     /// them agree; a clock of somebody else only knows its time now.
     /// </summary>
@@ -54,12 +49,10 @@ internal sealed class LoopClocks
     /// </summary>
     /// <param name="now">The moment of the frame.</param>
     /// <param name="shrink">The part of the real step that counts, when the frame took too long.</param>
-    /// <param name="maxFixedSteps">The most fixed steps of one frame.</param>
-    public void Begin(double now, double shrink, int maxFixedSteps)
+    public void Begin(double now, double shrink)
     {
         _now = now;
         _shrink = shrink;
-        _maxFixedSteps = maxFixedSteps;
 
         foreach (ClockFrame frame in _frames.Values)
         {
@@ -84,29 +77,6 @@ internal sealed class LoopClocks
     }
 
     /// <summary>
-    /// Works out how many fixed steps fit into the frame, and keeps the rest of the time for the next one.
-    /// </summary>
-    /// <param name="frame">The clock in this frame, its step and delta already read.</param>
-    private void StepFixed(ClockFrame frame)
-    {
-        if (frame.FixedStep <= 0 || !frame.Running)
-        {
-            frame.FixedSteps = frame.Running ? 1 : 0;
-            return;
-        }
-
-        frame.Accumulator += frame.Delta;
-        frame.FixedSteps = (int)Math.Min(Math.Floor(frame.Accumulator / frame.FixedStep), _maxFixedSteps);
-        frame.Accumulator -= frame.FixedSteps * frame.FixedStep;
-
-        // Too far behind: drop what cannot be caught up, instead of slowing down every next frame
-        if (frame.FixedSteps == _maxFixedSteps && frame.Accumulator > frame.FixedStep)
-        {
-            frame.Accumulator = frame.FixedStep;
-        }
-    }
-
-    /// <summary>
     /// Reads a clock into its frame, once a frame however many follow it.
     /// </summary>
     /// <param name="clock">The clock.</param>
@@ -124,8 +94,7 @@ internal sealed class LoopClocks
         frame.Delta = Math.Max(0, time - frame.Time) * _shrink;
         frame.Time = time;
         frame.Running = clock.IsRunning;
-        frame.FixedStep = clock.EffectiveFixedStep;
-        StepFixed(frame);
+        frame.FixedAlpha = 0;
     }
 
     /// <summary>
@@ -154,7 +123,7 @@ internal sealed class LoopClocks
     }
 
     /// <summary>
-    /// Forgets the clocks nobody followed in this frame, and their accumulated steps with them.
+    /// Forgets the clocks nobody followed in this frame.
     /// </summary>
     public void End()
     {

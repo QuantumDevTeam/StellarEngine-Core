@@ -61,7 +61,8 @@ public interface IClock
     double FixedStep { get; set; }
 
     /// <summary>
-    /// Gets the fixed step in effect: this clock's, or the nearest one above it.
+    /// Gets the fixed step in effect: this clock's, or the nearest one above it. 0 when none has one: then there are no
+    /// fixed steps on this clock.
     /// </summary>
     double EffectiveFixedStep { get; }
 

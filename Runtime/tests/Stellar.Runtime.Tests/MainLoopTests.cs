@@ -65,8 +65,8 @@ public sealed class MainLoopTests : IDisposable
 
         Frames(0);
 
-        _calls.Should().Equal("jobs of PreUpdate", "jobs of FixedUpdate", "jobs of Update", "game Update 0 0",
-            "jobs of PostUpdate", "jobs of PreRender", "jobs of Render", "jobs of PostRender");
+        _calls.Should().Equal("jobs of PreUpdate", "jobs of Update", "game Update 0 0", "jobs of PostUpdate",
+            "jobs of PreRender", "jobs of Render", "jobs of PostRender");
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class MainLoopTests : IDisposable
         IClock clock = _time.CreateClock("late");
         var timers = new LoopTimers(new LoopFailures(Loop, _catcher, _control));
         var clocks = new LoopClocks();
-        clocks.Begin(0, 1, 8);
+        clocks.Begin(0, 1);
         clocks.End();
         int ran = 0;
         timers.Add(new Timing.Timer(clock, 0, 0, () => ran++));
@@ -105,7 +105,7 @@ public sealed class MainLoopTests : IDisposable
         timers.Run(clocks);
         ran.Should().Be(0);
 
-        clocks.Begin(1, 1, 8);
+        clocks.Begin(1, 1);
         timers.Follow(clocks);
         clocks.End();
         timers.Run(clocks);
@@ -164,12 +164,13 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void AFrame_RunsEveryPhase_InOrder()
     {
+        _time.EngineClock.FixedStep = 0.5;
         Loop.Add(new Participant("a", _calls));
 
         Frames(0, 0.5);
 
         _calls.Should().Equal(
-            "a PreUpdate 0 0", "a FixedUpdate 0 0", "a Update 0 0", "a PostUpdate 0 0", "a PreRender 0 0",
+            "a PreUpdate 0 0", "a Update 0 0", "a PostUpdate 0 0", "a PreRender 0 0",
             "a Render 0 0", "a PostRender 0 0",
             "a PreUpdate 1 0.5", "a FixedUpdate 1 0.5", "a Update 1 0.5", "a PostUpdate 1 0.5", "a PreRender 1 0.5",
             "a Render 1 0.5", "a PostRender 1 0.5");
@@ -510,9 +511,13 @@ public sealed class MainLoopTests : IDisposable
             Record(Phases.Update, in context);
         }
 
-        public void FixedUpdate(in FrameContext context)
+        public void FixedUpdate(in FixedContext context)
         {
-            Record(Phases.Fixed, in context);
+            if ((phases & Phases.Fixed) != 0)
+            {
+                calls.Add($"{name} FixedUpdate {context.Step} {context.DeltaTime:0.###}");
+            }
+
             OnFixed?.Invoke(context.DeltaTime);
         }
 
