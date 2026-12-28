@@ -22,20 +22,6 @@ public sealed class RuntimeHost
     private readonly RuntimePipeline _pipeline;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="RuntimeHost"/> class.
-    /// </summary>
-    /// <param name="launch">What to run.</param>
-    /// <param name="stages">The stages; <see cref="DefaultStages"/> by default.</param>
-    /// <param name="log">The log of the runtime; the error output by default.</param>
-    public RuntimeHost(RuntimeLaunch launch, IEnumerable<IRuntimeStage>? stages = null, RuntimeLog? log = null)
-    {
-        Dispatcher = new MainThreadDispatcher();
-        Control = new EngineControl();
-        Context = new RuntimeContext(launch, log ?? new RuntimeLog(), Dispatcher, Control);
-        _pipeline = new RuntimePipeline([.. stages ?? DefaultStages()]);
-    }
-
-    /// <summary>
     /// Gets everything the stages share.
     /// </summary>
     public RuntimeContext Context { get; }
@@ -64,6 +50,20 @@ public sealed class RuntimeHost
             new ApplicationStartStage(),
             new MainLoopStage()
         ];
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RuntimeHost"/> class.
+    /// </summary>
+    /// <param name="launch">What to run.</param>
+    /// <param name="stages">The stages; <see cref="DefaultStages"/> by default.</param>
+    /// <param name="log">The log of the runtime; the error output by default.</param>
+    public RuntimeHost(RuntimeLaunch launch, IEnumerable<IRuntimeStage>? stages = null, RuntimeLog? log = null)
+    {
+        Dispatcher = new MainThreadDispatcher();
+        Control = new EngineControl();
+        Context = new RuntimeContext(launch, log ?? new RuntimeLog(), Dispatcher, Control);
+        _pipeline = new RuntimePipeline([.. stages ?? DefaultStages()]);
     }
 
     /// <summary>

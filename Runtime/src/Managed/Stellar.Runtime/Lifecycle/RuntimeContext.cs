@@ -1,3 +1,5 @@
+// ReSharper disable AutoPropertyCanBeMadeGetOnly.Global
+
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Lifecycle;
@@ -22,30 +24,8 @@ namespace Stellar.Runtime.Lifecycle;
 public sealed class RuntimeContext
     : IQuantumObject
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<LoadedModule> _started = [];
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RuntimeContext"/> class.
-    /// </summary>
-    /// <param name="launch">What is run.</param>
-    /// <param name="log">The log of the runtime.</param>
-    /// <param name="dispatcher">The dispatcher of the main thread.</param>
-    /// <param name="control">The control of the engine.</param>
-    public RuntimeContext(RuntimeLaunch launch, RuntimeLog log, MainThreadDispatcher dispatcher, EngineControl control)
-    {
-        Launch = launch;
-        Log = log;
-        Dispatcher = dispatcher;
-        Control = control;
-        Settings = RuntimeSettings.Create(null, launch.Arguments);
-        Time = new TimeSystem();
-        Catchers = new RuntimeCatchers(log,
-            () => Services?.Find<IFailureSystem>(),
-            () => Services?.Find<ILogger>() is not null);
-        Loops = new MainLoops(new MainLoopOptions { Name = "Main" }, Time, dispatcher, Catchers.MainLoop, control);
-        Engine = new EngineInstance(launch.ApplicationName, control, Time, Loops, dispatcher, () => Services);
-    }
 
     /// <summary>
     /// Gets what is run.
@@ -154,6 +134,30 @@ public sealed class RuntimeContext
                 return [.. _started];
             }
         }
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RuntimeContext"/> class.
+    /// </summary>
+    /// <param name="launch">What is run.</param>
+    /// <param name="log">The log of the runtime.</param>
+    /// <param name="dispatcher">The dispatcher of the main thread.</param>
+    /// <param name="control">The control of the engine.</param>
+    public RuntimeContext(
+        RuntimeLaunch launch, RuntimeLog log,
+        MainThreadDispatcher dispatcher, EngineControl control)
+    {
+        Launch = launch;
+        Log = log;
+        Dispatcher = dispatcher;
+        Control = control;
+        Settings = RuntimeSettings.Create(null, launch.Arguments);
+        Time = new TimeSystem();
+        Catchers = new RuntimeCatchers(log,
+            () => Services?.Find<IFailureSystem>(),
+            () => Services?.Find<ILogger>() is not null);
+        Loops = new MainLoops(new MainLoopOptions { Name = "Main" }, Time, dispatcher, Catchers.MainLoop, control);
+        Engine = new EngineInstance(launch.ApplicationName, control, Time, Loops, dispatcher, () => Services);
     }
 
     /// <summary>

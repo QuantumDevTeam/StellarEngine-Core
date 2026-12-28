@@ -18,17 +18,6 @@ public static class StellarRuntime
     /// <summary>
     /// Runs an application until the engine stops.
     /// </summary>
-    /// <param name="application">The simple name of the assembly of the application, next to the launcher.</param>
-    /// <param name="arguments">The command line.</param>
-    /// <returns>The exit code (<see cref="RuntimeExitCodes"/>).</returns>
-    public static int Run(string application, string[] arguments)
-    {
-        return Run(new RuntimeLaunch(application, arguments));
-    }
-
-    /// <summary>
-    /// Runs an application until the engine stops.
-    /// </summary>
     /// <param name="launch">What to run.</param>
     /// <returns>The exit code (<see cref="RuntimeExitCodes"/>).</returns>
     public static int Run(RuntimeLaunch launch)
@@ -38,5 +27,16 @@ public static class StellarRuntime
 
         using var host = new RuntimeHost(launch);
         return host.Run();
+    }
+
+    /// <summary>
+    /// Runs an application until the engine stops.
+    /// </summary>
+    /// <param name="application">The simple name of the assembly of the application, next to the launcher.</param>
+    /// <param name="arguments">The command line.</param>
+    /// <returns>The exit code (<see cref="RuntimeExitCodes"/>).</returns>
+    public static int Run(string application, string[] arguments)
+    {
+        return Run(new RuntimeLaunch(application, arguments));
     }
 }
