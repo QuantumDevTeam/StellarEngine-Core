@@ -11,7 +11,6 @@ using Stellar.Runtime.Lifecycle;
 using Stellar.Runtime.Threading;
 
 using ITimer = Stellar.Kernel.Timing.ITimer;
-using Timer = Stellar.Runtime.Timing.Timer;
 
 namespace Stellar.Runtime.Loop;
 
@@ -161,7 +160,7 @@ public sealed class MainLoop
     /// <summary>
     /// Gets how the loop runs.
     /// </summary>
-    public MainLoopOptions Options { get; private set; }
+    public MainLoopOptions Options { get; }
 
     /// <summary>
     /// Gets whether stopping this loop stops the engine.
@@ -231,7 +230,7 @@ public sealed class MainLoop
         }
 
         IClock timerClock = clock ?? Clock;
-        var timer = new Timer(timerClock, LoopClocks.Sample(timerClock, _source.Now) + delay, period, callback);
+        var timer = new Timer(timerClock, timerClock.TimeAt(_source.Now) + delay, period, callback);
 
         _timers.Add(timer);
         return timer;
@@ -433,15 +432,6 @@ public sealed class MainLoop
     internal void MarkStopped()
     {
         SetState(EngineState.Stopped);
-    }
-
-    /// <summary>
-    /// Changes how the loop runs, before it runs: the name stays.
-    /// </summary>
-    /// <param name="options">How.</param>
-    internal void Configure(MainLoopOptions options)
-    {
-        Options = options with { Name = Options.Name };
     }
 
     /// <summary>

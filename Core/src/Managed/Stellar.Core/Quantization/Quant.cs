@@ -27,6 +27,11 @@ public abstract class Quant<TMeta>
         _meta = meta;
     }
 
+    private IMetaQuant[] AllMetas()
+    {
+        return Volatile.Read(ref _metas) ?? Interlocked.CompareExchange(ref _metas, [_meta], null) ?? _metas!;
+    }
+
     /// <summary>
     /// Primary meta quant typed as <typeparamref name="TMeta"/>.
     /// </summary>
@@ -119,10 +124,5 @@ public abstract class Quant<TMeta>
                 return true;
             }
         }
-    }
-
-    private IMetaQuant[] AllMetas()
-    {
-        return Volatile.Read(ref _metas) ?? Interlocked.CompareExchange(ref _metas, [_meta], null) ?? _metas!;
     }
 }

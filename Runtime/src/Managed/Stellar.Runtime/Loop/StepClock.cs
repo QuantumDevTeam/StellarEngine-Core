@@ -123,7 +123,7 @@ internal sealed class StepClock(IClock clock)
     /// <param name="now">The moment, as the time source says it.</param>
     public void Read(double now)
     {
-        _now = LoopClocks.Sample(Clock, now);
+        _now = Clock.TimeAt(now);
         _rate = Clock.Rate;
         Made = 0;
 

@@ -16,6 +16,16 @@
     </ItemGroup>
 
     <!--
+        The clocks are those of Stellar.Core, compiled in from its sources: the real ones, without the native core that
+        a reference to Stellar.Core would bring.
+    -->
+    <ItemGroup>
+        <Compile Include="$(StellarRoot)Core/src/Managed/Stellar.Core/Timing/**/*.cs" LinkBase="Core/Timing"/>
+        <Compile Include="$(StellarRoot)Core/src/Managed/Stellar.Core/Quantization/Quant.cs;$(StellarRoot)Core/src/Managed/Stellar.Core/Quantization/MetaQuant.cs"
+                 LinkBase="Core/Quantization"/>
+    </ItemGroup>
+
+    <!--
         The fixtures are loaded by the runtime from the output folder, never by the tests: they are built and copied,
         not referenced.
     -->

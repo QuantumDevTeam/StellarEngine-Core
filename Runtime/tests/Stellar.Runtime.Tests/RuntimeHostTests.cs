@@ -16,6 +16,7 @@ public sealed class RuntimeHostTests : IDisposable
     private const string Application = "Stellar.Runtime.Tests.Application";
     private const string BehaviorKey = "Stellar.Runtime.Tests.Behavior";
     private const string EventsKey = "Stellar.Runtime.Tests.Events";
+    private const string NoClocksKey = "Stellar.Runtime.Tests.NoClocks";
 
     private readonly List<string> _events = [];
     private readonly StringWriter _output = new();
@@ -32,6 +33,7 @@ public sealed class RuntimeHostTests : IDisposable
     {
         AppContext.SetData(EventsKey, null);
         AppContext.SetData(BehaviorKey, null);
+        AppContext.SetData(NoClocksKey, null);
     }
 
     private int Run(string? behavior = null, string[]? arguments = null, RuntimeConfigurationLocator? locator = null)
@@ -56,7 +58,7 @@ public sealed class RuntimeHostTests : IDisposable
 
         _events.Should().StartWith(
         [
-            "host:run control=True",
+            "host:run control=True loop=False",
             "app:run context=Stellar.Module:Stellar.Runtime.Tests.Application host=Default loop=True main=True engine=Stellar.Runtime.Tests.Application clock=Engine",
             "app:update 0",
             "app:render 0",
@@ -109,6 +111,29 @@ public sealed class RuntimeHostTests : IDisposable
         Run(arguments: ["--stellar:MainLoop=false"]).Should().Be(RuntimeExitCodes.Success);
 
         _events.Should().Contain(e => e.StartsWith("app:run")).And.NotContain(e => e.StartsWith("app:update"));
+    }
+
+    [Fact]
+    public void TheEngine_HasNoClocksAndNoLoops_BeforeTheFirstModuleStarts()
+    {
+        using var host = new RuntimeHost(new RuntimeLaunch(Application, baseDirectory: Fixtures),
+            log: new RuntimeLog(fallback: _output));
+
+        host.Context.Loops.Should().BeNull();
+        ((Action)(() => _ = host.Context.Engine.Timing)).Should().Throw<InvalidOperationException>()
+            .WithMessage("*Stellar.Core*");
+        ((Action)(() => _ = host.Context.Engine.Loops)).Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void Run_WithoutClocks_SaysWhoGivesThem()
+    {
+        AppContext.SetData(NoClocksKey, true);
+
+        Run(arguments: ["--stellar:MainLoop=true"]).Should().Be(RuntimeExitCodes.Failure);
+
+        _events.Should().Contain(e => e.StartsWith("report:CriticalError:There is no loop to run"));
+        _events.Should().NotContain(e => e.StartsWith("app:update")).And.EndWith("host:dispose");
     }
 
     [Fact]

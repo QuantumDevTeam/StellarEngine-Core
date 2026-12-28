@@ -1,3 +1,5 @@
+using System;
+
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.Timing;
@@ -15,7 +17,7 @@ namespace Stellar.Kernel.Timing;
 /// (<see cref="Lifecycle.IFrameContext"/>).</para>
 /// </remarks>
 public interface IClock
-    : IQuantumObject
+    : IQuant
 {
     /// <summary>
     /// Gets the name of the clock, unique within its time system.
@@ -55,6 +57,11 @@ public interface IClock
     bool IsRunning { get; }
 
     /// <summary>
+    /// Gets whether this clock, or one above it, was removed from its system: it has stopped for good.
+    /// </summary>
+    bool IsRemoved { get; }
+
+    /// <summary>
     /// Gets or sets the fixed step of this clock, in seconds of this clock: the step of
     /// <see cref="Lifecycle.IFixedUpdatable"/>. 0 takes the fixed step of the parent.
     /// </summary>
@@ -67,6 +74,12 @@ public interface IClock
     double EffectiveFixedStep { get; }
 
     /// <summary>
+    /// Raised after the rate of the clock changed (its scale, a pause, a change of a clock above it), and after it was
+    /// removed. Called on the thread that made the change: be short, do not throw.
+    /// </summary>
+    event Action<IClock>? Changed;
+
+    /// <summary>
     /// Pauses the clock, and every clock below it.
     /// </summary>
     /// <exception cref="System.InvalidOperationException">Thrown for the system clock.</exception>
@@ -76,4 +89,12 @@ public interface IClock
     /// Resumes the clock.
     /// </summary>
     void Resume();
+
+    /// <summary>
+    /// Gets the time of the clock at a moment of its time source: every clock read at the same moment agrees.
+    /// </summary>
+    /// <param name="now">The moment, as <see cref="ITimeSource.Now"/> says it. One before the last change of the clock
+    /// gives the time the clock had at that change, so the time never goes back.</param>
+    /// <returns>The time of the clock, in its seconds.</returns>
+    double TimeAt(double now);
 }

@@ -1,18 +1,18 @@
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Services;
 using Stellar.Kernel.Threading;
-using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Lifecycle;
 
 /// <summary>
-/// The services the runtime itself provides to the engine: the engine instance, its control, its main thread, its
-/// clocks, its loops and the primary one. Published in the registry of the module that owns the services, before that module runs.
+/// The services the runtime itself provides to the engine, in the registry of the module that owns the services: the
+/// engine instance, its control and its main thread before that module runs, the loops after it, once it has given the
+/// clocks (<see cref="Kernel.Timing.ITimingSystem"/>).
 /// </summary>
 public static class RuntimeServices
 {
     /// <summary>
-    /// Publishes the services of the runtime.
+    /// Publishes the services that need nothing: before the module that owns the registry runs.
     /// </summary>
     /// <param name="context">The runtime.</param>
     /// <param name="services">The registry.</param>
@@ -20,13 +20,16 @@ public static class RuntimeServices
     {
         services.Set<IEngineControl>(context.Control);
         services.Set<IMainThreadDispatcher>(context.Dispatcher);
-        services.Set<ITimeSystem>(context.Time);
+        services.Set<IEngineInstance>(context.Engine);
+    }
 
-        if (context.Engine is { } engine)
-        {
-            services.Set<IEngineInstance>(engine);
-        }
-
+    /// <summary>
+    /// Publishes the loops, if there are any: after the module that owns the registry has given the clocks.
+    /// </summary>
+    /// <param name="context">The runtime.</param>
+    /// <param name="services">The registry.</param>
+    public static void PublishLoops(RuntimeContext context, IServiceCatalog services)
+    {
         if (context.Loops is { } loops)
         {
             services.Set<IMainLoops>(loops);
@@ -47,7 +50,6 @@ public static class RuntimeServices
         services.Remove<IMainLoop>();
         services.Remove<IMainLoops>();
         services.Remove<IEngineInstance>();
-        services.Remove<ITimeSystem>();
         services.Remove<IMainThreadDispatcher>();
         services.Remove<IEngineControl>();
     }

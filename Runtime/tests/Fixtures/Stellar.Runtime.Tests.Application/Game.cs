@@ -5,6 +5,7 @@ using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Services;
 using Stellar.Kernel.Threading;
+using Stellar.Kernel.Timing;
 using Stellar.Runtime.Tests.Host;
 
 namespace Stellar.Runtime.Tests.Application;
@@ -30,7 +31,7 @@ public sealed class Game(RuntimeConfiguration configuration)
                    + $"host={AssemblyLoadContext.GetLoadContext(typeof(Events).Assembly)?.Name} "
                    + $"loop={context.Services?.Find<IMainLoop>() is not null} "
                    + $"main={context.Services?.Find<IMainThreadDispatcher>()?.IsMainThread} "
-                   + $"engine={context.Engine?.Name} clock={context.Engine?.Time.Engine.Name}");
+                   + $"engine={context.Engine?.Name} clock={context.Services?.Find<ITimingSystem>()?.Engine.Name}");
 
         return Behavior switch
         {

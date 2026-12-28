@@ -2,7 +2,7 @@ using Stellar.Kernel.Timing;
 
 using ITimer = Stellar.Kernel.Timing.ITimer;
 
-namespace Stellar.Runtime.Timing;
+namespace Stellar.Runtime.Loop;
 
 /// <summary>
 /// Work scheduled on a clock by a main loop.
@@ -15,7 +15,7 @@ public sealed class Timer
 
     internal Timer(IClock clock, double dueTime, double period, Action callback)
     {
-        if (period < 0 || double.IsNaN(period))
+        if (period is < 0 or double.NaN)
         {
             throw new ArgumentOutOfRangeException(nameof(period));
         }
@@ -39,7 +39,8 @@ public sealed class Timer
     public ulong Runs => (ulong)Interlocked.Read(ref _runs);
 
     /// <inheritdoc/>
-    public bool IsActive => _active;
+    /// <remarks>A timer on a removed clock has nothing to wait for: the loop drops it.</remarks>
+    public bool IsActive => _active && !Clock.IsRemoved;
 
     internal Action Callback { get; }
 
@@ -51,7 +52,7 @@ public sealed class Timer
 
     /// <summary>
     /// Records a run at a time of the clock, and finds the next one: a repeating timer that fell behind runs once,
-    /// not once per period missed.
+    /// not once per period missed, and goes on along the same grid.
     /// </summary>
     internal void Ran(double time)
     {
@@ -63,10 +64,14 @@ public sealed class Timer
             return;
         }
 
-        DueTime += Period;
-        if (DueTime <= time)
+        double next = DueTime + (Math.Floor((time - DueTime) / Period) + 1) * Period;
+        if (next <= time)
         {
-            DueTime = time + Period;
+            // The division has rounded down
+            next += Period;
         }
+
+        // A period next to nothing has no grid: it means every frame
+        DueTime = double.IsFinite(next) && next > time ? next : time + Period;
     }
 }

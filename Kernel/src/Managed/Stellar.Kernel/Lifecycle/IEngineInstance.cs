@@ -27,13 +27,15 @@ public interface IEngineInstance
     IEngineControl Control { get; }
 
     /// <summary>
-    /// Gets the clocks of the engine.
+    /// Gets the clocks of the engine. They come with Stellar.Core, the first module to start.
     /// </summary>
-    ITimeSystem Time { get; }
+    /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
+    ITimingSystem Timing { get; }
 
     /// <summary>
-    /// Gets the loops of the engine.
+    /// Gets the loops of the engine. Made right after the clocks; they run once everything has started.
     /// </summary>
+    /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
     IMainLoops Loops { get; }
 
     /// <summary>

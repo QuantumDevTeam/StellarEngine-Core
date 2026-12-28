@@ -99,7 +99,7 @@ public sealed class RuntimeHost
     /// <inheritdoc/>
     public void Dispose()
     {
-        Context.Engine?.Dispose();
+        Context.Engine.Dispose();
         Context.Contexts?.Dispose();
         Control.Dispose();
         Dispatcher.Dispose();

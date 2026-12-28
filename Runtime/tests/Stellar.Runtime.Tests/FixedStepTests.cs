@@ -1,3 +1,4 @@
+using Stellar.Core.Timing;
 using Stellar.Kernel;
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.Lifecycle;
@@ -8,7 +9,6 @@ using Stellar.Runtime.Failures;
 using Stellar.Runtime.Lifecycle;
 using Stellar.Runtime.Loop;
 using Stellar.Runtime.Threading;
-using Stellar.Runtime.Timing;
 
 namespace Stellar.Runtime.Tests;
 
@@ -27,14 +27,14 @@ public sealed class FixedStepTests
     private readonly MainThreadDispatcher _dispatcher = new();
     private readonly EngineControl _control = new();
     private readonly ManualTimeSource _source = new();
-    private readonly TimeSystem _time;
+    private readonly TimingSystem _timing;
     private readonly MainLoops _loops;
 
     public FixedStepTests()
     {
-        _time = new TimeSystem(_source, 0) { EngineClock = { FixedStep = Step } };
+        _timing = new TimingSystem(_source, 0) { Engine = { FixedStep = Step } };
         _loops = new MainLoops(
-            new MainLoopOptions { Name = "Main", MaxDeltaTime = 0 }, _time, _dispatcher,
+            new MainLoopOptions { Name = "Main", MaxDeltaTime = 0 }, _timing, _dispatcher,
             new RuntimeCatchers(new RuntimeLog(fallback: new StringWriter()), () => null, () => false).MainLoop,
             _control);
     }
@@ -89,7 +89,7 @@ public sealed class FixedStepTests
     [Fact]
     public void EachClock_MakesItsOwnNumberOfSteps()
     {
-        IClock slow = _time.CreateClock("slow", scale: 0.5);
+        IClock slow = _timing.CreateClock("slow", scale: 0.5);
         Loop.Add(new Body((in FixedContext _) => _calls.Add("slow")), slow);
         Loop.Add(new Body((in FixedContext _) => _calls.Add("full")));
 
@@ -150,7 +150,7 @@ public sealed class FixedStepTests
     [Fact]
     public void StepsOfDifferentClocks_GoInTheOrderOfTheirMoments()
     {
-        IClock slow = _time.CreateClock("slow", scale: 0.4);
+        IClock slow = _timing.CreateClock("slow", scale: 0.4);
         Loop.Add(new Body((in FixedContext context) => _calls.Add($"slow {context.Step}")), slow);
         Loop.Add(new Body((in FixedContext context) => _calls.Add($"full {context.Step}")));
 
@@ -167,9 +167,9 @@ public sealed class FixedStepTests
     public void TheOrderOfDifferentClocks_DoesNotDependOnTheFrameRate(double fps)
     {
         const int count = 700;
-        IClock third = _time.CreateClock("third", scale: 0.4);
-        IClock twin = _time.CreateClock("twin");
-        _time.EngineClock.FixedStep = 0.02;
+        IClock third = _timing.CreateClock("third", scale: 0.4);
+        IClock twin = _timing.CreateClock("twin");
+        _timing.Engine.FixedStep = 0.02;
         Loop.Add(new Body((in FixedContext context) => _calls.Add($"full {context.Step}")));
         Loop.Add(new Body((in FixedContext context) => _calls.Add($"twin {context.Step}")), twin);
         Loop.Add(new Body((in FixedContext context) => _calls.Add($"third {context.Step}")), third);
@@ -218,7 +218,7 @@ public sealed class FixedStepTests
     [Fact]
     public void AClockPausedInAStep_DoesNotMakeTheNextOne()
     {
-        IClock world = _time.CreateClock("world");
+        IClock world = _timing.CreateClock("world");
         List<ulong> steps = [];
         Loop.Add(new Body((in FixedContext context) =>
         {
@@ -256,13 +256,13 @@ public sealed class FixedStepTests
     [Fact]
     public void AClockWithoutAFixedStep_MakesNone_AndHasNothingToCatchUpWithLater()
     {
-        _time.EngineClock.FixedStep = 0;
+        _timing.Engine.FixedStep = 0;
         Loop.Add(new Body((in FixedContext _) => _calls.Add("step")));
 
         Frames(0, 1, 2);
         _calls.Should().BeEmpty();
 
-        _time.EngineClock.FixedStep = Step;
+        _timing.Engine.FixedStep = Step;
         Frames(3, 3 + Step);
         _calls.Should().Equal("step");
     }
@@ -274,7 +274,7 @@ public sealed class FixedStepTests
         Loop.Add(new Body((in FixedContext context) => steps.Add((context.Step, context.Time))));
 
         Frames(0, 2 * Step);
-        _time.EngineClock.FixedStep = 2 * Step;
+        _timing.Engine.FixedStep = 2 * Step;
         Frames(3 * Step, 4 * Step);
 
         steps.Should().Equal((1, Step), (2, 2 * Step), (3, 4 * Step));
@@ -330,7 +330,7 @@ public sealed class FixedStepTests
             expected.MoveSecond(step);
         }
 
-        _time.EngineClock.FixedStep = step;
+        _timing.Engine.FixedStep = step;
         var springs = new Springs();
         int first = 0;
         int second = 0;

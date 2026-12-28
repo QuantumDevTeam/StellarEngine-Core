@@ -112,12 +112,21 @@ Each engine has one registry per type, made the first time it is asked for: `Cor
 What is found by a key of its own (services by their contract, content types by extension, drivers by scheme) is a
 catalog, `ICatalog<TKey, TValue>`, not a registry. The services of an engine are its `IServiceCatalog`.
 
-The runtime publishes its part in the services before Stellar.Core starts: `IEngineInstance`, `IEngineControl`,
-`IMainThreadDispatcher`, `ITimeSystem`, `IMainLoops` and `IMainLoop` (the primary loop).
+The runtime publishes its part in two steps. Before Stellar.Core starts: `IEngineInstance`, `IEngineControl` and
+`IMainThreadDispatcher`. Right after it, once it has given the clocks (`ITimingSystem`): `IMainLoops` and `IMainLoop`
+(the primary loop), made on those clocks. So `IEngineInstance.Timing` and `Loops` throw in the entry point of Stellar.Core
+itself, and are there for every module after it.
 
 ## Time
 
-Every engine has a time system (`ITimeSystem`): a tree of clocks (`IClock`).
+Every engine has a timing system (`ITimingSystem`, `IEngineInstance.Timing`): a tree of clocks (`IClock`). Who does what:
+
+| Part | Has |
+|---|---|
+| Kernel | the contracts |
+| Stellar.Core | the clocks, and nothing on top of them |
+| Runtime | the loops, and the timers they run on the clocks |
+| The Stellar.TimingSystem module | what a game does with a clock: `ITimingSystem.Effects`, `null` without the module |
 
 ```
 System        real time: never scaled, never paused
@@ -129,7 +138,11 @@ System        real time: never scaled, never paused
 
 A clock runs at `Scale` times the rate of its parent; a paused clock stops, and every clock below it with it. Its
 time is a function of real time, so it can be read at any moment from any thread, and pausing or scaling never makes
-it jump. Pausing a clock pauses what follows it, not the loop: the participants on other clocks go on.
+it jump or go back, whichever thread does it. Pausing a clock pauses what follows it, not the loop: the participants on
+other clocks go on. `IClock.Changed` tells that the rate has changed, here or above.
+
+A removed clock (`ITimingSystem.Remove`, then `IClock.IsRemoved`) stops for good at the time it reached, and so
+do the clocks below it: their participants and timers are not called any more, and no clock can be made under them.
 
 A clock has a fixed step (`FixedStep`, or the nearest one above, the engine clock having `FixedTimeStep`): the step of
 the fixed updates of the participants that follow it (see [Fixed steps](#fixed-steps)). A clock without one makes none.
@@ -143,7 +156,7 @@ are participants like the game, ordered before it. A participant is added with a
 default) and an order:
 
 ```csharp
-var simulation = context.Engine!.Time.CreateClock("Simulation");
+var simulation = context.Engine!.Timing.CreateClock("Simulation");
 loop.Add(world, simulation);           // stops when the simulation is paused
 loop.Add(hud);                         // the clock of the loop
 loop.Add(physics, simulation, -100);   // lower runs first
@@ -155,7 +168,8 @@ Every frame of a loop:
 1. the work posted to its thread,
 2. the participants added or removed since the previous frame,
 3. the clocks, read once: every participant gets the step of its own clock,
-4. the timers that are due,
+4. the timers that are due. A repeating timer that missed runs makes one for all of them and stays on its grid: with a
+   period of 1 it runs at 1, at 3.5 after a long frame, then at 4,
 5. `PreUpdate`, the [fixed steps](#fixed-steps) that are due, `Update`, `PostUpdate`,
    `PreRender`, `Render`, `PostRender`, for the participants of each, skipping those whose clock is paused. A
    participant is not called for a phase it has only the empty default of (`PreUpdate`, `PostUpdate`, `PreRender`,

@@ -1,5 +1,4 @@
 using Stellar.Kernel.Timing;
-using Stellar.Runtime.Timing;
 
 namespace Stellar.Runtime.Loop;
 
@@ -33,18 +32,6 @@ internal sealed class LoopClocks
     private double _shrink;
 
     /// <summary>
-    /// Reads a clock at a moment of the time source. A clock of the engine is asked for exactly that moment, so all of
-    /// them agree; a clock of somebody else only knows its time now.
-    /// </summary>
-    /// <param name="clock">The clock.</param>
-    /// <param name="now">The moment, in seconds.</param>
-    /// <returns>The time of the clock, in seconds.</returns>
-    public static double Sample(IClock clock, double now)
-    {
-        return clock is Clock own ? own.TimeAt(now) : clock.Time;
-    }
-
-    /// <summary>
     /// Starts reading the clocks of a frame.
     /// </summary>
     /// <param name="now">The moment of the frame.</param>
@@ -71,7 +58,7 @@ internal sealed class LoopClocks
             return frame;
         }
 
-        frame = new ClockFrame { Time = Sample(clock, _now) };
+        frame = new ClockFrame { Time = clock.TimeAt(_now) };
         _frames[clock] = frame;
         return frame;
     }
@@ -90,7 +77,7 @@ internal sealed class LoopClocks
 
         frame.Used = true;
 
-        double time = Sample(clock, _now);
+        double time = clock.TimeAt(_now);
         frame.Delta = Math.Max(0, time - frame.Time) * _shrink;
         frame.Time = time;
         frame.Running = clock.IsRunning;

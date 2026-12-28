@@ -1,5 +1,3 @@
-using Timer = Stellar.Runtime.Timing.Timer;
-
 namespace Stellar.Runtime.Loop;
 
 /// <summary>

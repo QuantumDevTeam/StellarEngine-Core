@@ -3,7 +3,6 @@ using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Timing;
 using Stellar.Runtime.Lifecycle;
 using Stellar.Runtime.Threading;
-using Stellar.Runtime.Timing;
 
 namespace Stellar.Runtime.Loop;
 
@@ -25,7 +24,7 @@ public sealed class MainLoops
     /// <summary>
     /// The clocks of the engine: a loop without a clock gets a new one from here.
     /// </summary>
-    private readonly TimeSystem _time;
+    private readonly ITimingSystem _timing;
 
     /// <summary>
     /// Catches what the participants of every loop throw.
@@ -66,20 +65,20 @@ public sealed class MainLoops
     /// Initializes a new instance of the <see cref="MainLoops"/> class, with the primary loop.
     /// </summary>
     /// <param name="primary">How the primary loop runs. Its clock is the engine clock unless it names another.</param>
-    /// <param name="time">The clocks of the engine.</param>
+    /// <param name="timing">The clocks of the engine.</param>
     /// <param name="dispatcher">The dispatcher of the main thread.</param>
     /// <param name="catcher">Catches what the participants of every loop throw.</param>
     /// <param name="control">The control of the engine.</param>
     public MainLoops(
-        MainLoopOptions primary, TimeSystem time, MainThreadDispatcher dispatcher, Catcher catcher,
+        MainLoopOptions primary, ITimingSystem timing, MainThreadDispatcher dispatcher, Catcher catcher,
         EngineControl control)
     {
-        _time = time;
+        _timing = timing;
         _catcher = catcher;
         _control = control;
 
         PrimaryLoop = new MainLoop(primary with { Threading = MainLoopThreading.Dedicated },
-            primary.Clock ?? time.Engine, time.Source, dispatcher, true, catcher, control, true);
+            primary.Clock ?? timing.Engine, timing.Source, dispatcher, true, catcher, control, true);
         _loops.Add(PrimaryLoop);
     }
 
@@ -121,7 +120,7 @@ public sealed class MainLoops
                 throw new ArgumentException($"There is a loop named {options.Name} already", nameof(options));
             }
 
-            IClock clock = options.Clock ?? _time.CreateClock(options.Name);
+            IClock clock = options.Clock ?? _timing.CreateClock(options.Name);
             MainLoop loop;
 
             if (options.Threading == MainLoopThreading.Attached)
@@ -132,13 +131,13 @@ public sealed class MainLoops
                     throw new ArgumentException("The host loop belongs to another engine", nameof(options));
                 }
 
-                loop = new MainLoop(options, clock, _time.Source, (MainThreadDispatcher)host.Dispatcher,
+                loop = new MainLoop(options, clock, _timing.Source, (MainThreadDispatcher)host.Dispatcher,
                     false, _catcher, _control);
                 host.Attach(loop);
             }
             else
             {
-                loop = new MainLoop(options, clock, _time.Source, new MainThreadDispatcher(),
+                loop = new MainLoop(options, clock, _timing.Source, new MainThreadDispatcher(),
                     true, _catcher, _control);
                 if (_started)
                 {
@@ -154,15 +153,6 @@ public sealed class MainLoops
             _loops.Add(loop);
             return loop;
         }
-    }
-
-    /// <summary>
-    /// Changes how the primary loop runs, before the engine runs it.
-    /// </summary>
-    /// <param name="options">How.</param>
-    public void ConfigurePrimary(MainLoopOptions options)
-    {
-        PrimaryLoop.Configure(options with { Threading = MainLoopThreading.Dedicated });
     }
 
     /// <inheritdoc/>
@@ -195,7 +185,7 @@ public sealed class MainLoops
             _threads.Remove(removed, out thread);
             if (_ownClocks.Remove(removed))
             {
-                _time.Remove(removed.Clock);
+                _timing.Remove(removed.Clock);
             }
         }
 

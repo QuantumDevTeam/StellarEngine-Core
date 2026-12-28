@@ -4,9 +4,7 @@ using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Services;
 using Stellar.Kernel.Threading;
 using Stellar.Kernel.Timing;
-using Stellar.Runtime.Loop;
 using Stellar.Runtime.Threading;
-using Stellar.Runtime.Timing;
 
 namespace Stellar.Runtime.Lifecycle;
 
@@ -18,24 +16,24 @@ public sealed class EngineInstance
 {
     private static readonly ConcurrentDictionary<string, EngineInstance> Running = new(StringComparer.Ordinal);
 
+    private const string NotYet = "They come with Stellar.Core, the first module to start: it has not started yet";
+
     private readonly Func<IServiceCatalog?> _services;
+    private ITimingSystem? _timing;
+    private IMainLoops? _loops;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="EngineInstance"/> class.
     /// </summary>
     /// <param name="name">The name; made unique within the process if it is taken (<c>Demo#2</c>).</param>
     /// <param name="control">The control of the engine.</param>
-    /// <param name="time">The clocks of the engine.</param>
-    /// <param name="loops">The loops of the engine.</param>
     /// <param name="dispatcher">The dispatcher of the main thread.</param>
     /// <param name="services">The services of the engine, once there are any.</param>
     public EngineInstance(
-        string name, EngineControl control, TimeSystem time, MainLoops loops,
+        string name, EngineControl control,
         MainThreadDispatcher dispatcher, Func<IServiceCatalog?> services)
     {
         Control = control;
-        Time = time;
-        Loops = loops;
         Dispatcher = dispatcher;
         _services = services;
         Name = Register(name);
@@ -53,16 +51,27 @@ public sealed class EngineInstance
     public IEngineControl Control { get; }
 
     /// <inheritdoc/>
-    public ITimeSystem Time { get; }
+    public ITimingSystem Timing => _timing ?? throw new InvalidOperationException($"No clocks. {NotYet}");
 
     /// <inheritdoc/>
-    public IMainLoops Loops { get; }
+    public IMainLoops Loops => _loops ?? throw new InvalidOperationException($"No loops. {NotYet}");
 
     /// <inheritdoc/>
     public IMainThreadDispatcher Dispatcher { get; }
 
     /// <inheritdoc/>
     public IServiceCatalog? Services => _services();
+
+    /// <summary>
+    /// Gives the engine its clocks and its loops, once the module that owns the services has started.
+    /// </summary>
+    /// <param name="timing">The clocks.</param>
+    /// <param name="loops">The loops made on them.</param>
+    internal void SetLoops(ITimingSystem timing, IMainLoops loops)
+    {
+        _timing = timing;
+        _loops = loops;
+    }
 
     /// <inheritdoc/>
     public void Dispose()

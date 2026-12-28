@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <!--
         A stand-in for Stellar.Core in the tests of the runtime: a module of the core level that owns the services of
-        the engine and reports failures. Its runtime configuration is embedded, for the tests of the embedded source.
+        the engine, gives the clocks and reports failures. Its runtime configuration is embedded, for the tests of the
+        embedded source.
     -->
     <PropertyGroup>
         <TargetFramework>net9.0</TargetFramework>
@@ -11,6 +12,16 @@
 
     <ItemGroup>
         <ProjectReference Include="$(StellarRoot)Kernel/src/Managed/Stellar.Kernel/Stellar.Kernel.csproj"/>
+    </ItemGroup>
+
+    <!--
+        The clocks are those of Stellar.Core, compiled in from its sources: the real ones, without the native core that
+        a reference to Stellar.Core would bring.
+    -->
+    <ItemGroup>
+        <Compile Include="$(StellarRoot)Core/src/Managed/Stellar.Core/Timing/**/*.cs" LinkBase="Core/Timing"/>
+        <Compile Include="$(StellarRoot)Core/src/Managed/Stellar.Core/Quantization/Quant.cs;$(StellarRoot)Core/src/Managed/Stellar.Core/Quantization/MetaQuant.cs"
+                 LinkBase="Core/Quantization"/>
     </ItemGroup>
 
     <ItemGroup>

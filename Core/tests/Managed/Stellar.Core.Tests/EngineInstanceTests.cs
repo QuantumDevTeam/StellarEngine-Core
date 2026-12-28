@@ -128,6 +128,7 @@ public class EngineInstanceTests
 
         entry.Core.Instance.Should().BeSameAs(engine);
         CoreEngine.For(engine).Failures.Should().NotBeNull();
+        engine.Services.Find<ITimingSystem>().Should().NotBeNull("the runtime makes the loops on these clocks");
         CoreEngine.Default.Failures.Should().BeNull();
 
         entry.Dispose();
@@ -147,7 +148,7 @@ public class EngineInstanceTests
 
         public IEngineControl Control => throw new NotSupportedException();
 
-        public ITimeSystem Time => throw new NotSupportedException();
+        public ITimingSystem Timing => throw new NotSupportedException();
 
         public IMainLoops Loops => throw new NotSupportedException();
 

@@ -1,27 +1,39 @@
 using System.Diagnostics.CodeAnalysis;
 
+using Stellar.Core.Timing;
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Data.Catalog;
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Services;
+using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Tests.Host;
 
 /// <summary>
-/// Owns the services, like Stellar.Core, and reports failures by writing them down.
+/// Owns the services and gives the clocks, like Stellar.Core, and reports failures by writing them down.
+/// <see cref="NoClocksKey"/> in the data of the process leaves the clocks out.
 /// </summary>
 [StellarEntryPoint]
 public sealed class HostEntryPoint(RuntimeConfiguration configuration)
     : StellarEntryPoint("Tests/Host", configuration), IServiceHost
 {
+    public const string NoClocksKey = "Stellar.Runtime.Tests.NoClocks";
+
     public IServiceCatalog Services { get; } = new ServiceCatalog();
 
     public override int Run<TContext>(ref readonly TContext context)
     {
-        Events.Add($"host:run control={Services.Find<IEngineControl>() is not null}");
+        Events.Add($"host:run control={Services.Find<IEngineControl>() is not null} "
+                   + $"loop={Services.Find<IMainLoop>() is not null}");
         Services.Set<IFailureSystem>(new Recorder());
+
+        if (AppContext.GetData(NoClocksKey) is null)
+        {
+            Services.Set<ITimingSystem>(new TimingSystem());
+        }
+
         return 0;
     }
 
@@ -32,6 +44,7 @@ public sealed class HostEntryPoint(RuntimeConfiguration configuration)
 
     public override void Dispose()
     {
+        Services.Remove<ITimingSystem>();
         Services.Remove<IFailureSystem>();
         Events.Add("host:dispose");
     }

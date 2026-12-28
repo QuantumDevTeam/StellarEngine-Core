@@ -3,16 +3,14 @@ using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Modules;
 using Stellar.Kernel.Services;
-using Stellar.Runtime.Configuration;
 using Stellar.Runtime.Failures;
-using Stellar.Runtime.Loop;
 using Stellar.Runtime.Modules;
 
 namespace Stellar.Runtime.Lifecycle.Stages;
 
 /// <summary>
-/// Starts the engine: the engine instance is created with its clocks and loops, then the modules start level by
-/// level, Stellar.Core first.
+/// Starts the engine: the modules start level by level, Stellar.Core first. It gives the services and the clocks, and
+/// the loops are made on them before the next module starts.
 /// </summary>
 /// <remarks>
 /// Modules of one level never depend on each other: with <c>ModuleInitializationParallelism</c> above 1 those
@@ -126,29 +124,6 @@ public sealed class EngineStartStage
     /// <inheritdoc/>
     public async ValueTask StartAsync(RuntimeContext context)
     {
-        RuntimeSettings settings = context.Settings;
-        context.Time.EngineClock.FixedStep = settings.FixedTimeStep;
-
-        // create and configure loop is require
-        context.Loops ??= new MainLoops(
-            new MainLoopOptions { Name = "Main" },
-            context.Time, context.Dispatcher,
-            context.Catchers.MainLoop, context.Control);
-        context.Loops.ConfigurePrimary(new MainLoopOptions
-        {
-            TargetFrameRate = settings.TargetFrameRate,
-            MaxDeltaTime = settings.MaxDeltaTime,
-            MaxFixedSteps = settings.MaxFixedSteps
-        });
-        context.Loops.PrimaryLoop.MaxFrames = settings.MaxFrames;
-        context.Loops.PrimaryLoop.JobSystem = () => context.Services?.Find<IJobSystem>();
-
-        // creating engine is required
-        context.Engine ??= new EngineInstance(
-            context.Launch.ApplicationName, context.Control,
-            context.Time, context.Loops, context.Dispatcher,
-            () => context.Services);
-
         // starting by groups
         foreach (IGrouping<ModuleLevel, LoadedModule> level in context.Modules
                      .GroupBy(module => module.Data.Level)
