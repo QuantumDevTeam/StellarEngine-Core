@@ -5,6 +5,7 @@ using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Services;
 using Stellar.Kernel.Threading;
+using Stellar.Kernel.Timing;
 using Stellar.Runtime.Tests.Host;
 
 namespace Stellar.Runtime.Tests.Application;
@@ -30,7 +31,12 @@ public sealed class Game(RuntimeConfiguration configuration)
                    + $"host={AssemblyLoadContext.GetLoadContext(typeof(Events).Assembly)?.Name} "
                    + $"loop={context.Services?.Find<IMainLoop>() is not null} "
                    + $"main={context.Services?.Find<IMainThreadDispatcher>()?.IsMainThread} "
-                   + $"engine={context.Engine?.Name} clock={context.Engine?.Time.Engine.Name}");
+                   + $"engine={context.Engine?.Name} clock={context.Services?.Find<ITimingSystem>()?.Engine.Name}");
+
+        if (Behavior == "add-source")
+        {
+            context.Engine!.Timing.Sources.Set("Game", new StandingTime());
+        }
 
         return Behavior switch
         {
@@ -44,6 +50,10 @@ public sealed class Game(RuntimeConfiguration configuration)
     {
         _frames++;
         Events.Add($"app:update {context.FrameIndex}");
+        if (Behavior == "add-source" && _frames == 1)
+        {
+            Events.Add($"app:time {context.Time}");
+        }
 
         if (Behavior == "throw-update" && _frames == 1)
         {
@@ -69,5 +79,11 @@ public sealed class Game(RuntimeConfiguration configuration)
     public override void Dispose()
     {
         Events.Add("app:dispose");
+    }
+
+    private sealed class StandingTime
+        : ITimeSource
+    {
+        public double Now => 100;
     }
 }

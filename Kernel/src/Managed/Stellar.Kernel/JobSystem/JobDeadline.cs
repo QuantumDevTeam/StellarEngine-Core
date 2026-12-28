@@ -17,13 +17,16 @@ public enum JobDeadline
     /// <summary>No frame waits for the job: it may live longer than one, as the loading of a level does.</summary>
     None,
 
-    /// <summary>Before whatever phase comes next.</summary>
+    /// <summary>Before whatever phase comes next. Between two fixed steps, that is the next step.</summary>
     NextPhase,
 
     /// <summary>Before <see cref="FramePhase.PreUpdate"/>: the start of the next frame.</summary>
     PreUpdate,
 
-    /// <summary>Before <see cref="FramePhase.FixedUpdate"/>.</summary>
+    /// <summary>
+    /// Before the next fixed step (<see cref="IFixedUpdatable"/>): each of them waits for its jobs, and a frame without
+    /// steps does not.
+    /// </summary>
     FixedUpdate,
 
     /// <summary>Before <see cref="FramePhase.Update"/>.</summary>

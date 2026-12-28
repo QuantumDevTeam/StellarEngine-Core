@@ -21,10 +21,23 @@ public sealed class MainLoopStage
     /// <inheritdoc/>
     public ValueTask StartAsync(RuntimeContext context)
     {
-        if (!context.Settings.MainLoop || context.MainLoop is null)
+        if (!context.Settings.MainLoop)
         {
             context.Control.RequestStop(StopReason.Regular);
             return ValueTask.CompletedTask;
+        }
+
+        if (context.MainLoop is null)
+        {
+            throw new InvalidOperationException(
+                "There is no loop to run: no module gave the clocks (ITimingSystem). Stellar.Core gives them");
+        }
+
+        if (!context.UseTimeSource())
+        {
+            throw new InvalidOperationException(
+                $"No module has added the time source of the setting TimeSource, {context.Settings.TimeSource}. "
+                + $"There are: {string.Join(", ", context.Engine.Timing.Sources.Keys)}");
         }
 
         context.Control.SetState(EngineState.Running);

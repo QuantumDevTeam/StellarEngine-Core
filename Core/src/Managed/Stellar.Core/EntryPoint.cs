@@ -1,27 +1,30 @@
 using Stellar.Core.Failures;
 using Stellar.Core.Global;
+using Stellar.Core.Timing;
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.LoggingSystem;
 using Stellar.Kernel.Services;
+using Stellar.Kernel.Timing;
 
 namespace Stellar.Core;
 
 /// <summary>
-/// Entry point of the Core module: brings up the failure system every other module relies on.
+/// Entry point of the Core module: brings up the failure system and the clocks every other module relies on.
 /// </summary>
 /// <remarks>
 /// It owns the services of the engine (<see cref="IServiceHost"/>): the runtime publishes its own services there
-/// (<see cref="IEngineControl"/>, the main loop) before it runs this entry point.
+/// before it runs this entry point (<see cref="IEngineControl"/>), and after it the loops, which need the clocks.
 /// </remarks>
 [StellarEntryPoint]
 public sealed class EntryPoint(RuntimeConfiguration runtimeConfiguration)
     : StellarEntryPoint("S.C/MainEntry", runtimeConfiguration), IServiceHost
 {
-    private FailureSystem? _failures;
     private CoreEngine? _engine;
+    private FailureSystem? _failures;
+    private TimingSystem? _timing;
 
     /// <summary>
     /// Gets the core of the engine this entry point runs in: the one of the current engine
@@ -44,8 +47,14 @@ public sealed class EntryPoint(RuntimeConfiguration runtimeConfiguration)
         CoreEngine core = Core;
 
         // The logger and the control of the engine may come after: they are looked up when a failure needs them
-        _failures = new FailureSystem(() => core.Services.Find<ILogger>(), () => core.Services.Find<IEngineControl>());
+        _failures = new FailureSystem(
+            () => core.Services.Find<ILogger>(),
+            () => core.Services.Find<IEngineControl>()
+        );
         core.Services.Set<IFailureSystem>(_failures);
+
+        _timing = new TimingSystem();
+        core.Services.Set<ITimingSystem>(_timing);
 
         return 0;
     }
@@ -64,7 +73,9 @@ public sealed class EntryPoint(RuntimeConfiguration runtimeConfiguration)
         }
 
         CoreEngine core = Core;
+        core.Services.Remove<ITimingSystem>();
         core.Services.Remove<IFailureSystem>();
+        _timing = null;
         _failures = null;
 
         // The engine is gone with its Core module: its registries, managed and native, go with it

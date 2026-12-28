@@ -6,25 +6,6 @@ namespace Stellar.Runtime.Hosting;
 public sealed record RuntimeLaunch
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="RuntimeLaunch"/> class.
-    /// </summary>
-    /// <param name="application">
-    /// The application: the simple name of its assembly, looked up in <paramref name="baseDirectory"/>, or a path.
-    /// </param>
-    /// <param name="arguments">The command line.</param>
-    /// <param name="baseDirectory">The folder of the application; the folder of the process by default.</param>
-    public RuntimeLaunch(string application, IReadOnlyList<string>? arguments = null, string? baseDirectory = null)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(application);
-
-        BaseDirectory = Path.GetFullPath(baseDirectory ?? AppContext.BaseDirectory);
-        ApplicationPath = application.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
-            ? Path.GetFullPath(application, BaseDirectory)
-            : Path.Combine(BaseDirectory, application + ".dll");
-        Arguments = arguments ?? [];
-    }
-
-    /// <summary>
     /// Gets the folder of the application.
     /// </summary>
     public string BaseDirectory { get; }
@@ -43,4 +24,23 @@ public sealed record RuntimeLaunch
     /// Gets the command line.
     /// </summary>
     public IReadOnlyList<string> Arguments { get; }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RuntimeLaunch"/> class.
+    /// </summary>
+    /// <param name="application">
+    /// The application: the simple name of its assembly, looked up in <paramref name="baseDirectory"/>, or a path.
+    /// </param>
+    /// <param name="arguments">The command line.</param>
+    /// <param name="baseDirectory">The folder of the application; the folder of the process by default.</param>
+    public RuntimeLaunch(string application, IReadOnlyList<string>? arguments = null, string? baseDirectory = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(application);
+
+        BaseDirectory = Path.GetFullPath(baseDirectory ?? AppContext.BaseDirectory);
+        ApplicationPath = application.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+            ? Path.GetFullPath(application, BaseDirectory)
+            : Path.Combine(BaseDirectory, application + ".dll");
+        Arguments = arguments ?? [];
+    }
 }

@@ -24,13 +24,13 @@ public interface IFrameContext
     ulong FrameIndex { get; }
 
     /// <summary>
-    /// Gets the time the clock of the participant advanced since the previous frame, in its seconds. In
-    /// <see cref="FramePhase.FixedUpdate"/>, the fixed step.
+    /// Gets the time the clock of the participant advanced since the previous frame, in its seconds.
     /// </summary>
     double DeltaTime { get; }
 
     /// <summary>
-    /// Gets the real time since the previous frame of the loop, in seconds: no scale, no pause.
+    /// Gets the time since the previous frame of the loop, in seconds of the time source of its clock: no scale, no
+    /// pause.
     /// </summary>
     double UnscaledDeltaTime { get; }
 
@@ -38,6 +38,14 @@ public interface IFrameContext
     /// Gets the time of the clock of the participant at this frame.
     /// </summary>
     double Time { get; }
+
+    /// <summary>
+    /// Gets how far the clock of the participant is between its last fixed step and the next one, from 0 to 1. What
+    /// moves in fixed steps is drawn smoothly at <c>previous + (current - previous) * FixedAlpha</c>.
+    /// </summary>
+    /// <value>0 in <see cref="FramePhase.PreUpdate"/>, before the steps of the frame, and when nobody makes fixed steps
+    /// on that clock.</value>
+    double FixedAlpha { get; }
 
     /// <summary>
     /// Gets the clock of the participant.

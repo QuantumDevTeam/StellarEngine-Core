@@ -31,6 +31,20 @@ public sealed class RuntimeLog
     /// </summary>
     public ILogger? Logger { get; set; }
 
+    private void Write(LogLevel level, string message)
+    {
+        if (Logger is { } logger)
+        {
+            logger.Log(level, message);
+            return;
+        }
+
+        lock (_fallback)
+        {
+            _fallback.WriteLine($"[Stellar.Runtime] {message}");
+        }
+    }
+
     /// <summary>
     /// Tells a step, if <see cref="Verbose"/>.
     /// </summary>
@@ -50,19 +64,5 @@ public sealed class RuntimeLog
     public void Error(string message)
     {
         Write(LogLevel.Error, message);
-    }
-
-    private void Write(LogLevel level, string message)
-    {
-        if (Logger is { } logger)
-        {
-            logger.Log(level, message);
-            return;
-        }
-
-        lock (_fallback)
-        {
-            _fallback.WriteLine($"[Stellar.Runtime] {message}");
-        }
     }
 }

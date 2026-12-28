@@ -7,6 +7,7 @@ using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.LoggingSystem;
 using Stellar.Kernel.Services;
+using Stellar.Kernel.Timing;
 using Stellar.Runtime.Configuration;
 using Stellar.Runtime.Modules;
 
@@ -21,7 +22,8 @@ namespace Stellar.Runtime.Lifecycle;
 /// run before the application in every phase (<see cref="EngineOrder"/>).</para>
 /// <para>The first entry point that owns the services of the engine (<see cref="IServiceHost"/>, Stellar.Core) gets
 /// the services of the runtime before it runs, and from then on every entry point gets the services, the logger and
-/// the failure dispatcher.</para>
+/// the failure dispatcher. It also gives the clocks (<see cref="ITimingSystem"/>): the loops are made on them right
+/// after it.</para>
 /// </remarks>
 public static class ModuleStarter
 {
@@ -66,6 +68,18 @@ public static class ModuleStarter
         {
             context.RequestedExitCode ??= code;
             throw new ModuleLoadException($"The module {module.Id} did not start: its entry point returned {code}");
+        }
+
+        // The clocks come with the owner of the services, and the loops need them before anybody else starts
+        if (context.Loops is null && entryPoint is IServiceHost && services?.Find<ITimingSystem>() is { } timing)
+        {
+            context.MakeLoops(timing);
+            RuntimeServices.PublishLoops(context, services);
+        }
+
+        if (context.Loops is not null)
+        {
+            context.UseTimeSource();
         }
 
         if (context.MainLoop is { } mainLoop && TakesPartInFrames(entryPoint))

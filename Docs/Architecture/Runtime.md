@@ -112,15 +112,24 @@ Each engine has one registry per type, made the first time it is asked for: `Cor
 What is found by a key of its own (services by their contract, content types by extension, drivers by scheme) is a
 catalog, `ICatalog<TKey, TValue>`, not a registry. The services of an engine are its `IServiceCatalog`.
 
-The runtime publishes its part in the services before Stellar.Core starts: `IEngineInstance`, `IEngineControl`,
-`IMainThreadDispatcher`, `ITimeSystem`, `IMainLoops` and `IMainLoop` (the primary loop).
+The runtime publishes its part in two steps. Before Stellar.Core starts: `IEngineInstance`, `IEngineControl` and
+`IMainThreadDispatcher`. Right after it, once it has given the clocks (`ITimingSystem`): `IMainLoops` and `IMainLoop`
+(the primary loop), made on those clocks. So `IEngineInstance.Timing` and `Loops` throw in the entry point of Stellar.Core
+itself, and are there for every module after it.
 
 ## Time
 
-Every engine has a time system (`ITimeSystem`): a tree of clocks (`IClock`).
+Every engine has a timing system (`ITimingSystem`, `IEngineInstance.Timing`): a tree of clocks (`IClock`). Who does what:
+
+| Part | Has |
+|---|---|
+| Kernel | the contracts |
+| Stellar.Core | the clocks, and nothing on top of them |
+| Runtime | the loops, and the timers they run on the clocks |
+| The Stellar.TimingSystem module | what a game does with a clock: `ITimingSystem.Effects`, `null` without the module |
 
 ```
-System        real time: never scaled, never paused
+System        never scaled, never paused
 └── Engine    the time of the engine, the clock of the primary loop
     ├── Simulation   made by a game: paused while the menu is open
     │   └── Physics  slowed down for a slow-motion effect
@@ -128,13 +137,67 @@ System        real time: never scaled, never paused
 ```
 
 A clock runs at `Scale` times the rate of its parent; a paused clock stops, and every clock below it with it. Its
-time is a function of real time, so it can be read at any moment from any thread, and pausing or scaling never makes
-it jump. Pausing a clock pauses what follows it, not the loop: the participants on other clocks go on.
+time can be read at any moment from any thread, and pausing or scaling never makes it jump or go back, whichever thread
+does it. Only [setting it](#setting-the-time) or its [source](#time-sources) does. Pausing a clock pauses what follows
+it, not the loop: the participants on other clocks go on. `IClock.Changed` tells that the rate has changed or the time was set, here or above.
+
+A removed clock (`ITimingSystem.Remove`, then `IClock.IsRemoved`) stops for good at the time it reached, and so
+do the clocks below it: their participants and timers are not called any more, and no clock can be made under them.
 
 A clock has a fixed step (`FixedStep`, or the nearest one above, the engine clock having `FixedTimeStep`): the step of
-the fixed updates of the participants that follow it.
+the fixed updates of the participants that follow it (see [Fixed steps](#fixed-steps)). A clock without one makes none.
 
-The time comes from an `ITimeSource`: the machine by default, something else for a test or a replay.
+### Setting the time
+
+```csharp
+game.Time = save.Time;       // a saved game
+game.Time = timeline.Click;  // the timeline of an editor: a paused clock takes it too
+```
+
+The clocks below move by as much, each at its scale; one that is paused, or goes by another [source](#time-sources),
+stays, and none goes below 0. Nothing runs because of it: the next frame has its usual `DeltaTime`, no fixed step is made
+or missed, and a timer waits as long as it was asked to. All of them go by `IClock.Elapsed`, how long the clock has run,
+which nobody can set. Measure with it too.
+
+A clock does not bring the world back to that time: that is up to the game.
+
+### Time sources
+
+Every clock has a source of its seconds, an `ITimeSource`. The parent gives a clock its rate, the scale and the pauses;
+the source gives the seconds. So the clocks of one tree can go by the machine, by the frames and by a server at once:
+
+```csharp
+IClock net = timing.CreateClock("Net", source: serverTime);  // shows the time of the server
+IClock players = timing.CreateClock("Players", net);         // the source its parent has now
+
+net.Source = otherServer;                                    // net alone: players keeps the first one
+```
+
+A clock that is given a source shows the time of that source. To go on from the time it had, set it back:
+
+```csharp
+double time = net.Time;
+net.Source = otherServer;
+net.Time = time;
+```
+
+`ITimingSystem.Sources` keeps sources by name, for others to find: `System`, the machine, is always there, and modules and
+games add theirs. The setting `TimeSource` names the one for the system clock and the engine clock. The runtime gives it to
+them as soon as a module has added it, before the next modules start; if nobody has by the first frame, the engine stops
+and says which there are.
+
+### The pace of the frames
+
+`IMainLoop.TargetFrameRate` counts in seconds of the machine, whatever the clocks go by. To slow the loop itself down, not
+only the time the game sees, lower it, or give the loop a clock to count on:
+
+```csharp
+loop.TargetFrameRate = 60;
+loop.PaceClock = pace;     // pace.Scale = 0.5: 30 frames a second
+```
+
+While that clock stands no frame comes; the work posted to the loop still runs. So do not give it a clock that moves with
+the frames, and resume a paused one from outside them. `null` is the machine again.
 
 ## The loops
 
@@ -143,7 +206,7 @@ are participants like the game, ordered before it. A participant is added with a
 default) and an order:
 
 ```csharp
-var simulation = context.Engine!.Time.CreateClock("Simulation");
+var simulation = context.Engine!.Timing.CreateClock("Simulation");
 loop.Add(world, simulation);           // stops when the simulation is paused
 loop.Add(hud);                         // the clock of the loop
 loop.Add(physics, simulation, -100);   // lower runs first
@@ -155,8 +218,9 @@ Every frame of a loop:
 1. the work posted to its thread,
 2. the participants added or removed since the previous frame,
 3. the clocks, read once: every participant gets the step of its own clock,
-4. the timers that are due,
-5. `PreUpdate`, `FixedUpdate` (once per fixed step of the clock, at most `MaxFixedSteps`), `Update`, `PostUpdate`,
+4. the timers that are due. A repeating timer that missed runs makes one for all of them and stays on its grid: with a
+   period of 1 it runs at 1, at 3.5 after a long frame, then at 4,
+5. `PreUpdate`, the [fixed steps](#fixed-steps) that are due, `Update`, `PostUpdate`,
    `PreRender`, `Render`, `PostRender`, for the participants of each, skipping those whose clock is paused. A
    participant is not called for a phase it has only the empty default of (`PreUpdate`, `PostUpdate`, `PreRender`,
    `PostRender`),
@@ -164,7 +228,7 @@ Every frame of a loop:
 7. the wait for the next frame, if the frame rate is limited. Posted work runs meanwhile.
 
 A phase gets a `FrameContext` (`in`): the phase, the frame, the clock of the participant, its time and its step (`DeltaTime`),
-and the real step (`UnscaledDeltaTime`). An entry point that is `IUpdatable`, `IFixedUpdatable` or `IRenderable` joins
+the real step (`UnscaledDeltaTime`), and how far it is to the next fixed step (`FixedAlpha`). An entry point that is `IUpdatable`, `IFixedUpdatable` or `IRenderable` joins
 the primary loop when it starts and leaves it when it stops. Adding, removing, scheduling and pausing are safe from any
 thread. `Pause()` skips the phases and keeps the frames, and posted work still runs.
 
@@ -178,6 +242,54 @@ created by modules:
 
 Each loop has its own clock (a new one below the engine clock, unless it is given one), so it can be paused or slowed
 apart from the others.
+
+## Fixed steps
+
+`FixedUpdate` is an update at the pace of a clock, not of the frames. The frame only says what time it is; the steps due
+by then are made right before `Update`: none, one or several. The render comes after all the updates.
+
+```csharp
+public void Update(in FrameContext context)
+{
+    _jump |= Input.JumpPressed;                // between two steps there may be many frames, or none
+}
+
+public void FixedUpdate(in FixedContext context)
+{
+    if (_jump && _onGround)
+    {
+        _speed = JumpSpeed;                    // set, not added: however many frames asked for it
+    }
+
+    _jump = false;
+    _speed -= Gravity * context.DeltaTime;     // always the same length
+    _previous = _position;
+    _position += _speed * context.DeltaTime;
+}
+
+public void Render(in FrameContext context)
+{
+    Draw(_previous + (_position - _previous) * context.FixedAlpha); // smooth between two steps
+}
+```
+
+A step gets a `FixedContext`: its number (`Step`, from 1), its moment (`Time`: the number times the step), its length
+(`DeltaTime`), the clock and the loop. It says nothing about the frame, so what is worked out from it comes out the same
+at any frame rate.
+
+- **Order.** Everyone on a clock makes a step before anyone makes the next one. The steps of different clocks go in the
+  order of their moments; at the same moment, the clock whose participant is called first goes first.
+- **Jobs.** Each step waits for the jobs due before it (`JobDeadline.FixedUpdate`, `NextPhase`). A frame without steps
+  does not wait for them.
+- **Pause.** A clock paused inside a step does not make the next one. A paused loop makes no steps and saves none for
+  later.
+- **Too slow.** A clock makes at most `MaxFixedSteps` steps in a frame. The time beyond is dropped: the steps fall behind
+  the clock, their numbers go on without a gap. The counter `Loop.FixedDropped` of the profiler shows how much, in
+  microseconds.
+- **Failures.** A participant that throws in a step stops neither the others nor its own next step.
+
+The frame still decides when input is read, timers run and participants come and go. Which step that falls on depends on
+the frame rate: a replay has to keep the number of the step with the input.
 
 ## Failures
 
@@ -260,8 +372,8 @@ Once a module has published an `IJobSystem`, the next levels start as its jobs (
 turns it on, and how many run at once is up to the threads of the job system. A module that fails cancels the ones that
 start after it.
 
-Before each phase of a frame the primary loop waits for the jobs that must end by then (`IJob.Deadline`), if there is a
-job system (`IJobScheduler.WaitForDeadline`), and helps with them. It asks ten times a second whether the engine stops,
+Before each phase of a frame, and before each fixed step, the primary loop waits for the jobs that must end by then
+(`IJob.Deadline`), if there is a job system (`IJobScheduler.WaitForDeadline`), and helps with them. It asks ten times a second whether the engine stops,
 so a job that does not end holds the frame, not the engine. The time is the marker `Loop.Jobs` of the profiler.
 
 ## Settings
@@ -275,11 +387,17 @@ wins:
 | `TargetFrameRate` | `0` | Frames per second, 0 for as fast as possible |
 | `MaxDeltaTime` | `0.25` | The longest time step a frame reports, in seconds |
 | `MaxFrames` | `0` | Stop after this many frames, 0 for never |
-| `FixedTimeStep` | `0.016666` | The fixed step of the engine clock, in seconds. 0: one fixed update per frame |
-| `MaxFixedSteps` | `8` | The most fixed steps a participant runs in one frame |
+| `TimeSource` | `System` | The [time source](#time-sources) of the system clock and the engine clock |
+| `FixedTimeStep` | `0.016666` | The fixed step of the engine clock, in seconds. 0: it makes none |
+| `MaxFixedSteps` | `8` | The most fixed steps a clock makes in one frame; the time beyond is dropped |
 | `CollectibleModules` | `true` | The contexts of modules can be unloaded |
 | `ModuleInitializationParallelism` | `1` | How many modules of one level start at once |
 | `Verbose` | `false` | The runtime tells every step on the error output |
+
+The engine does not start with a value that cannot be read, and says which one it is.
+
+These are the values to start with. While the engine runs: `IMainLoop.TargetFrameRate`, `MaxDeltaTime` and
+`MaxFixedSteps`, `IClock.FixedStep`, `IClock.Source`.
 
 Modules find all of them in `RuntimeConfiguration.Settings`, the command line included, by names in any case.
 

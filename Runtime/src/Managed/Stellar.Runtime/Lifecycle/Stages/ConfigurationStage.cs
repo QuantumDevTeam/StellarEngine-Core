@@ -24,6 +24,11 @@ public sealed class ConfigurationStage
         RuntimeConfiguration configuration =
             context.Configuration = context.ConfigurationLocator.Read(context.Launch.ApplicationPath);
         context.Settings = RuntimeSettings.Create(configuration, context.Launch.Arguments);
+        if (context.Settings.Problems is { Count: > 0 } problems)
+        {
+            throw new RuntimeConfigurationException($"Wrong settings: {string.Join("; ", problems)}");
+        }
+
         configuration.Settings = context.Settings.ToDictionary(); // applying Launch.Arguments to runtime config
         context.Log.Verbose |= context.Settings.Verbose;
         context.Plan = ModulePlan.From(configuration);

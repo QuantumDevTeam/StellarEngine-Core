@@ -30,24 +30,44 @@ internal sealed class LoopPhases(IMainLoop loop, Participants participants, Loop
     ];
 
     /// <summary>
-    /// Calls <c>FixedUpdate</c> of a participant as many times as its clock asks for in this frame. Apart from
-    /// <see cref="Call"/> to keep that one small: it runs far more often.
+    /// Calls <c>FixedUpdate</c> of a participant for one fixed step.
     /// </summary>
     /// <param name="participant">Whom to call.</param>
-    /// <param name="frame">Its clock in this frame.</param>
-    /// <param name="frameIndex">The number of the frame.</param>
-    /// <param name="unscaledDelta">The real time since the previous frame.</param>
-    private void CallFixed(
-        Participant participant, ClockFrame frame,
-        ulong frameIndex, double unscaledDelta)
+    /// <param name="clock">Its clock, already at the step to be made.</param>
+    private void CallFixed(Participant participant, StepClock clock)
     {
-        double step = frame.FixedStep > 0 ? frame.FixedStep : frame.Delta;
-        var context = new FrameContext(loop, FramePhase.FixedUpdate, frameIndex, participant.Clock, frame.Time, step,
-            unscaledDelta);
+        var context = new FixedContext(loop, clock.Clock, clock.Step, clock.Time, clock.Length);
 
-        for (int index = 0; index < frame.FixedSteps; index++)
+        participant.FixedUpdatable!.FixedUpdate(in context);
+    }
+
+    /// <summary>
+    /// Runs one fixed step of a clock: calls everyone who makes it, in order. One that throws does not stop the others,
+    /// and is called again in the next step.
+    /// </summary>
+    /// <param name="clock">The clock, already at the step to be made.</param>
+    /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
+    public void RunStep(StepClock clock, IProfilerSession? profiler)
+    {
+        using ProfilerScope scope = Markers[(int)FramePhase.FixedUpdate].Auto(profiler);
+        IProfilerSession? detailed = profiler is { Detail: ProfilerDetail.Participants } ? profiler : null;
+
+        foreach (Participant participant in clock.Participants)
         {
-            participant.FixedUpdatable!.FixedUpdate(in context);
+            detailed?.Write(ProfilerEvent.Now(participant.Marker, ProfilerEventKind.Begin));
+
+            try
+            {
+                CallFixed(participant, clock);
+            }
+            catch (Exception exception)
+            {
+                failures.Report(exception,
+                    $"{FramePhase.FixedUpdate} of {participant.Quant.GetType().FullName}, step {clock.Step},",
+                    FramePhase.FixedUpdate);
+            }
+
+            detailed?.Write(ProfilerEvent.Now(participant.Marker, ProfilerEventKind.End));
         }
     }
 
@@ -69,14 +89,8 @@ internal sealed class LoopPhases(IMainLoop loop, Participants participants, Loop
         Participant participant, ClockFrame frame, FramePhase phase,
         ulong frameIndex, double unscaledDelta)
     {
-        if (phase == FramePhase.FixedUpdate)
-        {
-            CallFixed(participant, frame, frameIndex, unscaledDelta);
-            return;
-        }
-
-        var context = new FrameContext(loop, phase, frameIndex, participant.Clock, frame.Time, frame.Delta,
-            unscaledDelta);
+        var context = new FrameContext(loop, phase, frameIndex,
+            participant.Clock, frame.Time, frame.Delta, unscaledDelta, frame.FixedAlpha);
 
         switch (phase)
         {
@@ -93,7 +107,7 @@ internal sealed class LoopPhases(IMainLoop loop, Participants participants, Loop
     /// Runs a phase: calls everyone who has code for it, in order. One that throws does not stop the others; one whose
     /// clock is paused is skipped.
     /// </summary>
-    /// <param name="phase">The phase.</param>
+    /// <param name="phase">The phase; for the fixed steps there is <see cref="RunStep"/>.</param>
     /// <param name="frameIndex">The number of the frame.</param>
     /// <param name="unscaledDelta">The real time since the previous frame, in seconds, whatever the clocks do.</param>
     /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>

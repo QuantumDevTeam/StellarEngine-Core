@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Timing;
+namespace Stellar.Core.Timing.Sources;
 
 /// <summary>
 /// The time of the machine.

@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using Stellar.Kernel.Configuration;
+using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Configuration;
 
@@ -20,7 +21,36 @@ public sealed class RuntimeSettings
     private RuntimeSettings(Dictionary<string, string> values)
     {
         _values = values;
+        Problems =
+        [
+            .. Unreadable("true or false", static value => bool.TryParse(value, out _),
+                nameof(MainLoop), nameof(CollectibleModules), nameof(Verbose)),
+            .. Unreadable("a number, 0 or more", static value => IsNumber(value, false),
+                nameof(TargetFrameRate), nameof(MaxDeltaTime), nameof(FixedTimeStep)),
+            .. Unreadable("a whole number, 0 or more", static value => IsNumber(value, true),
+                nameof(MaxFrames), nameof(MaxFixedSteps), nameof(ModuleInitializationParallelism))
+        ];
     }
+
+    private static bool IsNumber(string value, bool whole)
+    {
+        return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number)
+               && double.IsFinite(number)
+               && number >= 0
+               && (!whole || double.IsInteger(number));
+    }
+
+    private IEnumerable<string> Unreadable(string expected, Func<string, bool> isValid, params string[] names)
+    {
+        return names
+            .Where(name => _values.TryGetValue(name, out string? value) && !isValid(value))
+            .Select(name => $"{name} is \"{_values[name]}\", expected {expected}");
+    }
+
+    /// <summary>
+    /// Gets what is wrong with the settings: the values that cannot be read. The engine does not start with any.
+    /// </summary>
+    public IReadOnlyList<string> Problems { get; }
 
     /// <summary>
     /// Gets whether the main loop runs. <c>false</c> stops the engine as soon as the application is started.
@@ -43,13 +73,18 @@ public sealed class RuntimeSettings
     public ulong MaxFrames => (ulong)GetDouble(nameof(MaxFrames), 0);
 
     /// <summary>
-    /// Gets the fixed step of the engine clock, in seconds: the step of the fixed updates. 0 makes a fixed update
-    /// once per frame, with the step of the frame.
+    /// Gets the name of the time source (<see cref="ITimingSystem.Sources"/>) the system clock and the engine clock
+    /// take, as soon as a module has added it. The machine by default.
+    /// </summary>
+    public string TimeSource => _values.GetValueOrDefault(nameof(TimeSource), ITimingSystem.SystemSourceName);
+
+    /// <summary>
+    /// Gets the fixed step of the engine clock, in seconds: the step of the fixed updates. 0: the clock makes none.
     /// </summary>
     public double FixedTimeStep => GetDouble(nameof(FixedTimeStep), 1.0 / 60);
 
     /// <summary>
-    /// Gets the most fixed steps a participant runs in one frame.
+    /// Gets the most fixed steps a clock makes in one frame; the time beyond is dropped.
     /// </summary>
     public int MaxFixedSteps => Math.Max(1, (int)GetDouble(nameof(MaxFixedSteps), 8));
 

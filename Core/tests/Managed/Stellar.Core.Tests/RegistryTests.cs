@@ -201,7 +201,7 @@ internal sealed class ScopeEngine(string name)
 
     public IEngineControl Control => throw new NotSupportedException();
 
-    public Kernel.Timing.ITimeSystem Time => throw new NotSupportedException();
+    public Kernel.Timing.ITimingSystem Timing => throw new NotSupportedException();
 
     public IMainLoops Loops => throw new NotSupportedException();
 

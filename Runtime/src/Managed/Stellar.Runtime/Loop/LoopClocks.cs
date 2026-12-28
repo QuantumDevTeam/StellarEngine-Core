@@ -1,5 +1,4 @@
 using Stellar.Kernel.Timing;
-using Stellar.Runtime.Timing;
 
 namespace Stellar.Runtime.Loop;
 
@@ -23,43 +22,24 @@ internal sealed class LoopClocks
     private readonly List<IClock> _unused = [];
 
     /// <summary>
-    /// The moment of the frame on the time source: <c>now</c> of <see cref="Begin"/>.
+    /// What time it is in the frame: <c>moments</c> of <see cref="Begin"/>.
     /// </summary>
-    private double _now;
+    private FrameMoments _moments = new();
 
     /// <summary>
-    /// What the steps of the clocks are multiplied by: below 1 when the frame took longer than <c>MaxDeltaTime</c>.
+    /// The longest step a time source may make in a frame; 0 for no limit.
     /// </summary>
-    private double _shrink;
-
-    /// <summary>
-    /// The most fixed steps a clock may ask for in one frame.
-    /// </summary>
-    private int _maxFixedSteps;
-
-    /// <summary>
-    /// Reads a clock at a moment of the time source. A clock of the engine is asked for exactly that moment, so all of
-    /// them agree; a clock of somebody else only knows its time now.
-    /// </summary>
-    /// <param name="clock">The clock.</param>
-    /// <param name="now">The moment, in seconds.</param>
-    /// <returns>The time of the clock, in seconds.</returns>
-    public static double Sample(IClock clock, double now)
-    {
-        return clock is Clock own ? own.TimeAt(now) : clock.Time;
-    }
+    private double _maxDelta;
 
     /// <summary>
     /// Starts reading the clocks of a frame.
     /// </summary>
-    /// <param name="now">The moment of the frame.</param>
-    /// <param name="shrink">The part of the real step that counts, when the frame took too long.</param>
-    /// <param name="maxFixedSteps">The most fixed steps of one frame.</param>
-    public void Begin(double now, double shrink, int maxFixedSteps)
+    /// <param name="moments">What time it is in the frame.</param>
+    /// <param name="maxDelta"><c>MaxDeltaTime</c> of the loop.</param>
+    public void Begin(FrameMoments moments, double maxDelta)
     {
-        _now = now;
-        _shrink = shrink;
-        _maxFixedSteps = maxFixedSteps;
+        _moments = moments;
+        _maxDelta = maxDelta;
 
         foreach (ClockFrame frame in _frames.Values)
         {
@@ -78,32 +58,20 @@ internal sealed class LoopClocks
             return frame;
         }
 
-        frame = new ClockFrame { Time = Sample(clock, _now) };
+        ITimeSource source = _moments.Read(clock, out double elapsed, out _);
+        frame = new ClockFrame { Source = source, Elapsed = elapsed };
         _frames[clock] = frame;
         return frame;
     }
 
     /// <summary>
-    /// Works out how many fixed steps fit into the frame, and keeps the rest of the time for the next one.
+    /// Finds the part of a step that counts: below 1 when the frame took longer than <c>MaxDeltaTime</c>.
     /// </summary>
-    /// <param name="frame">The clock in this frame, its step and delta already read.</param>
-    private void StepFixed(ClockFrame frame)
+    /// <param name="source">The time source of the step.</param>
+    private double Shrink(ITimeSource source)
     {
-        if (frame.FixedStep <= 0 || !frame.Running)
-        {
-            frame.FixedSteps = frame.Running ? 1 : 0;
-            return;
-        }
-
-        frame.Accumulator += frame.Delta;
-        frame.FixedSteps = (int)Math.Min(Math.Floor(frame.Accumulator / frame.FixedStep), _maxFixedSteps);
-        frame.Accumulator -= frame.FixedSteps * frame.FixedStep;
-
-        // Too far behind: drop what cannot be caught up, instead of slowing down every next frame
-        if (frame.FixedSteps == _maxFixedSteps && frame.Accumulator > frame.FixedStep)
-        {
-            frame.Accumulator = frame.FixedStep;
-        }
+        double step = _moments.StepOf(source);
+        return _maxDelta > 0 && step > _maxDelta ? _maxDelta / step : 1;
     }
 
     /// <summary>
@@ -120,12 +88,21 @@ internal sealed class LoopClocks
 
         frame.Used = true;
 
-        double time = Sample(clock, _now);
-        frame.Delta = Math.Max(0, time - frame.Time) * _shrink;
+        // The step is what the clock ran: a time or a source set meanwhile is not a step
+        ITimeSource source = _moments.Read(clock, out double elapsed, out double time);
+        double shrink = Shrink(source);
+        if (!ReferenceEquals(source, frame.Source))
+        {
+            // It ran by the one before for a part of the step
+            shrink = Math.Min(shrink, Shrink(frame.Source));
+        }
+
+        frame.Delta = Math.Max(0, elapsed - frame.Elapsed) * shrink;
+        frame.Elapsed = elapsed;
         frame.Time = time;
+        frame.Source = source;
         frame.Running = clock.IsRunning;
-        frame.FixedStep = clock.EffectiveFixedStep;
-        StepFixed(frame);
+        frame.FixedAlpha = 0;
     }
 
     /// <summary>
@@ -154,7 +131,7 @@ internal sealed class LoopClocks
     }
 
     /// <summary>
-    /// Forgets the clocks nobody followed in this frame, and their accumulated steps with them.
+    /// Forgets the clocks nobody followed in this frame.
     /// </summary>
     public void End()
     {
@@ -183,15 +160,15 @@ internal sealed class LoopClocks
     }
 
     /// <summary>
-    /// Finds the time of a clock in this frame.
+    /// Finds how long a clock has run by this frame.
     /// </summary>
     /// <param name="clock">The clock.</param>
-    /// <param name="time">Its time, in seconds; 0 when it is not found.</param>
+    /// <param name="elapsed">Its seconds; 0 when it is not found.</param>
     /// <returns><c>false</c> for a clock that was not followed when the frame began.</returns>
-    public bool TryGetTime(IClock clock, out double time)
+    public bool TryGetElapsed(IClock clock, out double elapsed)
     {
         bool found = _frames.TryGetValue(clock, out ClockFrame? frame);
-        time = found ? frame!.Time : 0;
+        elapsed = found ? frame!.Elapsed : 0;
         return found;
     }
 }

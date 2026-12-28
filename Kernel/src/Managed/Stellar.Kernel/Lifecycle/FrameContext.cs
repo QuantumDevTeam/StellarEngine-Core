@@ -14,6 +14,7 @@ namespace Stellar.Kernel.Lifecycle;
 /// <param name="time">The time of that clock at this frame.</param>
 /// <param name="deltaTime">The step of that clock.</param>
 /// <param name="unscaledDeltaTime">The real time since the previous frame.</param>
+/// <param name="fixedAlpha">How far that clock is between two fixed steps.</param>
 public readonly ref struct FrameContext(
     IMainLoop loop,
     FramePhase phase,
@@ -21,7 +22,8 @@ public readonly ref struct FrameContext(
     IClock clock,
     double time,
     double deltaTime,
-    double unscaledDeltaTime) : IFrameContext
+    double unscaledDeltaTime,
+    double fixedAlpha) : IFrameContext
 {
     /// <inheritdoc/>
     public IQuantumObject? Sender => Loop;
@@ -46,4 +48,7 @@ public readonly ref struct FrameContext(
 
     /// <inheritdoc/>
     public double UnscaledDeltaTime { get; } = unscaledDeltaTime;
+
+    /// <inheritdoc/>
+    public double FixedAlpha { get; } = fixedAlpha;
 }

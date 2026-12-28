@@ -37,8 +37,10 @@ public interface IJobSystem
     /// worker).
     /// </summary>
     /// <remarks>
-    /// The state carries what a failed job threw (<see cref="JobState.Exception"/>). A handler that throws does not stop
-    /// the system: the failure goes to the failure system the job system was given.
+    /// <para>The state carries what a failed job threw (<see cref="JobState.Exception"/>). A handler that throws does
+    /// not stop the system: the failure goes to the failure system the job system was given.</para>
+    /// <para>Whoever waits for a job waits for its handlers too, and for those of no other job. So a handler may wait
+    /// for another job, but never for the one it is told about, nor for one cancelled because of it.</para>
     /// </remarks>
     event Action<JobState>? Ended;
 }

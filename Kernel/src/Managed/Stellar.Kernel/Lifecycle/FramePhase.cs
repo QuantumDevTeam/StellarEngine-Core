@@ -9,8 +9,8 @@ public enum FramePhase
     PreUpdate,
 
     /// <summary>
-    /// The fixed steps: as many as the clock of each participant has run fixed steps since the previous frame
-    /// (<see cref="IFixedUpdatable"/>).
+    /// The fixed steps that are due, before the main update: none, one or several (<see cref="IFixedUpdatable"/>). They
+    /// follow their clocks, not the frames.
     /// </summary>
     FixedUpdate,
 

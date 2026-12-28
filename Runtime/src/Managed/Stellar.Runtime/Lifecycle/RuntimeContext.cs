@@ -1,9 +1,13 @@
+// ReSharper disable AutoPropertyCanBeMadeGetOnly.Global
+
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.FailureSystem;
+using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.LoggingSystem;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Services;
+using Stellar.Kernel.Timing;
 using Stellar.Runtime.Configuration;
 using Stellar.Runtime.Diagnostics;
 using Stellar.Runtime.Failures;
@@ -12,7 +16,6 @@ using Stellar.Runtime.Loop;
 using Stellar.Runtime.Modules;
 using Stellar.Runtime.Modules.Loading;
 using Stellar.Runtime.Threading;
-using Stellar.Runtime.Timing;
 
 namespace Stellar.Runtime.Lifecycle;
 
@@ -22,30 +25,9 @@ namespace Stellar.Runtime.Lifecycle;
 public sealed class RuntimeContext
     : IQuantumObject
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<LoadedModule> _started = [];
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RuntimeContext"/> class.
-    /// </summary>
-    /// <param name="launch">What is run.</param>
-    /// <param name="log">The log of the runtime.</param>
-    /// <param name="dispatcher">The dispatcher of the main thread.</param>
-    /// <param name="control">The control of the engine.</param>
-    public RuntimeContext(RuntimeLaunch launch, RuntimeLog log, MainThreadDispatcher dispatcher, EngineControl control)
-    {
-        Launch = launch;
-        Log = log;
-        Dispatcher = dispatcher;
-        Control = control;
-        Settings = RuntimeSettings.Create(null, launch.Arguments);
-        Time = new TimeSystem();
-        Catchers = new RuntimeCatchers(log,
-            () => Services?.Find<IFailureSystem>(),
-            () => Services?.Find<ILogger>() is not null);
-        Loops = new MainLoops(new MainLoopOptions { Name = "Main" }, Time, dispatcher, Catchers.MainLoop, control);
-        Engine = new EngineInstance(launch.ApplicationName, control, Time, Loops, dispatcher, () => Services);
-    }
+    private volatile int _timeSourceUsed;
 
     /// <summary>
     /// Gets what is run.
@@ -118,24 +100,19 @@ public sealed class RuntimeContext
     public IServiceCatalog? Services { get; set; }
 
     /// <summary>
-    /// Gets or sets the clocks of the engine.
+    /// Gets the loops of the engine, once the module that owns the services has given the clocks.
     /// </summary>
-    public TimeSystem Time { get; set; }
+    public MainLoops? Loops { get; private set; }
 
     /// <summary>
-    /// Gets or sets the loops of the engine.
-    /// </summary>
-    public MainLoops? Loops { get; set; }
-
-    /// <summary>
-    /// Gets the primary loop, once the engine starts.
+    /// Gets the primary loop, once there are loops.
     /// </summary>
     public MainLoop? MainLoop => Loops?.PrimaryLoop;
 
     /// <summary>
-    /// Gets or sets the engine: the runtime runs everything in its scope (<see cref="Kernel.Lifecycle.EngineScope"/>).
+    /// Gets the engine: the runtime runs everything in its scope (<see cref="Kernel.Lifecycle.EngineScope"/>).
     /// </summary>
-    public EngineInstance? Engine { get; set; }
+    public EngineInstance Engine { get; }
 
     /// <summary>
     /// Gets or sets the exit code an entry point asked for.
@@ -154,6 +131,83 @@ public sealed class RuntimeContext
                 return [.. _started];
             }
         }
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RuntimeContext"/> class.
+    /// </summary>
+    /// <param name="launch">What is run.</param>
+    /// <param name="log">The log of the runtime.</param>
+    /// <param name="dispatcher">The dispatcher of the main thread.</param>
+    /// <param name="control">The control of the engine.</param>
+    public RuntimeContext(
+        RuntimeLaunch launch, RuntimeLog log,
+        MainThreadDispatcher dispatcher, EngineControl control)
+    {
+        Launch = launch;
+        Log = log;
+        Dispatcher = dispatcher;
+        Control = control;
+        Settings = RuntimeSettings.Create(null, launch.Arguments);
+        Catchers = new RuntimeCatchers(log,
+            () => Services?.Find<IFailureSystem>(),
+            () => Services?.Find<ILogger>() is not null);
+        Engine = new EngineInstance(launch.ApplicationName, control, dispatcher, () => Services);
+    }
+
+    /// <summary>
+    /// Makes the loops on the clocks of the engine. They only run in the last stage, but the modules add to them, and
+    /// schedule on them, as they start.
+    /// </summary>
+    /// <param name="timing">The clocks, from the module that owns the services.</param>
+    public void MakeLoops(ITimingSystem timing)
+    {
+        timing.Engine.FixedStep = Settings.FixedTimeStep;
+
+        var primary = new MainLoopOptions
+        {
+            Name = "Main",
+            TargetFrameRate = Settings.TargetFrameRate,
+            MaxDeltaTime = Settings.MaxDeltaTime,
+            MaxFixedSteps = Settings.MaxFixedSteps
+        };
+        Loops = new MainLoops(primary, timing, Dispatcher, Catchers.MainLoop, Control)
+        {
+            PrimaryLoop =
+            {
+                MaxFrames = Settings.MaxFrames,
+                JobSystem = () => Services?.Find<IJobSystem>()
+            }
+        };
+        Engine.SetLoops(timing, Loops);
+    }
+
+    /// <summary>
+    /// Gives the system clock and the engine clock the time source of the settings, once: as soon as a module has added
+    /// it, so that the clocks the modules after it make have it too. Safe from any thread.
+    /// </summary>
+    /// <returns><c>false</c> when nobody has added it yet.</returns>
+    public bool UseTimeSource()
+    {
+        if (_timeSourceUsed != 0)
+        {
+            return true;
+        }
+
+        ITimingSystem timing = Engine.Timing;
+        if (!timing.Sources.TryGet(Settings.TimeSource, out ITimeSource? source))
+        {
+            return false;
+        }
+
+        // To set a source is to take its time, so the one they have already is not set again
+        if (Interlocked.Exchange(ref _timeSourceUsed, 1) == 0 && !ReferenceEquals(source, timing.System.Source))
+        {
+            timing.System.Source = source;
+            timing.Engine.Source = source;
+        }
+
+        return true;
     }
 
     /// <summary>
