@@ -112,9 +112,9 @@ Each engine has one registry per type, made the first time it is asked for: `Cor
 What is found by a key of its own (services by their contract, content types by extension, drivers by scheme) is a
 catalog, `ICatalog<TKey, TValue>`, not a registry. The services of an engine are its `IServiceCatalog`.
 
-The runtime publishes its part in two steps. Before Stellar.Core starts: `IEngineInstance`, `IEngineControl` and
-`IMainThreadDispatcher`. Right after it, once it has given the clocks (`ITimingSystem`): `IMainLoops` and `IMainLoop`
-(the primary loop), made on those clocks. So `IEngineInstance.Timing` and `Loops` throw in the entry point of Stellar.Core
+The runtime publishes its part in two steps. Before Stellar.Core starts: `IEngineInstance`, `IEngineControl`,
+`IMainThreadDispatcher` and `IMaintainer`. Right after it, once it has given the clocks (`ITimingSystem`): `IPhases`,
+made on those clocks. So `Timing`, `MainPhases` and `Timers` of `IEngineInstance` throw in the entry point of Stellar.Core
 itself, and are there for every module after it.
 
 ## Time
@@ -125,12 +125,12 @@ Every engine has a timing system (`ITimingSystem`, `IEngineInstance.Timing`): a 
 |---|---|
 | Kernel | the contracts |
 | Stellar.Core | the clocks, and nothing on top of them |
-| Runtime | the loops, and the timers they run on the clocks |
+| Runtime | the maintainer, the phases, and the timers they run on the clocks |
 | The Stellar.TimingSystem module | what a game does with a clock: `ITimingSystem.Effects`, `null` without the module |
 
 ```
 System        never scaled, never paused
-└── Engine    the time of the engine, the clock of the primary loop
+└── Engine    the time of the engine, the clock of its phases
     ├── Simulation   made by a game: paused while the menu is open
     │   └── Physics  slowed down for a slow-motion effect
     └── Interface    keeps running when the simulation is paused
@@ -139,7 +139,7 @@ System        never scaled, never paused
 A clock runs at `Scale` times the rate of its parent; a paused clock stops, and every clock below it with it. Its
 time can be read at any moment from any thread, and pausing or scaling never makes it jump or go back, whichever thread
 does it. Only [setting it](#setting-the-time) or its [source](#time-sources) does. Pausing a clock pauses what follows
-it, not the loop: the participants on other clocks go on. `IClock.Changed` tells that the rate has changed or the time was set, here or above.
+it, nothing else: the participants on other clocks go on. `IClock.Changed` tells that the rate has changed or the time was set, here or above.
 
 A removed clock (`ITimingSystem.Remove`, then `IClock.IsRemoved`) stops for good at the time it reached, and so
 do the clocks below it: their participants and timers are not called any more, and no clock can be made under them.
@@ -188,67 +188,86 @@ and says which there are.
 
 ### The pace of the frames
 
-`IMainLoop.TargetFrameRate` counts in seconds of the machine, whatever the clocks go by. To slow the loop itself down, not
-only the time the game sees, lower it, or give the loop a clock to count on:
+`FrameLoopMeta.TargetFrameRate` counts in seconds of the machine, whatever the clocks go by. To slow the loop itself down,
+not only the time the game sees, lower it, or give the loop a clock to count on:
 
 ```csharp
-loop.TargetFrameRate = 60;
-loop.PaceClock = pace;     // pace.Scale = 0.5: 30 frames a second
+loop.Meta.TargetFrameRate = 60;
+loop.Meta.PaceClock = pace;     // pace.Scale = 0.5: 30 frames a second
 ```
 
 While that clock stands no frame comes; the work posted to the loop still runs. So do not give it a clock that moves with
 the frames, and resume a paused one from outside them. `null` is the machine again.
 
-## The loops
+## The main loop
 
-Everything that runs per frame runs in a loop (`IMainLoop`), the engine included: the entry points of engine modules
-are participants like the game, ordered before it. A participant is added with a clock (the clock of the loop by
-default) and an order:
+The engine has no loop of its own: the application makes it, and the [maintainer](#the-maintainer) runs it. The template of
+a game has one:
 
 ```csharp
-var simulation = context.Engine!.Timing.CreateClock("Simulation");
-loop.Add(world, simulation);           // stops when the simulation is paused
-loop.Add(hud);                         // the clock of the loop
-loop.Add(physics, simulation, -100);   // lower runs first
-loop.Schedule(2.5, Spawn, simulation); // in 2.5 seconds of simulation time
+public sealed class MainLoop(IPhases phases)
+    : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("Main", LoopPlacement.MainThread))
+{
+    protected override ValueTask Frame(ILoopContext context)
+    {
+        phases.Begin(context.StopToken);
+        phases.Run(FramePhase.FixedUpdate);
+        phases.Run(FramePhase.Update);
+        phases.Run(FramePhase.Render);
+        phases.End();
+        return default;
+    }
+}
 ```
 
-Every frame of a loop:
+```csharp
+var loop = new MainLoop(engine.MainPhases);
+loop.Meta.Read(RuntimeConfiguration);   // TargetFrameRate and MaxFrames of the settings
+engine.Maintainer.Main = loop;          // the engine stops when it ends
+engine.Maintainer.Start(loop);
+```
 
-1. the work posted to its thread,
-2. the participants added or removed since the previous frame,
-3. the clocks, read once: every participant gets the step of its own clock,
-4. the timers that are due. A repeating timer that missed runs makes one for all of them and stays on its grid: with a
-   period of 1 it runs at 1, at 3.5 after a long frame, then at 4,
-5. `PreUpdate`, the [fixed steps](#fixed-steps) that are due, `Update`, `PostUpdate`,
-   `PreRender`, `Render`, `PostRender`, for the participants of each, skipping those whose clock is paused. A
-   participant is not called for a phase it has only the empty default of (`PreUpdate`, `PostUpdate`, `PreRender`,
-   `PostRender`),
-6. the loops attached to this one,
-7. the wait for the next frame, if the frame rate is limited. Posted work runs meanwhile.
+A loop started while the engine starts waits until every module and the application are up. An engine without a loop goes
+on until it is asked to stop: the posted work, `IEngineInstance.Timers` and the maintained work run. If it has participants
+of the phases and no loop, it warns that nobody calls them.
 
-A phase gets a `FrameContext` (`in`): the phase, the frame, the clock of the participant, its time and its step (`DeltaTime`),
-the real step (`UnscaledDeltaTime`), and how far it is to the next fixed step (`FixedAlpha`). An entry point that is `IUpdatable`, `IFixedUpdatable` or `IRenderable` joins
-the primary loop when it starts and leaves it when it stops. Adding, removing, scheduling and pausing are safe from any
-thread. `Pause()` skips the phases and keeps the frames, and posted work still runs.
+## The phases
 
-There may be many loops (`IMainLoops`). The primary one runs on the main thread until the engine stops. Others are
-created by modules:
+Phases (`IPhases`) call everything that takes part in them. Each loop has its own; `IEngineInstance.MainPhases` are those
+of the main loop, and the entry points of the engine modules are participants there like the game, ordered before it. Phases have no pace and no thread: whoever owns
+them says when a run begins and which phases it has. They know nothing of the maintainer, nor it of them.
 
-| `MainLoopThreading` | Runs |
-|---|---|
-| `Attached` | inside the frames of its host (the primary loop by default), after its phases |
-| `Dedicated` | on a thread of its own, at its own rate, started and joined with the engine |
+A participant is added with a clock (the engine clock by default) and an order:
 
-Each loop has its own clock (a new one below the engine clock, unless it is given one), so it can be paused or slowed
-apart from the others.
+```csharp
+var simulation = engine.Timing.CreateClock("Simulation");
+phases.Add(world, simulation);           // stops when the simulation is paused
+phases.Add(hud);                         // the engine clock
+phases.Add(physics, simulation, -100);   // lower runs first
+phases.Schedule(2.5, Spawn, simulation); // in 2.5 seconds of simulation time
+```
+
+- **`Begin`** takes the participants added or removed meanwhile, reads the clocks once, so that every participant gets the
+  step of its own clock, and runs the timers that are due. A repeating timer that missed runs makes one for all of them
+  and stays on its grid: with a period of 1 it runs at 1, at 3.5 after a long frame, then at 4.
+- **`Run`** calls the participants of one phase, skipping those whose clock is paused. The usual order is `PreUpdate`,
+  `FixedUpdate` (the [fixed steps](#fixed-steps) that are due), `Update`, `PostUpdate`, `PreRender`, `Render`, `PostRender`;
+  any of them may be left out. A participant is not called for a phase it has only the empty default of (`PreUpdate`,
+  `PostUpdate`, `PreRender`, `PostRender`).
+- **`End`** raises `Ended`, for what comes after everyone.
+
+A phase gets a `FrameContext` (`in`): the phase, the number of the run (`FrameIndex`), the clock of the participant, its time
+and its step (`DeltaTime`), the real step (`UnscaledDeltaTime`), and how far it is to the next fixed step (`FixedAlpha`). An
+entry point that is `IUpdatable`, `IFixedUpdatable` or `IRenderable` joins `MainPhases` when it starts and leaves
+them when it stops. Adding, removing, scheduling and pausing are safe from any thread. `IsPaused` skips the phases; the runs
+and the timers go on.
+
+Any other loop makes phases of its own, with its own participants and timers: `engine.CreatePhases("Preview", clock)`. Only
+`MainPhases` keep the deadlines of jobs.
 
 ## The maintainer
 
-> Being built: the types are here and tested, but the engine still runs on `IMainLoop`. Nothing gives a module the
-> maintainer yet.
-
-The maintainer (`IMaintainer`) leads the engine on its main thread. It starts and stops the loops, runs what is posted to
+The maintainer (`IMaintainer`, `IEngineInstance.Maintainer`) leads the engine on its main thread. It starts and stops the loops, runs what is posted to
 the main thread, and calls the work it maintains.
 
 A loop (`ILoop`) is any work that goes on until it is asked to stop: frames are one kind of it. The base class is
@@ -306,7 +325,7 @@ public sealed class Preview() : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("Prev
 | `MaxFrames` | the loop ends after so many; 0 for no limit |
 | `FrameIndex` | the current frame, from 0 on every run |
 
-It has no phases, participants or steps of clocks yet: those are still in `IMainLoop`. On Windows a loop with a rate sleeps
+On Windows a loop with a rate sleeps
 no finer than its system does: at 60 frames per second a frame takes 15 or 31 ms, 16.7 on average. Only a loop of the main
 thread under `MaintainerIdle.Both` or `Spin` is exact, and it occupies a core.
 
@@ -314,16 +333,16 @@ Work without a loop of its own implements `IMaintained` and is added with `IMain
 thread when it is added, and after that only when `IMaintainer.Wake` asks for it, now or in some time. The next call does not
 come before the previous one has ended, so the work may `await` a file.
 
-`MaintainedTimers` is such work: timers on any clock, run on the main thread.
+The timers of the engine (`IEngineInstance.Timers`) are such work: timers on any clock, run on the main thread whether there
+is a loop or not.
 
 ```csharp
-var timers = new MaintainedTimers(maintainer, catcher, control, timing.System.Source);
-maintainer.Add(timers);
-timers.Schedule(timing.Engine, delay: 2, Save, period: 60);
+engine.Timers.Schedule(2, Save, period: 60);          // on the main thread, on time
+engine.MainPhases.Schedule(2, Spawn, simulation);         // at the beginning of a frame, where the game is
 ```
 
-It sleeps until the first timer is due, and a clock that is paused or changes its rate tells it. That works for clocks that
-go by the source given last, the machine; the clocks of other sources are looked at every 10 ms.
+They sleep until the first one is due, and a clock that is paused or changes its rate tells them. That works for clocks that
+go by the machine; the clocks of other sources are looked at every 10 ms. Both are `ITimers`.
 
 The maintainer has no rate. While there is nothing to do it is idle, as `IMaintainer.Idle` says:
 
@@ -367,14 +386,14 @@ public void Render(in FrameContext context)
 ```
 
 A step gets a `FixedContext`: its number (`Step`, from 1), its moment (`Time`: the number times the step), its length
-(`DeltaTime`), the clock and the loop. It says nothing about the frame, so what is worked out from it comes out the same
+(`DeltaTime`), the clock and the phases. It says nothing about the frame, so what is worked out from it comes out the same
 at any frame rate.
 
 - **Order.** Everyone on a clock makes a step before anyone makes the next one. The steps of different clocks go in the
   order of their moments; at the same moment, the clock whose participant is called first goes first.
 - **Jobs.** Each step waits for the jobs due before it (`JobDeadline.FixedUpdate`, `NextPhase`). A frame without steps
   does not wait for them.
-- **Pause.** A clock paused inside a step does not make the next one. A paused loop makes no steps and saves none for
+- **Pause.** A clock paused inside a step does not make the next one. Paused phases make no steps and save none for
   later.
 - **Too slow.** A clock makes at most `MaxFixedSteps` steps in a frame. The time beyond is dropped: the steps fall behind
   the clock, their numbers go on without a gap. The counter `Loop.FixedDropped` of the profiler shows how much, in
@@ -420,11 +439,11 @@ The runtime catches with the same catchers (`RuntimeCatchers`), one per level, f
 | `Runtime` | The configuration, the loading of assemblies | Fatal: exit code 2 |
 | `Initialization` | The start of a module or of the application | Fatal: what is up is taken down |
 | `Engine` | The run around the main loop, the stops | Fatal |
-| `MainLoop` | One call of one participant in one phase | Reported: the failure system decides |
+| `MainLoop` | One call of one participant in one phase, a timer, the work of the maintainer | Reported: the failure system decides |
 
 The runtime catchers keep the last 16 failures (`Catcher.Keeps`): a failure that repeats on every frame costs no memory.
 
-Before Stellar.Core is up, a failure is written to the log of the runtime, and in the main loop the loop goes on. Once it
+Before Stellar.Core is up, a failure is written to the log of the runtime. Once it
 is, what the runtime catches goes to the failure system like any other failure; what the engine does not log is still
 written to the log of the runtime.
 
@@ -443,11 +462,11 @@ profiler implements:
   each thread in a native list, and native code writes the same events into the same lists, on the same clock
   (`Stopwatch.GetTimestamp`).
 
-While nothing is recorded, a marker costs one check and the loop reads the session once a frame. What the runtime marks:
+While nothing is recorded, a marker costs one check and the phases read the session once a run. What the runtime marks:
 
 | Detail | Marks |
 |---|---|
-| `Frames` | each frame of each loop (a `Frame` event with its index, and a span), its phases, timers and posted work, the stages; counters a frame: bytes allocated by the loop thread, collections of generation 0 |
+| `Frames` | each run of the phases (a `Frame` event with its index, and a span), its phases and timers, the stages; counters a run: bytes allocated by the thread, collections of generation 0 |
 | `Participants` | also every call of every participant, under the name of its type: about 17 ns an event, so for a while, not always |
 
 ## Threads
@@ -457,7 +476,7 @@ on it, the frames run on it, and `await` there comes back to it (`MainThreadSync
 `IMainThreadDispatcher.Post` and `InvokeAsync` bring work from other threads. `IEngineControl.RequestStop` works from
 any thread, and the first request wins. Ctrl+C stops the engine properly, and a second Ctrl+C kills the process.
 
-Dedicated loops run on threads of their own, each with its own dispatcher. With `ModuleInitializationParallelism` above 1, the modules of a level above the core
+Loops placed on `LoopPlacement.Thread` run on threads of their own, each with its own dispatcher. With `ModuleInitializationParallelism` above 1, the modules of a level above the core
 start side by side on worker threads, each once the ones it depends on and the ones it names in
 [`After`](../Formats/ModuleDescriptor.md#dependencies-and-after) are ready. The levels still go one after another.
 
@@ -465,9 +484,9 @@ Once a module has published an `IJobSystem`, the next levels start as its jobs (
 turns it on, and how many run at once is up to the threads of the job system. A module that fails cancels the ones that
 start after it.
 
-Before each phase of a frame, and before each fixed step, the primary loop waits for the jobs that must end by then
-(`IJob.Deadline`), if there is a job system (`IJobScheduler.WaitForDeadline`), and helps with them. It asks ten times a second whether the engine stops,
-so a job that does not end holds the frame, not the engine. The time is the marker `Loop.Jobs` of the profiler.
+Before each phase, and before each fixed step, `MainPhases` wait for the jobs that must end by then
+(`IJob.Deadline`), if there is a job system (`IJobScheduler.WaitForDeadline`), and help with them. They ask ten times a
+second whether the engine stops, so a job that does not end holds the frame, not the engine. The time is the marker `Loop.Jobs` of the profiler.
 
 ## Settings
 
@@ -476,10 +495,10 @@ wins:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `MainLoop` | `true` | `false`: the engine stops as soon as the application has started |
-| `TargetFrameRate` | `0` | Frames per second, 0 for as fast as possible |
+| `MainLoop` | `true` | `false`: the engine stops as soon as the application has started, and no loop runs |
+| `TargetFrameRate` | `0` | Frames per second, 0 for as fast as possible. For the loop that takes it (`FrameLoopMeta.Read`) |
 | `MaxDeltaTime` | `0.25` | The longest time step a frame reports, in seconds |
-| `MaxFrames` | `0` | Stop after this many frames, 0 for never |
+| `MaxFrames` | `0` | The loop ends after this many frames, 0 for never. Taken as `TargetFrameRate` is |
 | `TimeSource` | `System` | The [time source](#time-sources) of the system clock and the engine clock |
 | `FixedTimeStep` | `0.016666` | The fixed step of the engine clock, in seconds. 0: it makes none |
 | `MaxFixedSteps` | `8` | The most fixed steps a clock makes in one frame; the time beyond is dropped |
@@ -489,7 +508,7 @@ wins:
 
 The engine does not start with a value that cannot be read, and says which one it is.
 
-These are the values to start with. While the engine runs: `IMainLoop.TargetFrameRate`, `MaxDeltaTime` and
+These are the values to start with. While the engine runs: `FrameLoopMeta.TargetFrameRate`, `IPhases.MaxDeltaTime` and
 `MaxFixedSteps`, `IClock.FixedStep`, `IClock.Source`.
 
 Modules find all of them in `RuntimeConfiguration.Settings`, the command line included, by names in any case.
