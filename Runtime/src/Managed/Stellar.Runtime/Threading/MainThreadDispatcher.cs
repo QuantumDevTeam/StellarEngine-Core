@@ -33,13 +33,11 @@ public sealed class MainThreadDispatcher
     /// </summary>
     public bool HasWork => !_queue.IsEmpty;
 
-    /// <inheritdoc/>
-    public void Post(Action action)
+    /// <summary>
+    /// Ends the wait of the thread (<see cref="WaitForWork"/>), or the next one if it does not wait now.
+    /// </summary>
+    public void Wake()
     {
-        ArgumentNullException.ThrowIfNull(action);
-
-        _queue.Enqueue(action);
-
         try
         {
             _signal.Set();
@@ -48,6 +46,15 @@ public sealed class MainThreadDispatcher
         {
             // The engine is gone: nobody will run the work, and a late poster must not crash the process
         }
+    }
+
+    /// <inheritdoc/>
+    public void Post(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        _queue.Enqueue(action);
+        Wake();
     }
 
     /// <inheritdoc/>
@@ -116,10 +123,29 @@ public sealed class MainThreadDispatcher
     }
 
     /// <summary>
-    /// Waits until work is posted.
+    /// Runs the work that is waiting, through a function that catches what it throws. Work posted meanwhile waits for
+    /// the next call.
+    /// </summary>
+    /// <param name="run">Runs one work.</param>
+    /// <exception cref="InvalidOperationException">Thrown if called from another thread.</exception>
+    public void Drain(Action<Action> run)
+    {
+        if (!IsMainThread)
+        {
+            throw new InvalidOperationException("The work of a thread runs on that thread only");
+        }
+
+        for (int count = _queue.Count; count > 0 && _queue.TryDequeue(out Action? action); count--)
+        {
+            run(action);
+        }
+    }
+
+    /// <summary>
+    /// Waits until work is posted, or <see cref="Wake"/> is called.
     /// </summary>
     /// <param name="timeout">The longest wait.</param>
-    /// <returns><c>true</c> if work was posted.</returns>
+    /// <returns><c>true</c> if the wait ended before that.</returns>
     public bool WaitForWork(TimeSpan timeout)
     {
         return HasWork || _signal.WaitOne(timeout);
