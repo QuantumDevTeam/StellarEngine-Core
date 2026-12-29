@@ -6,7 +6,7 @@ What changed for the code that uses the core, from 0.12. Not released yet: the l
 
 | Component | 0.12 | 0.13 | Why |
 |---|---|---|---|
-| Kernel | 0.11.0 | 0.12.0 | Breaking: `IFixedUpdatable.FixedUpdate` gets a `FixedContext`; `IFrameContext` gained `FixedAlpha` (see [Fixed steps](#fixed-steps)); `ITimeSystem` is `ITimingSystem`, `IClock` and `ITimingSystem` gained members (see [Clocks and timers](#clocks-and-timers)); `IMainLoop` and `IMainLoops` are gone, for `IMaintainer`, `IPhases` and `ITimers` (see [The main loop](#the-main-loop)). Also the deadlines of jobs (`IJob.Deadline`) |
+| Kernel | 0.11.0 | 0.12.0 | Breaking: `IFixedUpdatable.FixedUpdate` gets a `FixedContext`; `IStageContext` gained `FixedAlpha` (see [Fixed steps](#fixed-steps)); `ITimeSystem` is `ITimingSystem`, `IClock` and `ITimingSystem` gained members (see [Clocks and timers](#clocks-and-timers)); `IMainLoop` and `IMainLoops` are gone, for `IMaintainer`, `IPipeline` and `ITimers` (see [The main loop](#the-main-loop)). Also the deadlines of jobs (`IJob.Deadline`) |
 | Core | 0.10.1 | 0.10.2 | Compatible: gives the clocks of the engine (`Stellar.Core.Timing`), which were in the runtime |
 | Runtime | 0.11.0 | 0.12.0 | Breaking: the fixed steps follow their clocks, not the frames; `FixedTimeStep` 0 turns them off; the clocks are no longer here; the engine has no loop of its own, the application starts one; a setting that cannot be read stops the start. Also modules start as jobs once there is a job system, and the loop keeps the deadlines of jobs |
 | Stellar.Sdk | 0.4.3 | 0.4.4 | A game names its modules in its `.stellar.project` |
@@ -29,7 +29,7 @@ The engine no longer brings a loop: the application has its own, and the maintai
 warns, and never updates. Copy `MainLoop.cs` of the template of a game, and start it in the entry point:
 
 ```csharp
-var loop = new MainLoop(engine.MainPhases);
+var loop = new MainLoop(engine.MainPipeline);
 loop.Meta.Read(RuntimeConfiguration);
 engine.Maintainer.Main = loop;
 engine.Maintainer.Start(loop);
@@ -37,20 +37,22 @@ engine.Maintainer.Start(loop);
 
 | 0.12 | 0.13 |
 |---|---|
-| `IEngineInstance.Loops`, the service `IMainLoop` | `IEngineInstance.MainPhases`, the service `IPhases`; the loops are in `IEngineInstance.Maintainer` |
-| `loop.Add`, `Remove`, `Schedule`, `MaxDeltaTime` | the same in `IPhases` |
-| `loop.Pause()`, `Resume()` | `phases.IsPaused` |
-| `loop.FrameIndex` | `phases.Index`, or `FrameLoopMeta.FrameIndex` of the loop |
+| `IEngineInstance.Loops`, the service `IMainLoop` | `IEngineInstance.MainPipeline`, the service `IPipeline`; the loops are in `IEngineInstance.Maintainer` |
+| `loop.Add`, `Remove`, `Schedule`, `MaxDeltaTime` | the same in `IPipeline` |
+| `loop.Pause()`, `Resume()` | `pipeline.IsPaused` |
+| `loop.FrameIndex` | `pipeline.Index`, or `FrameLoopMeta.FrameIndex` of the loop |
 | `loop.TargetFrameRate`, `MaxFrames` | `FrameLoopMeta` of the loop |
 | `loop.Dispatcher` | `IEngineInstance.Dispatcher` for the main thread, `ILoopContext` for a loop |
-| `MainLoopThreading.Dedicated` | a loop with `LoopPlacement.Thread` and phases of `IEngineInstance.CreatePhases` |
-| `MainLoopThreading.Attached` | the loop calls both phases, one after the other |
-| `FrameContext.Loop`, `FixedContext.Loop` | `Phases` |
-| an `IRenderable` added last, for the end of a frame | `IPhases.Ended` |
+| `MainLoopThreading.Dedicated` | a loop with `LoopPlacement.Thread` and a pipeline of `IEngineInstance.CreatePipeline` |
+| `MainLoopThreading.Attached` | the loop runs both pipelines, one after the other |
+| `FrameContext`, `IFrameContext` | `StageContext`, `IStageContext`; `FrameIndex` of it is `RunIndex` |
+| `FramePhase`; `Phase` of the context and of `Failure` | `PipelineStage`; `Stage` |
+| `FrameContext.Loop`, `FixedContext.Loop` | `Pipeline` |
+| an `IRenderable` added last, for the end of a frame | `IPipeline.Ended` |
 | `Stellar.Runtime.Loop.LoopTimer` | `Stellar.Runtime.Timing.ClockTimer` |
 
 `IEngineInstance.Timers` is new: timers on the main thread that need no loop. How it all works:
-[The main loop](Architecture/Runtime.md#the-main-loop), [The phases](Architecture/Runtime.md#the-phases),
+[The main loop](Architecture/Runtime.md#the-main-loop), [The pipeline](Architecture/Runtime.md#the-pipeline),
 [The maintainer](Architecture/Runtime.md#the-maintainer).
 
 ## Fixed steps
@@ -100,7 +102,7 @@ New in the contracts:
 - `IClock.Source`: every clock has its own, to change at any moment. `ITimeSystem.Source` is gone: ask a clock. The
   sources by name are in `ITimingSystem.Sources`, the setting `TimeSource` picks one: see
   [Time sources](Architecture/Runtime.md#time-sources).
-- `FrameLoopMeta.TargetFrameRate`, `IPhases.MaxDeltaTime`, `MaxFixedSteps`: to change while the loop runs.
+- `FrameLoopMeta.TargetFrameRate`, `IPipeline.MaxDeltaTime`, `MaxFixedSteps`: to change while the loop runs.
 - `FrameLoopMeta.PaceClock`: the clock the frame rate is counted on, see
   [The pace of the frames](Architecture/Runtime.md#the-pace-of-the-frames).
 - `IClock.Changed`: raised after the rate of the clock changed, after its time was set, and after it was removed.
@@ -109,11 +111,11 @@ New in the contracts:
   sets them.
 - A clock is a quant: `ClockMeta` is what it remembers.
 
-`IEngineInstance.Timing`, `MainPhases` and `Timers` throw an `InvalidOperationException` until Stellar.Core has started. An engine
+`IEngineInstance.Timing`, `MainPipeline` and `Timers` throw an `InvalidOperationException` until Stellar.Core has started. An engine
 without Stellar.Core has no clocks: its own module that owns the services has to publish an `ITimingSystem`, or it
 stops with an error.
 
-The phases ask the sources for the moment themselves. The frame rate is kept by the machine, no
+The pipeline asks the sources for the moment themselves. The frame rate is kept by the machine, no
 longer by the time source. A setting of the runtime that cannot be read
 (`"FixedTimeStep": "0,02"`) was taken for its default; now the engine does not start and names it.
 
