@@ -246,11 +246,11 @@ public class CatcherTests
         using var catcher = new Catcher(FailureKind.Engine, FailureLevel.CriticalError);
 
         Failure? failure = catcher.Guard(() => throw new InvalidOperationException("boom"), "the frame",
-            phase: FramePhase.Update);
+            stage: PipelineStage.Update);
 
         failure.Should().NotBeNull();
         failure!.Message.Should().Be("the frame: boom");
-        failure.Phase.Should().Be(FramePhase.Update);
+        failure.Stage.Should().Be(PipelineStage.Update);
         failure.Reaction!.Value.Should().HaveFlag(FailureReaction.StopEngine);
         catcher.Guard(() => { }).Should().BeNull();
     }

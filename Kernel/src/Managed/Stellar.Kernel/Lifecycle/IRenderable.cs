@@ -3,7 +3,7 @@ using Stellar.Kernel.Quantization;
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// A quant that takes part in the render phases.
+/// A quant that takes part in the render stages.
 /// </summary>
 public interface IRenderable
     : IQuant
@@ -11,22 +11,22 @@ public interface IRenderable
     /// <summary>
     /// Called before <see cref="Render"/>. Does nothing by default.
     /// </summary>
-    /// <param name="context">The frame context.</param>
-    void PreRender(in FrameContext context)
+    /// <param name="context">The context of the stage.</param>
+    void PreRender(in StageContext context)
     {
     }
 
     /// <summary>
     /// The main render of the quant.
     /// </summary>
-    /// <param name="context">The frame context.</param>
-    void Render(in FrameContext context);
+    /// <param name="context">The context of the stage.</param>
+    void Render(in StageContext context);
 
     /// <summary>
     /// Called after <see cref="Render"/>. Does nothing by default.
     /// </summary>
-    /// <param name="context">The frame context.</param>
-    void PostRender(in FrameContext context)
+    /// <param name="context">The context of the stage.</param>
+    void PostRender(in StageContext context)
     {
     }
 }

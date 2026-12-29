@@ -22,7 +22,7 @@ public enum CatchLevel
     Engine,
 
     /// <summary>
-    /// One call the loops, the phases or the maintainer make. Reported; the failure system decides whether the engine stops.
+    /// One call the loops, the pipeline or the maintainer make. Reported; the failure system decides whether the engine stops.
     /// </summary>
     MainLoop
 }

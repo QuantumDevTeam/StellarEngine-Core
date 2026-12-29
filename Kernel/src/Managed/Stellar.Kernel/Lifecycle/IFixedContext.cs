@@ -38,5 +38,5 @@ public interface IFixedContext
     /// <summary>
     /// Gets who makes the step.
     /// </summary>
-    IPhases Phases { get; }
+    IPipeline Pipeline { get; }
 }

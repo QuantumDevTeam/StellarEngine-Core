@@ -14,19 +14,19 @@ namespace Stellar.Runtime.Tests;
 /// <summary>
 /// Timers as work of the maintainer. Most tests call it by hand, on a time they set.
 /// </summary>
-public sealed class MaintainedTimersTests : IDisposable
+public sealed class MaintainerTimersTests : IDisposable
 {
     private readonly EngineControl _control = new();
     private readonly ManualTimeSource _source = new();
     private readonly RecordingMaintainer _maintainer = new();
     private readonly TimingSystem _timing;
-    private readonly MaintainedTimers _timers;
+    private readonly MaintainerTimers _timers;
     private FailureReaction? _reaction;
 
-    public MaintainedTimersTests()
+    public MaintainerTimersTests()
     {
         _timing = new TimingSystem(_source, 0);
-        _timers = new MaintainedTimers(_maintainer, _timing.Engine, NewCatcher(), _control, _source);
+        _timers = new MaintainerTimers(_maintainer, _timing.Engine, NewCatcher(), _control, _source);
     }
 
     private Catcher NewCatcher()
@@ -168,7 +168,7 @@ public sealed class MaintainedTimersTests : IDisposable
         using var control = new EngineControl();
         var timing = new TimingSystem();
         var maintainer = new LoopMaintainer(dispatcher, NewCatcher(), control);
-        var timers = new MaintainedTimers(maintainer, timing.Engine, NewCatcher(), control,
+        var timers = new MaintainerTimers(maintainer, timing.Engine, NewCatcher(), control,
             timing.System.Source);
         maintainer.Add(timers);
         var main = new Thread(() =>

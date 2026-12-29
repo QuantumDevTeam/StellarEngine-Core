@@ -15,7 +15,7 @@ namespace Stellar.Runtime.Loops;
 /// <remarks>
 /// A clock tells when its rate changes (<see cref="IClock.Changed"/>): a paused one costs nothing.
 /// </remarks>
-public sealed class MaintainedTimers
+public sealed class MaintainerTimers
     : IMaintained, ITimers
 {
     // How often a clock is looked at whose source nobody can foresee: frames, a server
@@ -43,7 +43,7 @@ public sealed class MaintainedTimers
     public IClock Clock { get; }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="MaintainedTimers"/> class.
+    /// Initializes a new instance of the <see cref="MaintainerTimers"/> class.
     /// </summary>
     /// <param name="maintainer">Who calls it.</param>
     /// <param name="clock">The clock of the timers scheduled without one.</param>
@@ -51,7 +51,7 @@ public sealed class MaintainedTimers
     /// <param name="control">The control of the engine.</param>
     /// <param name="machine">The time source that goes with the machine: a timer on it sleeps until it is due. A clock
     /// of any other source is looked at every 10 ms; without this one, every clock is.</param>
-    public MaintainedTimers(
+    public MaintainerTimers(
         IMaintainer maintainer, IClock clock, Catcher catcher, EngineControl control, ITimeSource? machine = null)
     {
         ArgumentNullException.ThrowIfNull(maintainer);

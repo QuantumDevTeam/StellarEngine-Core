@@ -60,8 +60,8 @@ public sealed class RuntimeHostTests : IDisposable
             .Should()
             .StartWith(
             [
-                "host:run control=True phases=False",
-                "app:run context=Stellar.Module:Stellar.Runtime.Tests.Application host=Default phases=True main=True engine=Stellar.Runtime.Tests.Application clock=Engine",
+                "host:run control=True pipeline=False",
+                "app:run context=Stellar.Module:Stellar.Runtime.Tests.Application host=Default pipeline=True main=True engine=Stellar.Runtime.Tests.Application clock=Engine",
                 "app:update 0",
                 "app:render 0",
                 "app:update 1",
@@ -116,25 +116,28 @@ public sealed class RuntimeHostTests : IDisposable
     }
 
     [Fact]
-    public void TheEngine_HasNoClocksAndNoPhases_BeforeTheFirstModuleStarts()
+    public void TheEngine_HasNoClocksAndNoPipeline_BeforeTheFirstModuleStarts()
     {
         using var host = new RuntimeHost(new RuntimeLaunch(Application, baseDirectory: Fixtures),
             log: new RuntimeLog(fallback: _output));
 
-        host.Context.MainPhases.Should().BeNull();
+        host.Context.MainPipeline.Should().BeNull();
+
+        // ReSharper disable once AccessToDisposedClosure
         ((Action)(() => _ = host.Context.Engine.Timing))
             .Should()
             .Throw<InvalidOperationException>()
             .WithMessage("*Stellar.Core*");
-        ((Action)(() => _ = host.Context.Engine.MainPhases)).Should().Throw<InvalidOperationException>();
+        // ReSharper disable once AccessToDisposedClosure
+        ((Action)(() => _ = host.Context.Engine.MainPipeline)).Should().Throw<InvalidOperationException>();
     }
 
     [Fact]
-    public void Run_WithoutALoop_GoesOnUntilAskedToStop_AndSaysThatNobodyCallsThePhases()
+    public void Run_WithoutALoop_GoesOnUntilAskedToStop_AndSaysThatNobodyRunsThePipeline()
     {
         Run("no-loop").Should().Be(RuntimeExitCodes.Success, _output.ToString());
 
-        _events.Should().Contain(e => e.StartsWith("report:Warning:There is a participant of the phases"));
+        _events.Should().Contain(e => e.StartsWith("report:Warning:There is a participant of the pipeline"));
         _events.Should().NotContain(e => e.StartsWith("app:update")).And.EndWith("host:dispose");
     }
 

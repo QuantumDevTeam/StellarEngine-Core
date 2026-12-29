@@ -18,11 +18,11 @@ namespace Stellar.Runtime.Lifecycle;
 /// </summary>
 /// <remarks>
 /// <para>A started entry point that is <see cref="IUpdatable"/>, <see cref="IFixedUpdatable"/> or
-/// <see cref="IRenderable"/> joins the phases of the engine by itself, and leaves them when it stops. The modules of the engine
-/// run before the application in every phase (<see cref="EngineOrder"/>).</para>
+/// <see cref="IRenderable"/> joins the pipeline of the main loop by itself, and leaves it when it stops. The modules of the engine
+/// run before the application in every stage (<see cref="EngineOrder"/>).</para>
 /// <para>The first entry point that owns the services of the engine (<see cref="IServiceHost"/>, Stellar.Core) gets
 /// the services of the runtime before it runs, and from then on every entry point gets the services, the logger and
-/// the failure dispatcher. It also gives the clocks (<see cref="ITimingSystem"/>): the phases are made on them right
+/// the failure dispatcher. It also gives the clocks (<see cref="ITimingSystem"/>): the pipeline is made on them right
 /// after it.</para>
 /// </remarks>
 public static class ModuleStarter
@@ -70,21 +70,23 @@ public static class ModuleStarter
             throw new ModuleLoadException($"The module {module.Id} did not start: its entry point returned {code}");
         }
 
-        // The clocks come with the owner of the services, and the phases need them before anybody else starts
-        if (context.MainPhases is null && entryPoint is IServiceHost && services?.Find<ITimingSystem>() is { } timing)
+        // The clocks come with the owner of the services, and the pipeline needs them before anybody else starts
+        if (context.MainPipeline is null
+            && entryPoint is IServiceHost
+            && services?.Find<ITimingSystem>() is { } timing)
         {
-            context.MakePhases(timing);
-            RuntimeServices.PublishPhases(context, services);
+            context.MakePipeline(timing);
+            RuntimeServices.PublishPipeline(context, services);
         }
 
-        if (context.MainPhases is not null)
+        if (context.MainPipeline is not null)
         {
             context.UseTimeSource();
         }
 
-        if (context.MainPhases is { } phases && TakesPartInPhases(entryPoint))
+        if (context.MainPipeline is { } pipeline && TakesPartInPipeline(entryPoint))
         {
-            phases.Add(entryPoint, order: module.IsApplication ? ApplicationOrder : EngineOrder);
+            pipeline.Add(entryPoint, order: module.IsApplication ? ApplicationOrder : EngineOrder);
         }
     }
 
@@ -99,7 +101,7 @@ public static class ModuleStarter
 
         if (module.EntryPoint is { } entryPoint)
         {
-            context.MainPhases?.Remove(entryPoint);
+            context.MainPipeline?.Remove(entryPoint);
 
             StopReason reason = context.Control.IsStopRequested ? context.Control.StopReason : StopReason.Regular;
 
@@ -127,16 +129,16 @@ public static class ModuleStarter
     }
 
     /// <summary>
-    /// The order of the entry points of engine modules in the phases: before the application.
+    /// The order of the entry points of engine modules in the pipeline: before the application.
     /// </summary>
     public const int EngineOrder = -1000;
 
     /// <summary>
-    /// The order of the entry point of the application in the phases.
+    /// The order of the entry point of the application in the pipeline.
     /// </summary>
     public const int ApplicationOrder = 0;
 
-    private static bool TakesPartInPhases(StellarEntryPoint entryPoint)
+    private static bool TakesPartInPipeline(StellarEntryPoint entryPoint)
     {
         // ReSharper disable once SuspiciousTypeConversion.Global
         return entryPoint is IUpdatable or IFixedUpdatable or IRenderable;

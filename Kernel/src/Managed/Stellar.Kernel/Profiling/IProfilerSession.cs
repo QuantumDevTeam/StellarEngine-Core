@@ -5,7 +5,7 @@ namespace Stellar.Kernel.Profiling;
 /// </summary>
 public enum ProfilerDetail
 {
-    /// <summary>The frames of the loops, their phases, timers and posted work, and the counters of a frame.</summary>
+    /// <summary>The frames of the loops, their stages, timers and posted work, and the counters of a frame.</summary>
     Frames,
 
     /// <summary>Also every call of every participant of the loops: costly with many participants.</summary>

@@ -1,6 +1,5 @@
 using Stellar.Kernel;
 using Stellar.Kernel.JobSystem;
-using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Modules;
 using Stellar.Kernel.Services;
 using Stellar.Runtime.Failures;
@@ -10,7 +9,7 @@ namespace Stellar.Runtime.Lifecycle.Stages;
 
 /// <summary>
 /// Starts the engine: the modules start level by level, Stellar.Core first. It gives the services and the clocks, and
-/// the phases are made on them before the next module starts.
+/// the pipeline is made on them before the next module starts.
 /// </summary>
 /// <remarks>
 /// With <c>ModuleInitializationParallelism</c> above 1 the modules of a level above the core start side by side, on

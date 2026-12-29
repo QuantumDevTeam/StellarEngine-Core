@@ -1,16 +1,16 @@
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// The phases, in the usual order of a frame. Whoever runs them (<see cref="IPhases.Run"/>) may take another.
+/// The stages of a pipeline, in their usual order. Whoever runs them (<see cref="IPipeline.Run"/>) may take another.
 /// </summary>
-public enum FramePhase
+public enum PipelineStage
 {
     /// <summary>Preparation before the update.</summary>
     PreUpdate,
 
     /// <summary>
     /// The fixed steps that are due, before the main update: none, one or several (<see cref="IFixedUpdatable"/>). They
-    /// follow their clocks, not the frames.
+    /// follow their clocks, not the runs.
     /// </summary>
     FixedUpdate,
 

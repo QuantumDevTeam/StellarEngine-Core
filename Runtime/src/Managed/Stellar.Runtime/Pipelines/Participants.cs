@@ -2,14 +2,14 @@ using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Phasing;
+namespace Stellar.Runtime.Pipelines;
 
 /// <summary>
-/// The list of everything the phases call, sorted, and the same list for each phase.
+/// The list of everything the pipeline calls, sorted, and the same list for each stage.
 /// </summary>
 /// <remarks>
-/// <para>Objects are added and removed from any thread, also in the middle of a frame, but only noted down then. The
-/// list itself changes at the start of the next frame, in <see cref="Apply"/>: a frame walks a list nobody changes
+/// <para>Objects are added and removed from any thread, also in the middle of a run, but only noted down then. The
+/// list itself changes at the start of the next run, in <see cref="Apply"/>: a run walks a list nobody changes
 /// under it.
 /// </para>
 /// <para>The order: <see cref="Participant.Order"/> first, then the order of arrival.</para>
@@ -17,9 +17,9 @@ namespace Stellar.Runtime.Phasing;
 internal sealed class Participants
 {
     /// <summary>
-    /// How many phases a frame has.
+    /// How many stages a run has.
     /// </summary>
-    private static readonly int PhaseCount = Enum.GetValues<FramePhase>().Length;
+    private static readonly int StageCount = Enum.GetValues<PipelineStage>().Length;
 
     /// <summary>
     /// Guards <see cref="_pending"/> and every change of the lists. The walk over them needs no lock.
@@ -38,18 +38,18 @@ internal sealed class Participants
     private readonly List<(IQuant Quant, Participant? Added)> _pending = [];
 
     /// <summary>
-    /// For each <see cref="FramePhase"/>, those of <see cref="_items"/> that have code for it. Built anew after a
-    /// change, so a phase does not look at objects it would not call.
+    /// For each <see cref="PipelineStage"/>, those of <see cref="_items"/> that have code for it. Built anew after a
+    /// change, so a stage does not look at objects it would not call.
     /// </summary>
-    private Participant[][] _phases =
+    private Participant[][] _stages =
     [
         .. Enumerable
-            .Range(0, PhaseCount)
+            .Range(0, StageCount)
             .Select(_ => Array.Empty<Participant>())
     ];
 
     /// <summary>
-    /// Whether there are changes to apply: read every frame without the lock.
+    /// Whether there are changes to apply: read every run without the lock.
     /// </summary>
     private volatile bool _hasPending;
 
@@ -59,7 +59,7 @@ internal sealed class Participants
     private long _sequence;
 
     /// <summary>
-    /// Gets everyone who takes part in the current frame, sorted. For the caller of the phases only.
+    /// Gets everyone who takes part in the current run, sorted. For the caller of the pipeline only.
     /// </summary>
     public List<Participant> Items => _items;
 
@@ -78,16 +78,16 @@ internal sealed class Participants
     }
 
     /// <summary>
-    /// Gets those who have code for a phase, sorted. For the caller of the phases only.
+    /// Gets those who have code for a stage, sorted. For the caller of the pipeline only.
     /// </summary>
-    /// <param name="phase">The phase.</param>
-    public Participant[] In(FramePhase phase)
+    /// <param name="stage">The stage.</param>
+    public Participant[] In(PipelineStage stage)
     {
-        return _phases[(int)phase];
+        return _stages[(int)stage];
     }
 
     /// <summary>
-    /// Notes an object to be added: it is called from the next frame on. From any thread.
+    /// Notes an object to be added: it is called from the next run on. From any thread.
     /// </summary>
     /// <param name="quant">The object.</param>
     /// <param name="clock">The clock it lives by.</param>
@@ -102,7 +102,7 @@ internal sealed class Participants
     }
 
     /// <summary>
-    /// Notes an object to be removed: the current frame may still call it. From any thread.
+    /// Notes an object to be removed: the current run may still call it. From any thread.
     /// </summary>
     /// <param name="quant">The object.</param>
     /// <returns>Whether it was there, or was about to be.</returns>
@@ -131,8 +131,8 @@ internal sealed class Participants
     }
 
     /// <summary>
-    /// Carries out the changes noted since the last frame, and sorts the lists again if there were any.
-    /// <see cref="Phases.Begin"/> calls it.
+    /// Carries out the changes noted since the last run, and sorts the lists again if there were any.
+    /// <see cref="PipelineRun.Begin"/> calls it.
     /// </summary>
     public void Apply()
     {
@@ -170,14 +170,14 @@ internal sealed class Participants
                 ? left.Order.CompareTo(right.Order)
                 : left.Sequence.CompareTo(right.Sequence));
 
-            var phases = new Participant[PhaseCount][];
-            for (int phase = 0; phase < PhaseCount; phase++)
+            var stages = new Participant[StageCount][];
+            for (int stage = 0; stage < StageCount; stage++)
             {
-                int p = phase;
-                phases[phase] = [.. _items.Where(item => item.TakesPartIn((FramePhase)p))];
+                int p = stage;
+                stages[stage] = [.. _items.Where(item => item.TakesPartIn((PipelineStage)p))];
             }
 
-            _phases = phases;
+            _stages = stages;
         }
     }
 }

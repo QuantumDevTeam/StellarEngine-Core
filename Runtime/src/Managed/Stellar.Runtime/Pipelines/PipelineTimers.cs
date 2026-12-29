@@ -1,13 +1,20 @@
+using Stellar.Kernel.Profiling;
 using Stellar.Runtime.Timing;
 
-namespace Stellar.Runtime.Phasing;
+namespace Stellar.Runtime.Pipelines;
 
 /// <summary>
-/// The timers of the phases. They are added from any thread and run at the start of a frame, on the thread of the caller.
+/// The timers of a pipeline: added from any thread, called at the start of a run, on the thread of the loop. The timers of
+/// the main thread are apart: <see cref="Loops.MaintainerTimers"/>.
 /// </summary>
 /// <param name="failures">Takes what the callbacks throw.</param>
-internal sealed class PhaseTimers(PhaseFailures failures)
+internal sealed class PipelineTimers(PipelineFailures failures)
 {
+    /// <summary>
+    /// The span of the timers in the profiler.
+    /// </summary>
+    private static readonly ProfilerMarker Marker = new("Loop.Timers", ProfilerCategory.Loop);
+
     /// <summary>
     /// Guards <see cref="_timers"/>: timers are added from any thread.
     /// </summary>
@@ -19,13 +26,13 @@ internal sealed class PhaseTimers(PhaseFailures failures)
     private readonly List<ClockTimer> _timers = [];
 
     /// <summary>
-    /// The timers to run in this frame, each with how long its clock has run. A list apart, so the callbacks run
-    /// outside the lock and may add timers. Empty between frames.
+    /// The timers due in this run, each with how long its clock has gone. A list apart, so the callbacks run
+    /// outside the lock and may add timers. Empty between runs.
     /// </summary>
     private readonly List<(ClockTimer Timer, double Elapsed)> _due = [];
 
     /// <summary>
-    /// Adds a timer: it may run from the next frame on. From any thread.
+    /// Adds a timer: it may run from the next run on. From any thread.
     /// </summary>
     /// <param name="timer">The timer.</param>
     public void Add(ClockTimer timer)
@@ -37,10 +44,10 @@ internal sealed class PhaseTimers(PhaseFailures failures)
     }
 
     /// <summary>
-    /// Has the clocks of the timers read for this frame: a timer may be the only one on its clock.
+    /// Has the clocks of the timers read for this run: a timer may be the only one on its clock.
     /// </summary>
-    /// <param name="clocks">The clocks of the frame.</param>
-    public void Follow(PhaseClocks clocks)
+    /// <param name="clocks">The clocks of the run.</param>
+    public void Follow(ClockReadings clocks)
     {
         lock (_gate)
         {
@@ -53,10 +60,10 @@ internal sealed class PhaseTimers(PhaseFailures failures)
 
     /// <summary>
     /// Drops the timers that have ended and moves the due ones to <see cref="_due"/>. A timer added after the clocks
-    /// were read may have a clock this frame does not know: its turn is the next frame.
+    /// were read may have a clock this run does not know: its turn is the next run.
     /// </summary>
-    /// <param name="clocks">The clocks of the frame.</param>
-    private void FindDue(PhaseClocks clocks)
+    /// <param name="clocks">The clocks of the run.</param>
+    private void FindDue(ClockReadings clocks)
     {
         lock (_gate)
         {
@@ -77,11 +84,13 @@ internal sealed class PhaseTimers(PhaseFailures failures)
     }
 
     /// <summary>
-    /// Runs the timers that are due. A callback may add timers, or cancel one that is due in the same frame.
+    /// Runs the timers that are due. A callback may add timers, or cancel one that is due in the same run.
     /// </summary>
-    /// <param name="clocks">The clocks of the frame, already read.</param>
-    public void Run(PhaseClocks clocks)
+    /// <param name="clocks">The clocks of the run, already read.</param>
+    /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
+    public void Run(ClockReadings clocks, IProfilerSession? profiler)
     {
+        using ProfilerScope scope = Marker.Auto(profiler);
         FindDue(clocks);
 
         try

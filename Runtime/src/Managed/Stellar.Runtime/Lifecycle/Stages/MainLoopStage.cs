@@ -27,7 +27,7 @@ public sealed class MainLoopStage
             return ValueTask.CompletedTask;
         }
 
-        if (context.MainPhases is null)
+        if (context.MainPipeline is null)
         {
             throw new InvalidOperationException(
                 "There are no clocks: no module gave them (ITimingSystem). Stellar.Core gives them");
@@ -40,10 +40,10 @@ public sealed class MainLoopStage
                 + $"There are: {string.Join(", ", context.Engine.Timing.Sources.Keys)}");
         }
 
-        if (context.Maintainer.Loops.Count == 0 && context.MainPhases.HasParticipants)
+        if (context.Maintainer.Loops.Count == 0 && context.MainPipeline.HasParticipants)
         {
             context.Catchers.MainLoop.Report(
-                "There is a participant of the phases, but no loop was started: nobody calls it. Start one in the entry "
+                "There is a participant of the pipeline, but no loop was started: nobody calls it. Start one in the entry "
                 + "point: engine.Maintainer.Start",
                 FailureLevel.Warning);
         }

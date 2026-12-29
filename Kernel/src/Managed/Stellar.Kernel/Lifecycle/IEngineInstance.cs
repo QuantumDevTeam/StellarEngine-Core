@@ -39,15 +39,15 @@ public interface IEngineInstance
     IMaintainer Maintainer { get; }
 
     /// <summary>
-    /// Gets the phases of the main loop. The entry points that take part in phases are here; they run only when a loop
-    /// calls them. Any other loop has phases of its own: <see cref="CreatePhases"/>.
+    /// Gets the pipeline of the main loop. The entry points that take part in it are here; they are called only when a loop
+    /// runs it. Any other loop has a pipeline of its own: <see cref="CreatePipeline"/>.
     /// </summary>
     /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
-    IPhases MainPhases { get; }
+    IPipeline MainPipeline { get; }
 
     /// <summary>
     /// Gets the timers that run on the main thread, whether there is a loop or not. A timer that touches what the
-    /// participants of the phases do belongs to <see cref="MainPhases"/>.
+    /// participants of the pipeline do belongs to <see cref="MainPipeline"/>.
     /// </summary>
     /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
     ITimers Timers { get; }
@@ -63,12 +63,12 @@ public interface IEngineInstance
     IServiceCatalog? Services { get; }
 
     /// <summary>
-    /// Makes phases with participants of their own, for a loop that has its own. The one who asked keeps them.
+    /// Makes a pipeline with participants of its own, for a loop. The one who asked keeps them.
     /// </summary>
     /// <param name="name">The name, for people.</param>
     /// <param name="clock">The clock of the participants added without one; the engine clock by default.</param>
-    /// <returns>The phases.</returns>
-    /// <remarks>They wait for no jobs: only <see cref="MainPhases"/> keep the deadlines.</remarks>
+    /// <returns>The pipeline.</returns>
+    /// <remarks>It waits for no jobs: only <see cref="MainPipeline"/> keeps the deadlines.</remarks>
     /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
-    IPhases CreatePhases(string name, IClock? clock = null);
+    IPipeline CreatePipeline(string name, IClock? clock = null);
 }

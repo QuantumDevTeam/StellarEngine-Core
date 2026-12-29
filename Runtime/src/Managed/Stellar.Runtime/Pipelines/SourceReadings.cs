@@ -1,22 +1,22 @@
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Phasing;
+namespace Stellar.Runtime.Pipelines;
 
 /// <summary>
-/// The moments of one frame: every time source is asked once, so the clocks of one source agree for the whole frame.
+/// The moments of one run: every time source is asked once, so the clocks of one source agree for the whole run.
 /// </summary>
-/// <remarks>Only the caller of the phases touches it.</remarks>
-internal sealed class FrameMoments
+/// <remarks>Only the caller of the pipeline touches it.</remarks>
+internal sealed class SourceReadings
 {
     private Dictionary<ITimeSource, double> _current = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// The moments of the frame before. A source nobody read then is not here: its step is not known.
+    /// The moments of the run before. A source nobody read then is not here: its step is not known.
     /// </summary>
     private Dictionary<ITimeSource, double> _previous = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// Starts a frame.
+    /// Starts a run.
     /// </summary>
     public void Begin()
     {
@@ -25,7 +25,7 @@ internal sealed class FrameMoments
     }
 
     /// <summary>
-    /// Gets the moment of the frame on a time source.
+    /// Gets the moment of the run on a time source.
     /// </summary>
     /// <param name="source">The source.</param>
     public double Of(ITimeSource source)
@@ -40,7 +40,7 @@ internal sealed class FrameMoments
     }
 
     /// <summary>
-    /// Gets how far a time source went since the previous frame; 0 if it was not read then.
+    /// Gets how far a time source went since the previous run; 0 if it was not read then.
     /// </summary>
     /// <param name="source">The source.</param>
     public double StepOf(ITimeSource source)
@@ -49,7 +49,7 @@ internal sealed class FrameMoments
     }
 
     /// <summary>
-    /// Reads a clock at the moment of the frame.
+    /// Reads a clock at the moment of the run.
     /// </summary>
     /// <param name="clock">The clock.</param>
     /// <param name="elapsed">How long it has run.</param>

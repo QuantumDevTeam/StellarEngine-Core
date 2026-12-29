@@ -31,7 +31,7 @@ public sealed class Game(RuntimeConfiguration configuration)
 
         Events.Add($"app:run context={AssemblyLoadContext.GetLoadContext(GetType().Assembly)?.Name} "
                    + $"host={AssemblyLoadContext.GetLoadContext(typeof(Events).Assembly)?.Name} "
-                   + $"phases={context.Services?.Find<IPhases>() is not null} "
+                   + $"pipeline={context.Services?.Find<IPipeline>() is not null} "
                    + $"main={context.Services?.Find<IMainThreadDispatcher>()?.IsMainThread} "
                    + $"engine={context.Engine?.Name} clock={context.Services?.Find<ITimingSystem>()?.Engine.Name}");
 
@@ -44,9 +44,9 @@ public sealed class Game(RuntimeConfiguration configuration)
         {
             context.Engine!.Timers.Schedule(0.05, () => _engine?.RequestStop(StopReason.Regular));
         }
-        else if (context.Services?.Find<IPhases>() is { } phases)
+        else if (context.Services?.Find<IPipeline>() is { } pipeline)
         {
-            var loop = new GameLoop(phases);
+            var loop = new GameLoop(pipeline);
             loop.Meta.Read(RuntimeConfiguration);
             context.Engine!.Maintainer.Main = loop;
             context.Engine!.Maintainer.Start(loop);
@@ -60,10 +60,10 @@ public sealed class Game(RuntimeConfiguration configuration)
         };
     }
 
-    public void Update(in FrameContext context)
+    public void Update(in StageContext context)
     {
         _frames++;
-        Events.Add($"app:update {context.FrameIndex}");
+        Events.Add($"app:update {context.RunIndex}");
         if (Behavior == "add-source" && _frames == 1)
         {
             Events.Add($"app:time {context.Time}");
@@ -80,9 +80,9 @@ public sealed class Game(RuntimeConfiguration configuration)
         }
     }
 
-    public void Render(in FrameContext context)
+    public void Render(in StageContext context)
     {
-        Events.Add($"app:render {context.FrameIndex}");
+        Events.Add($"app:render {context.RunIndex}");
     }
 
     public override void RequestStop<TContext>(ref readonly TContext context)
@@ -95,15 +95,15 @@ public sealed class Game(RuntimeConfiguration configuration)
         Events.Add("app:dispose");
     }
 
-    private sealed class GameLoop(IPhases phases)
+    private sealed class GameLoop(IPipeline pipeline)
         : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("Main", LoopPlacement.MainThread))
     {
         protected override ValueTask Frame(ILoopContext context)
         {
-            phases.Begin(context.StopToken);
-            phases.Run(FramePhase.Update);
-            phases.Run(FramePhase.Render);
-            phases.End();
+            pipeline.Begin(context.StopToken);
+            pipeline.Run(PipelineStage.Update);
+            pipeline.Run(PipelineStage.Render);
+            pipeline.End();
             return default;
         }
     }

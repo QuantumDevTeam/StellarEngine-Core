@@ -21,14 +21,14 @@ public sealed class EntryPoint(RuntimeConfiguration configuration)
         }
 
         // The settings TargetFrameRate and MaxFrames. The engine stops when the main loop ends
-        var loop = new MainLoop(engine.MainPhases);
+        var loop = new MainLoop(engine.MainPipeline);
         loop.Meta.Read(RuntimeConfiguration);
         engine.Maintainer.Main = loop;
         engine.Maintainer.Start(loop);
         return 0;
     }
 
-    public void Update(in FrameContext context)
+    public void Update(in StageContext context)
     {
     }
 

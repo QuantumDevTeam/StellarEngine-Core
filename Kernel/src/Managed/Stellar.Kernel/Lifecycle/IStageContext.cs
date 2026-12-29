@@ -4,39 +4,39 @@ using Stellar.Kernel.Timing;
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// What a participant gets in a phase.
+/// What a participant gets in a stage.
 /// </summary>
 /// <remarks>
 /// The times are those of the clock of the participant (the one it was added with): a participant on a paused or
 /// slowed clock gets what that clock gives, the others are not affected.
 /// </remarks>
-public interface IFrameContext
+public interface IStageContext
     : IContext
 {
     /// <summary>
-    /// Gets the phase being executed.
+    /// Gets the stage being executed.
     /// </summary>
-    FramePhase Phase { get; }
+    PipelineStage Stage { get; }
 
     /// <summary>
-    /// Gets the number of the current frame (<see cref="IPhases.Index"/>).
+    /// Gets the number of the current run (<see cref="IPipeline.Index"/>).
     /// </summary>
-    ulong FrameIndex { get; }
+    ulong RunIndex { get; }
 
     /// <summary>
-    /// Gets the time the clock of the participant advanced since the previous frame, in its seconds.
+    /// Gets the time the clock of the participant advanced since the previous run, in its seconds.
     /// </summary>
     double DeltaTime { get; }
 
     /// <summary>
-    /// Gets the time since the previous frame, in seconds of the time source of
-    /// <see cref="ITimers.Clock"/> of the phases: no scale, no
+    /// Gets the time since the previous run, in seconds of the time source of
+    /// <see cref="ITimers.Clock"/> of the pipeline: no scale, no
     /// pause.
     /// </summary>
     double UnscaledDeltaTime { get; }
 
     /// <summary>
-    /// Gets the time of the clock of the participant at this frame.
+    /// Gets the time of the clock of the participant at this run.
     /// </summary>
     double Time { get; }
 
@@ -44,7 +44,7 @@ public interface IFrameContext
     /// Gets how far the clock of the participant is between its last fixed step and the next one, from 0 to 1. What
     /// moves in fixed steps is drawn smoothly at <c>previous + (current - previous) * FixedAlpha</c>.
     /// </summary>
-    /// <value>0 in <see cref="FramePhase.PreUpdate"/>, before the steps of the frame, and when nobody makes fixed steps
+    /// <value>0 in <see cref="PipelineStage.PreUpdate"/>, before the steps of the run, and when nobody makes fixed steps
     /// on that clock.</value>
     double FixedAlpha { get; }
 
@@ -54,7 +54,7 @@ public interface IFrameContext
     IClock Clock { get; }
 
     /// <summary>
-    /// Gets who runs the phase.
+    /// Gets who runs the stage.
     /// </summary>
-    IPhases Phases { get; }
+    IPipeline Pipeline { get; }
 }

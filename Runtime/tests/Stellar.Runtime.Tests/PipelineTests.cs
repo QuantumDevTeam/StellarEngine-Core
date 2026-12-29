@@ -9,7 +9,7 @@ using Stellar.Kernel.Timing;
 using Stellar.Runtime.Diagnostics;
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Lifecycle;
-using Stellar.Runtime.Phasing;
+using Stellar.Runtime.Pipelines;
 using Stellar.Runtime.Timing;
 
 using ITimer = Stellar.Kernel.Timing.ITimer;
@@ -17,9 +17,9 @@ using ITimer = Stellar.Kernel.Timing.ITimer;
 namespace Stellar.Runtime.Tests;
 
 /// <summary>
-/// The phases: who is called, in which order, on which time.
+/// The pipeline: who is called, in which order, on which time.
 /// </summary>
-public sealed class PhasesTests
+public sealed class PipelineTests
     : IDisposable
 {
     private readonly List<string> _calls = [];
@@ -28,13 +28,13 @@ public sealed class PhasesTests
     private readonly ManualTimeSource _source = new();
     private readonly Catcher _catcher;
     private readonly TimingSystem _timing;
-    private readonly Phases _phases;
+    private readonly Pipeline _pipeline;
 
-    public PhasesTests()
+    public PipelineTests()
     {
         _catcher = new RuntimeCatchers(new RuntimeLog(fallback: _output), () => null, () => false).MainLoop;
         _timing = new TimingSystem(_source, 0);
-        _phases = new Phases("Main", _timing.Engine, _catcher, _control) { MaxDeltaTime = 0 };
+        _pipeline = new Pipeline("Main", _timing.Engine, _catcher, _control) { MaxDeltaTime = 0 };
     }
 
     public void Dispose()
@@ -47,17 +47,17 @@ public sealed class PhasesTests
         foreach (double time in times)
         {
             _source.Now = time;
-            _phases.RunFrame();
+            _pipeline.RunFrame();
         }
     }
 
     [Fact]
-    public void TheJobsDueBeforeAPhase_AreWaitedForRightBeforeIt()
+    public void TheJobsDueBeforeAStage_AreWaitedForRightBeforeIt()
     {
-        _phases.Add(new Participant("game", _calls, Groups.Update));
-        _phases.JobSystem = () => RecordingScheduler.System(phase =>
+        _pipeline.Add(new Participant("game", _calls, Groups.Update));
+        _pipeline.JobSystem = () => RecordingScheduler.System(stage =>
         {
-            _calls.Add($"jobs of {phase}");
+            _calls.Add($"jobs of {stage}");
             return true;
         });
 
@@ -70,9 +70,9 @@ public sealed class PhasesTests
     [Fact]
     public void AJobThatDoesNotEnd_DoesNotKeepTheEngineFromStopping()
     {
-        _phases.Add(new Participant("game", _calls, Groups.Update));
+        _pipeline.Add(new Participant("game", _calls, Groups.Update));
         int asked = 0;
-        _phases.JobSystem = () => RecordingScheduler.System(_ =>
+        _pipeline.JobSystem = () => RecordingScheduler.System(_ =>
         {
             if (++asked == 3)
             {
@@ -85,7 +85,7 @@ public sealed class PhasesTests
         Frames(0);
 
         asked.Should().Be(3);
-        _calls.Should().BeEmpty("the phase needs the job, so it does not run without it");
+        _calls.Should().BeEmpty("the stage needs the job, so it does not run without it");
     }
 
     [Fact]
@@ -93,32 +93,32 @@ public sealed class PhasesTests
     {
         // Another thread may add it between the reading of the clocks and the run of the timers
         IClock clock = _timing.CreateClock("late");
-        var timers = new PhaseTimers(new PhaseFailures(_phases, _catcher, _control));
-        var clocks = new PhaseClocks();
-        var moments = new FrameMoments();
+        var timers = new PipelineTimers(new PipelineFailures(_pipeline, _catcher, _control));
+        var clocks = new ClockReadings();
+        var moments = new SourceReadings();
         moments.Begin();
         clocks.Begin(moments, 0);
         clocks.End();
         int ran = 0;
         timers.Add(new ClockTimer(clock, 0, 0, () => ran++));
 
-        timers.Run(clocks);
+        timers.Run(clocks, null);
         ran.Should().Be(0);
 
         moments.Begin();
         clocks.Begin(moments, 0);
         timers.Follow(clocks);
         clocks.End();
-        timers.Run(clocks);
+        timers.Run(clocks, null);
         ran.Should().Be(1);
     }
 
     [Fact]
     public void AFailedWait_IsReported_AndTheFrameGoesOn()
     {
-        _phases.Add(new Participant("game", _calls, Groups.Update));
-        _phases.JobSystem = () => RecordingScheduler.System(phase =>
-            phase == FramePhase.Update ? throw new InvalidOperationException("broken wait") : true);
+        _pipeline.Add(new Participant("game", _calls, Groups.Update));
+        _pipeline.JobSystem = () => RecordingScheduler.System(stage =>
+            stage == PipelineStage.Update ? throw new InvalidOperationException("broken wait") : true);
 
         Frames(0);
 
@@ -127,11 +127,11 @@ public sealed class PhasesTests
     }
 
     [Fact]
-    public void ARecording_MarksFramesAndPhases_AndParticipantsOnDemand()
+    public void ARecording_MarksFramesAndStages_AndParticipantsOnDemand()
     {
         var engine = new RecordedEngine();
         var session = new RecordingSession(ProfilerDetail.Participants);
-        _phases.Add(new Participant("a", _calls));
+        _pipeline.Add(new Participant("a", _calls));
 
         using (Profiler.Attach(engine, session))
         using (EngineScope.Enter(engine))
@@ -163,10 +163,10 @@ public sealed class PhasesTests
     }
 
     [Fact]
-    public void AFrame_RunsEveryPhase_InOrder()
+    public void AFrame_RunsEveryStage_InOrder()
     {
         _timing.Engine.FixedStep = 0.5;
-        _phases.Add(new Participant("a", _calls));
+        _pipeline.Add(new Participant("a", _calls));
 
         Frames(0, 0.5);
 
@@ -175,15 +175,15 @@ public sealed class PhasesTests
             "a Render 0 0", "a PostRender 0 0",
             "a PreUpdate 1 0.5", "a FixedUpdate 1 0.5", "a Update 1 0.5", "a PostUpdate 1 0.5", "a PreRender 1 0.5",
             "a Render 1 0.5", "a PostRender 1 0.5");
-        _phases.Index.Should().Be(2);
+        _pipeline.Index.Should().Be(2);
     }
 
     [Fact]
     public void Order_LowerFirst_ThenArrival()
     {
-        _phases.Add(new Participant("game", _calls, Groups.Update));
-        _phases.Add(new Participant("engine", _calls, Groups.Update), order: -10);
-        _phases.Add(new Participant("late", _calls, Groups.Update));
+        _pipeline.Add(new Participant("game", _calls, Groups.Update));
+        _pipeline.Add(new Participant("engine", _calls, Groups.Update), order: -10);
+        _pipeline.Add(new Participant("late", _calls, Groups.Update));
 
         Frames(0);
 
@@ -191,11 +191,11 @@ public sealed class PhasesTests
     }
 
     [Fact]
-    public void AParticipantOfNoPhase_IsRejected()
+    public void AParticipantOfNoStage_IsRejected()
     {
-        Action action = () => _phases.Add(new NotAParticipant());
+        Action action = () => _pipeline.Add(new NotAParticipant());
 
-        action.Should().Throw<ArgumentException>().WithMessage("*no phase*");
+        action.Should().Throw<ArgumentException>().WithMessage("*no stage*");
     }
 
     [Fact]
@@ -212,11 +212,11 @@ public sealed class PhasesTests
                     return;
                 }
 
-                _phases.Remove(first!).Should().BeTrue();
-                _phases.Add(second);
+                _pipeline.Remove(first!).Should().BeTrue();
+                _pipeline.Add(second);
             }
         };
-        _phases.Add(first);
+        _pipeline.Add(first);
 
         Frames(0, 1);
 
@@ -226,9 +226,9 @@ public sealed class PhasesTests
     [Fact]
     public void AFailingParticipant_DoesNotStopTheOthers_NorTheLoop()
     {
-        _phases.Add(new Participant("bad", _calls, Groups.Update)
+        _pipeline.Add(new Participant("bad", _calls, Groups.Update)
             { OnUpdate = _ => throw new InvalidOperationException("boom") });
-        _phases.Add(new Participant("good", _calls, Groups.Update));
+        _pipeline.Add(new Participant("good", _calls, Groups.Update));
 
         Frames(0, 1);
 
@@ -238,14 +238,14 @@ public sealed class PhasesTests
     }
 
     [Fact]
-    public void PausedPhases_AreSkipped_ButTheTimersRun()
+    public void APausedPipeline_IsSkipped_ButTheTimersRun()
     {
         int ran = 0;
         int ended = 0;
-        _phases.Add(new Participant("a", _calls));
-        _phases.Ended += () => ended++;
-        _phases.Schedule(1, () => ran++);
-        _phases.IsPaused = true;
+        _pipeline.Add(new Participant("a", _calls));
+        _pipeline.Ended += () => ended++;
+        _pipeline.Schedule(1, () => ran++);
+        _pipeline.IsPaused = true;
 
         Frames(0, 1, 2);
 
@@ -253,7 +253,7 @@ public sealed class PhasesTests
         ran.Should().Be(1);
         ended.Should().Be(0);
 
-        _phases.IsPaused = false;
+        _pipeline.IsPaused = false;
         Frames(3);
         _calls.Should().NotBeEmpty();
         ended.Should().Be(1);
@@ -263,8 +263,8 @@ public sealed class PhasesTests
     public void APausedClock_StopsItsParticipants_AndNobodyElse()
     {
         IClock simulation = _timing.CreateClock("Simulation", scale: 0.5);
-        _phases.Add(new Participant("world", _calls, Groups.Update), simulation);
-        _phases.Add(new Participant("hud", _calls, Groups.Update));
+        _pipeline.Add(new Participant("world", _calls, Groups.Update), simulation);
+        _pipeline.Add(new Participant("hud", _calls, Groups.Update));
 
         Frames(0, 1);
         simulation.Pause();
@@ -285,7 +285,7 @@ public sealed class PhasesTests
     {
         _timing.Engine.FixedStep = 0.125;
         List<double> steps = [];
-        _phases.Add(new Participant("physics", _calls, Groups.Fixed) { OnFixed = delta => steps.Add(delta) });
+        _pipeline.Add(new Participant("physics", _calls, Groups.Fixed) { OnFixed = delta => steps.Add(delta) });
 
         Frames(0);
         steps.Should().BeEmpty();
@@ -304,8 +304,8 @@ public sealed class PhasesTests
         IClock simulation = _timing.CreateClock("Simulation");
         int once = 0;
         int repeated = 0;
-        _phases.Schedule(1, () => once++);
-        ITimer timer = _phases.Schedule(1, () => repeated++, simulation, 1);
+        _pipeline.Schedule(1, () => once++);
+        ITimer timer = _pipeline.Schedule(1, () => repeated++, simulation, 1);
 
         Frames(0, 0.5);
         once.Should().Be(0);
@@ -333,7 +333,7 @@ public sealed class PhasesTests
     public void ATimerThatMissedRuns_RunsOnce_AndStaysOnItsGrid()
     {
         List<double> runs = [];
-        _phases.Schedule(1, () => runs.Add(_source.Now), period: 1);
+        _pipeline.Schedule(1, () => runs.Add(_source.Now), period: 1);
 
         Frames(0, 1, 3.5, 4, 4.5, 5, 7, 7.5, 8);
 
@@ -344,7 +344,7 @@ public sealed class PhasesTests
     public void ATimerWithAPeriodNearZero_RunsEveryFrame()
     {
         int runs = 0;
-        _phases.Schedule(0, () => runs++, period: double.Epsilon);
+        _pipeline.Schedule(0, () => runs++, period: double.Epsilon);
 
         Frames(1, 1.25, 1.5, 100);
 
@@ -355,7 +355,7 @@ public sealed class PhasesTests
     public void AScaleChangedWhileTheFrameBegins_DoesNotTakeItBack()
     {
         IClock simulation = _timing.CreateClock("Simulation");
-        _phases.Add(new Participant("game", _calls, Groups.Update), simulation);
+        _pipeline.Add(new Participant("game", _calls, Groups.Update), simulation);
         Frames(0, 1);
         _calls.Clear();
 
@@ -376,8 +376,8 @@ public sealed class PhasesTests
     {
         IClock simulation = _timing.CreateClock("Simulation");
         int ran = 0;
-        _phases.Add(new Participant("game", _calls, Groups.Update), simulation);
-        ITimer timer = _phases.Schedule(2, () => ran++, simulation);
+        _pipeline.Add(new Participant("game", _calls, Groups.Update), simulation);
+        ITimer timer = _pipeline.Schedule(2, () => ran++, simulation);
         Frames(0, 1);
         _calls.Clear();
 
@@ -396,9 +396,9 @@ public sealed class PhasesTests
     {
         IClock game = _timing.CreateClock("Game");
         List<(double Time, double Delta)> frames = [];
-        _phases.Add(new Recorder(frames), game);
+        _pipeline.Add(new Recorder(frames), game);
         int ran = 0;
-        ITimer timer = _phases.Schedule(5, () => ran++, game);
+        ITimer timer = _pipeline.Schedule(5, () => ran++, game);
         Frames(0, 3);
 
         game.Time = time;
@@ -416,13 +416,13 @@ public sealed class PhasesTests
     {
         var other = new ManualTimeSource { Now = 100 };
         List<(double Time, double Delta)> frames = [];
-        _phases.Add(new Recorder(frames));
+        _pipeline.Add(new Recorder(frames));
         Frames(0, 1);
 
         _timing.Engine.Source = other;
-        _phases.RunFrame();
+        _pipeline.RunFrame();
         other.Now = 101;
-        _phases.RunFrame();
+        _pipeline.RunFrame();
 
         frames.Should().Equal((0, 0), (1, 1), (100, 0), (101, 1));
     }
@@ -433,8 +433,8 @@ public sealed class PhasesTests
         var server = new ManualTimeSource { Now = 50 };
         List<(double Time, double Delta)> game = [];
         List<(double Time, double Delta)> net = [];
-        _phases.Add(new Recorder(game));
-        _phases.Add(new Recorder(net), _timing.CreateClock("Net", source: server));
+        _pipeline.Add(new Recorder(game));
+        _pipeline.Add(new Recorder(net), _timing.CreateClock("Net", source: server));
         Frames(0);
 
         server.Now = 53;
@@ -451,9 +451,9 @@ public sealed class PhasesTests
         var server = new ManualTimeSource();
         List<(double Time, double Delta)> game = [];
         List<(double Time, double Delta)> net = [];
-        _phases.Add(new Recorder(game));
-        _phases.Add(new Recorder(net), _timing.CreateClock("Net", scale: 0.5, source: server));
-        _phases.MaxDeltaTime = 2;
+        _pipeline.Add(new Recorder(game));
+        _pipeline.Add(new Recorder(net), _timing.CreateClock("Net", scale: 0.5, source: server));
+        _pipeline.MaxDeltaTime = 2;
         Frames(0);
 
         server.Now = 8;
@@ -467,14 +467,14 @@ public sealed class PhasesTests
     public void TheLongestStep_HoldsInTheFrameThatChangesTheSource()
     {
         List<(double Time, double Delta)> frames = [];
-        _phases.Add(new Recorder(frames));
-        _phases.MaxDeltaTime = 0.5;
+        _pipeline.Add(new Recorder(frames));
+        _pipeline.MaxDeltaTime = 0.5;
         Frames(0);
 
         // A level was loaded for 10 seconds, then the clock got another source
         _source.Now = 10;
         _timing.Engine.Source = new ManualTimeSource { Now = 3 };
-        _phases.RunFrame();
+        _pipeline.RunFrame();
 
         frames[1].Should().Be((3, 0.5));
     }
@@ -483,10 +483,10 @@ public sealed class PhasesTests
     public void TheLongestStep_ChangesWhileTheLoopRuns()
     {
         List<(double Time, double Delta)> frames = [];
-        _phases.Add(new Recorder(frames));
+        _pipeline.Add(new Recorder(frames));
         Frames(0, 2);
 
-        _phases.MaxDeltaTime = 0.5;
+        _pipeline.MaxDeltaTime = 0.5;
         Frames(4);
 
         frames.Should().Equal((0, 0), (2, 2), (4, 0.5));
@@ -495,19 +495,19 @@ public sealed class PhasesTests
     [Fact]
     public void TheLimits_RefuseWhatMakesNoSense()
     {
-        ((Action)(() => _phases.MaxDeltaTime = double.NaN)).Should().Throw<ArgumentOutOfRangeException>();
-        ((Action)(() => _phases.MaxFixedSteps = -1)).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => _pipeline.MaxDeltaTime = double.NaN)).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => _pipeline.MaxFixedSteps = -1)).Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Fact]
-    public void OnlyThePhasesThatAreRun_AreCalled_InTheOrderOfTheCaller()
+    public void OnlyTheStagesThatAreRun_AreCalled_InTheOrderOfTheCaller()
     {
-        _phases.Add(new Participant("a", _calls));
+        _pipeline.Add(new Participant("a", _calls));
 
-        _phases.Begin();
-        _phases.Run(FramePhase.Render);
-        _phases.Run(FramePhase.Update);
-        _phases.End();
+        _pipeline.Begin();
+        _pipeline.Run(PipelineStage.Render);
+        _pipeline.Run(PipelineStage.Update);
+        _pipeline.End();
 
         _calls.Should().Equal("a Render 0 0", "a Update 0 0");
     }
@@ -515,9 +515,9 @@ public sealed class PhasesTests
     [Fact]
     public void TheEnd_IsToldAfterEveryone_AndAFailureInItIsReported()
     {
-        _phases.Add(new Participant("a", _calls, Groups.Update));
-        _phases.Ended += () => _calls.Add($"ended {_phases.Index}");
-        _phases.Ended += () => throw new InvalidOperationException("a broken end");
+        _pipeline.Add(new Participant("a", _calls, Groups.Update));
+        _pipeline.Ended += () => _calls.Add($"ended {_pipeline.Index}");
+        _pipeline.Ended += () => throw new InvalidOperationException("a broken end");
 
         Frames(0, 1);
 
@@ -526,17 +526,17 @@ public sealed class PhasesTests
     }
 
     [Fact]
-    public void AStopOfTheCaller_SkipsThePhasesLeft_AndOnlyInThisRun()
+    public void AStopOfTheCaller_SkipsTheStagesLeft_AndOnlyInThisRun()
     {
         using var stop = new CancellationTokenSource();
         // ReSharper disable once AccessToDisposedClosure
-        _phases.Add(new Participant("a", _calls, Groups.Update) { OnUpdate = _ => stop.Cancel() });
-        _phases.Add(new Participant("b", _calls, Groups.Render));
+        _pipeline.Add(new Participant("a", _calls, Groups.Update) { OnUpdate = _ => stop.Cancel() });
+        _pipeline.Add(new Participant("b", _calls, Groups.Render));
 
-        _phases.Begin(stop.Token);
-        _phases.Run(FramePhase.Update);
-        _phases.Run(FramePhase.Render);
-        _phases.End();
+        _pipeline.Begin(stop.Token);
+        _pipeline.Run(PipelineStage.Update);
+        _pipeline.Run(PipelineStage.Render);
+        _pipeline.End();
         _calls.Should().Equal("a Update 0 0");
 
         Frames(0);
@@ -546,13 +546,13 @@ public sealed class PhasesTests
     [Fact]
     public void ARun_HasOneCaller_AndABeginning()
     {
-        _phases.Invoking(phases => phases.Run(FramePhase.Update)).Should().Throw<InvalidOperationException>();
-        _phases.Invoking(phases => phases.End()).Should().Throw<InvalidOperationException>();
+        _pipeline.Invoking(pipeline => pipeline.Run(PipelineStage.Update)).Should().Throw<InvalidOperationException>();
+        _pipeline.Invoking(pipeline => pipeline.End()).Should().Throw<InvalidOperationException>();
 
-        _phases.Begin();
-        _phases.Invoking(phases => phases.Begin()).Should().Throw<InvalidOperationException>().WithMessage("*Main*");
-        _phases.End();
-        _phases.Index.Should().Be(1);
+        _pipeline.Begin();
+        _pipeline.Invoking(pipeline => pipeline.Begin()).Should().Throw<InvalidOperationException>().WithMessage("*Main*");
+        _pipeline.End();
+        _pipeline.Index.Should().Be(1);
     }
 
     [Flags]
@@ -589,7 +589,7 @@ public sealed class PhasesTests
     private sealed class Recorder(List<(double Time, double Delta)> frames)
         : Core.Quantization.Quant<Core.Quantization.MetaQuant>(new Core.Quantization.MetaQuant()), IUpdatable
     {
-        public void Update(in FrameContext context)
+        public void Update(in StageContext context)
         {
             frames.Add((context.Time, context.DeltaTime));
         }
@@ -629,7 +629,7 @@ public sealed class PhasesTests
             return null;
         }
 
-        public void PreUpdate(in FrameContext context)
+        public void PreUpdate(in StageContext context)
         {
             Record(Groups.Update, in context);
         }
@@ -644,46 +644,46 @@ public sealed class PhasesTests
             OnFixed?.Invoke(context.DeltaTime);
         }
 
-        public void Update(in FrameContext context)
+        public void Update(in StageContext context)
         {
             Record(Groups.Update, in context);
-            OnUpdate?.Invoke(context.FrameIndex);
+            OnUpdate?.Invoke(context.RunIndex);
         }
 
-        public void PostUpdate(in FrameContext context)
+        public void PostUpdate(in StageContext context)
         {
             Record(Groups.Update, in context);
         }
 
-        public void PreRender(in FrameContext context)
+        public void PreRender(in StageContext context)
         {
             Record(Groups.Render, in context);
         }
 
-        public void Render(in FrameContext context)
+        public void Render(in StageContext context)
         {
             Record(Groups.Render, in context);
         }
 
-        public void PostRender(in FrameContext context)
+        public void PostRender(in StageContext context)
         {
             Record(Groups.Render, in context);
         }
 
         // Participants of the update group only record Update itself, to keep the expectations short
-        private void Record(Groups group, in FrameContext context)
+        private void Record(Groups group, in StageContext context)
         {
             if ((groups & group) == 0)
             {
                 return;
             }
 
-            if (group == Groups.Update && context.Phase != FramePhase.Update && groups != Groups.All)
+            if (group == Groups.Update && context.Stage != PipelineStage.Update && groups != Groups.All)
             {
                 return;
             }
 
-            calls.Add($"{name} {context.Phase} {context.FrameIndex} {context.DeltaTime:0.###}");
+            calls.Add($"{name} {context.Stage} {context.RunIndex} {context.DeltaTime:0.###}");
         }
     }
 
@@ -725,7 +725,7 @@ public sealed class PhasesTests
 
         public Kernel.Loops.IMaintainer Maintainer => throw new NotSupportedException();
 
-        public IPhases MainPhases => throw new NotSupportedException();
+        public IPipeline MainPipeline => throw new NotSupportedException();
 
         public ITimers Timers => throw new NotSupportedException();
 
@@ -733,7 +733,7 @@ public sealed class PhasesTests
 
         public Kernel.Services.IServiceCatalog? Services => null;
 
-        public IPhases CreatePhases(string name, IClock? clock = null)
+        public IPipeline CreatePipeline(string name, IClock? clock = null)
         {
             throw new NotSupportedException();
         }

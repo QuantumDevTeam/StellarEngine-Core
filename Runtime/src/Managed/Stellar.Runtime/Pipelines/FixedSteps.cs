@@ -3,17 +3,19 @@ using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Profiling;
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Phasing;
+namespace Stellar.Runtime.Pipelines;
 
 /// <summary>
 /// The fixed steps of the participants. They follow the clocks: whoever calls <see cref="CatchUp"/> says what time it is, and the
 /// steps due by then are made, in the order of their moments.
 /// </summary>
-/// <param name="owner">The phases.</param>
+/// <param name="owner">The pipeline.</param>
+/// <param name="run">The run: a stop asked for ends the steps.</param>
 /// <param name="participants">The participants.</param>
 /// <param name="jobs">Waits for the jobs a step needs.</param>
-/// <param name="phases">Calls the participants.</param>
-internal sealed class FixedSteps(Phases owner, Participants participants, PhaseJobs jobs, PhaseCalls phases)
+/// <param name="calls">Calls the participants.</param>
+internal sealed class FixedSteps(
+    Pipeline owner, PipelineRun run, Participants participants, StageJobs jobs, StageCalls calls)
 {
     /// <summary>
     /// How much time the steps dropped so far, in microseconds.
@@ -35,7 +37,7 @@ internal sealed class FixedSteps(Phases owner, Participants participants, PhaseJ
     /// </summary>
     private void Regroup()
     {
-        Participant[] current = participants.In(FramePhase.FixedUpdate);
+        Participant[] current = participants.In(PipelineStage.FixedUpdate);
         if (ReferenceEquals(current, _known))
         {
             return;
@@ -82,7 +84,7 @@ internal sealed class FixedSteps(Phases owner, Participants participants, PhaseJ
     }
 
     /// <summary>
-    /// Ends the steps of a clock for this call: drops what it could not catch up with, and shows the frame how far it is
+    /// Ends the steps of a clock for this call: drops what it could not catch up with, and shows the run how far it is
     /// to the next step.
     /// </summary>
     /// <param name="clock">The clock.</param>
@@ -99,7 +101,7 @@ internal sealed class FixedSteps(Phases owner, Participants participants, PhaseJ
             Dropped.Set(profiler, (long)(clock.Dropped * 1_000_000));
         }
 
-        clock.Participants[0].Frame!.FixedAlpha = clock.Alpha;
+        clock.Participants[0].Reading!.FixedAlpha = clock.Alpha;
     }
 
     /// <summary>
@@ -111,35 +113,35 @@ internal sealed class FixedSteps(Phases owner, Participants participants, PhaseJ
     /// <returns><c>false</c> when a stop was asked for: the step was not made.</returns>
     private bool RunStep(StepClock clock, IJobScheduler? scheduler, IProfilerSession? profiler)
     {
-        if (owner.IsStopRequested)
+        if (run.IsStopRequested)
         {
             return false;
         }
 
-        jobs.WaitBefore(scheduler, FramePhase.FixedUpdate, profiler);
+        jobs.WaitBefore(scheduler, PipelineStage.FixedUpdate, profiler);
 
-        if (owner.IsStopRequested)
+        if (run.IsStopRequested)
         {
             return false;
         }
 
         clock.Advance();
-        phases.RunStep(clock, profiler);
+        calls.RunStep(clock, profiler);
         return true;
     }
 
     /// <summary>
     /// Makes every step due by a moment.
     /// </summary>
-    /// <param name="moments">What time it is.</param>
+    /// <param name="sources">What time it is.</param>
     /// <param name="scheduler">The scheduler of jobs, or <c>null</c> when there is no job system.</param>
     /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
-    public void CatchUp(FrameMoments moments, IJobScheduler? scheduler, IProfilerSession? profiler)
+    public void CatchUp(SourceReadings sources, IJobScheduler? scheduler, IProfilerSession? profiler)
     {
         Regroup();
         foreach (StepClock clock in _clocks)
         {
-            clock.Read(moments);
+            clock.Read(sources);
         }
 
         while (FindNext() is { } next)
@@ -157,15 +159,15 @@ internal sealed class FixedSteps(Phases owner, Participants participants, PhaseJ
     }
 
     /// <summary>
-    /// Lets the steps due by a moment go by without making them: the phases are paused.
+    /// Lets the steps due by a moment go by without making them: the pipeline is paused.
     /// </summary>
-    /// <param name="moments">What time it is.</param>
-    public void Skip(FrameMoments moments)
+    /// <param name="sources">What time it is.</param>
+    public void Skip(SourceReadings sources)
     {
         Regroup();
         foreach (StepClock clock in _clocks)
         {
-            clock.Read(moments);
+            clock.Read(sources);
             clock.DropRest();
         }
     }

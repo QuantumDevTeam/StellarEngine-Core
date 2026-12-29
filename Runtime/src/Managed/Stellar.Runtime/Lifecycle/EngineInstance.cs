@@ -7,13 +7,13 @@ using Stellar.Kernel.Services;
 using Stellar.Kernel.Threading;
 using Stellar.Kernel.Timing;
 using Stellar.Runtime.Loops;
-using Stellar.Runtime.Phasing;
+using Stellar.Runtime.Pipelines;
 using Stellar.Runtime.Threading;
 
 namespace Stellar.Runtime.Lifecycle;
 
 /// <summary>
-/// One engine run by a <see cref="Hosting.RuntimeHost"/>: its control, clocks, phases, loops and services belong to it
+/// One engine run by a <see cref="Hosting.RuntimeHost"/>: its control, clocks, pipeline, loops and services belong to it
 /// alone.
 /// </summary>
 public sealed class EngineInstance
@@ -27,8 +27,8 @@ public sealed class EngineInstance
     private readonly EngineControl _control;
     private readonly Catcher _catcher;
     private ITimingSystem? _timing;
-    private Phases? _phases;
-    private MaintainedTimers? _timers;
+    private Pipeline? _pipeline;
+    private MaintainerTimers? _timers;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="EngineInstance"/> class.
@@ -36,7 +36,7 @@ public sealed class EngineInstance
     /// <param name="name">The name; made unique within the process if it is taken (<c>Demo#2</c>).</param>
     /// <param name="control">The control of the engine.</param>
     /// <param name="maintainer">The maintainer; its dispatcher is the one of the main thread.</param>
-    /// <param name="catcher">Catches what runs in the phases and in the timers.</param>
+    /// <param name="catcher">Catches what runs in the pipeline and in the timers.</param>
     /// <param name="services">The services of the engine, once there are any.</param>
     public EngineInstance(
         string name, EngineControl control,
@@ -68,7 +68,7 @@ public sealed class EngineInstance
     public IMaintainer Maintainer { get; }
 
     /// <inheritdoc/>
-    public IPhases MainPhases => _phases ?? throw new InvalidOperationException($"No phases. {NotYet}");
+    public IPipeline MainPipeline => _pipeline ?? throw new InvalidOperationException($"No pipeline. {NotYet}");
 
     /// <inheritdoc/>
     public ITimers Timers => _timers ?? throw new InvalidOperationException($"No timers. {NotYet}");
@@ -80,26 +80,26 @@ public sealed class EngineInstance
     public IServiceCatalog? Services => _services();
 
     /// <summary>
-    /// Gives the engine its clocks, once the module that owns the services has started, and makes the phases and the
+    /// Gives the engine its clocks, once the module that owns the services has started, and makes the pipeline and the
     /// timers on them.
     /// </summary>
     /// <param name="timing">The clocks.</param>
-    /// <returns>The phases.</returns>
-    internal Phases SetTiming(ITimingSystem timing)
+    /// <returns>The pipeline.</returns>
+    internal Pipeline SetTiming(ITimingSystem timing)
     {
         timing.Sources.TryGet(ITimingSystem.SystemSourceName, out ITimeSource? machine);
 
         _timing = timing;
-        _phases = new Phases("Main", timing.Engine, _catcher, _control);
-        _timers = new MaintainedTimers(Maintainer, timing.Engine, _catcher, _control, machine);
+        _pipeline = new Pipeline("Main", timing.Engine, _catcher, _control);
+        _timers = new MaintainerTimers(Maintainer, timing.Engine, _catcher, _control, machine);
         Maintainer.Add(_timers);
-        return _phases;
+        return _pipeline;
     }
 
     /// <inheritdoc/>
-    public IPhases CreatePhases(string name, IClock? clock = null)
+    public IPipeline CreatePipeline(string name, IClock? clock = null)
     {
-        return new Phases(name, clock ?? Timing.Engine, _catcher, _control);
+        return new Pipeline(name, clock ?? Timing.Engine, _catcher, _control);
     }
 
     /// <inheritdoc/>

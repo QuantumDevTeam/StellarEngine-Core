@@ -205,7 +205,7 @@ internal sealed class ScopeEngine(string name)
 
     public Kernel.Loops.IMaintainer Maintainer => throw new NotSupportedException();
 
-    public IPhases MainPhases => throw new NotSupportedException();
+    public IPipeline MainPipeline => throw new NotSupportedException();
 
     public Kernel.Timing.ITimers Timers => throw new NotSupportedException();
 
@@ -213,7 +213,7 @@ internal sealed class ScopeEngine(string name)
 
     public Kernel.Services.IServiceCatalog? Services => CoreEngine.For(this).Services;
 
-    public IPhases CreatePhases(string name, Kernel.Timing.IClock? clock = null)
+    public IPipeline CreatePipeline(string name, Kernel.Timing.IClock? clock = null)
     {
         throw new NotSupportedException();
     }

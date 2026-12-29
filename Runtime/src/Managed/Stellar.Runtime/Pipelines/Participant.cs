@@ -6,26 +6,26 @@ using Stellar.Kernel.Profiling;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Phasing;
+namespace Stellar.Runtime.Pipelines;
 
 /// <summary>
-/// One object called in the phases: the object itself, and what has to be known to call it.
+/// One object called in the pipeline: the object itself, and what has to be known to call it.
 /// </summary>
-/// <param name="quant">The object given to <c>IPhases.Add</c>.</param>
+/// <param name="quant">The object given to <c>IPipeline.Add</c>.</param>
 /// <param name="clock">The clock it lives by.</param>
 /// <param name="order">Its place among the others: lower is called earlier.</param>
 /// <param name="sequence">Its number of arrival, for objects of the same order.</param>
 /// <remarks>
 /// The game adds an <see cref="IQuant"/>, it is wrapped in a participant. <see cref="Participants"/> keeps and
-/// sorts them, <see cref="PhaseClocks"/> gives them the time of the frame, <see cref="PhaseCalls"/> calls them.
+/// sorts them, <see cref="ClockReadings"/> gives them the time of the run, <see cref="StageCalls"/> calls them.
 /// </remarks>
 internal sealed class Participant(IQuant quant, IClock clock, int order, long sequence)
 {
     /// <summary>
-    /// For each type of object, which phases it has code for, indexed by <see cref="FramePhase"/>. Worked out by
-    /// reflection once per type, and shared by all phases.
+    /// For each type of object, which stages it has code for, indexed by <see cref="PipelineStage"/>. Worked out by
+    /// reflection once per type, and shared by all stages.
     /// </summary>
-    private static readonly ConcurrentDictionary<Type, bool[]> PhasesOfTypes = new();
+    private static readonly ConcurrentDictionary<Type, bool[]> StagesOfTypes = new();
 
     /// <summary>
     /// Gets the object itself. Also, its identity: a participant to remove is found by it.
@@ -38,7 +38,7 @@ internal sealed class Participant(IQuant quant, IClock clock, int order, long se
     public IClock Clock { get; } = clock;
 
     /// <summary>
-    /// Gets its place in every phase: lower is called earlier. Modules of the engine have -1000, the application 0.
+    /// Gets its place in every stage: lower is called earlier. Modules of the engine have -1000, the application 0.
     /// </summary>
     public int Order { get; } = order;
 
@@ -79,60 +79,60 @@ internal sealed class Participant(IQuant quant, IClock clock, int order, long se
     private int _marker;
 
     /// <summary>
-    /// Gets or sets what its clock shows in the current frame. <see cref="PhaseClocks.Follow(Participant)"/> sets it
-    /// before the phases; <c>null</c> only until its first frame.
+    /// Gets or sets what its clock shows in the current run. <see cref="ClockReadings.Follow(Participant)"/> sets it
+    /// before the stages; <c>null</c> only until its first run.
     /// </summary>
-    public ClockFrame? Frame { get; set; }
+    public ClockReading? Reading { get; set; }
 
     /// <summary>
     /// Tells whether an object can be called at all: it has at least one of the three contracts.
     /// </summary>
     /// <param name="quant">The object.</param>
-    /// <returns><c>false</c>: <c>IPhases.Add</c> refuses it.</returns>
+    /// <returns><c>false</c>: <c>IPipeline.Add</c> refuses it.</returns>
     public static bool TakesPart(IQuant quant)
     {
         return quant is IUpdatable or IFixedUpdatable or IRenderable;
     }
 
     /// <summary>
-    /// Tells whether the object has code of its own for a phase. The contracts have empty methods by default, and an
-    /// empty one is not worth a call every frame.
+    /// Tells whether the object has code of its own for a stage. The contracts have empty methods by default, and an
+    /// empty one is not worth a call in every run.
     /// </summary>
-    /// <param name="phase">The phase.</param>
-    public bool TakesPartIn(FramePhase phase)
+    /// <param name="stage">The stage.</param>
+    public bool TakesPartIn(PipelineStage stage)
     {
-        return PhasesOfTypes.GetOrAdd(Quant.GetType(), static type => PhasesOf(type))[(int)phase];
+        return StagesOfTypes.GetOrAdd(Quant.GetType(), static type => StagesOf(type))[(int)stage];
     }
 
     /// <summary>
-    /// Works out which phases a type has code for: the slow part behind <see cref="TakesPartIn"/>.
+    /// Works out which stages a type has code for: the slow part behind <see cref="TakesPartIn"/>.
     /// </summary>
     /// <param name="type">The type of object.</param>
-    /// <returns>A flag for each <see cref="FramePhase"/>.</returns>
-    private static bool[] PhasesOf(Type type)
+    /// <returns>A flag for each <see cref="PipelineStage"/>.</returns>
+    private static bool[] StagesOf(Type type)
     {
-        bool[] phases = new bool[Enum.GetValues<FramePhase>().Length];
+        bool[] stages = new bool[Enum.GetValues<PipelineStage>().Length];
         if (typeof(IUpdatable).IsAssignableFrom(type))
         {
-            phases[(int)FramePhase.PreUpdate] = HasCode(type, typeof(IUpdatable), nameof(IUpdatable.PreUpdate));
-            phases[(int)FramePhase.Update] = HasCode(type, typeof(IUpdatable), nameof(IUpdatable.Update));
-            phases[(int)FramePhase.PostUpdate] = HasCode(type, typeof(IUpdatable), nameof(IUpdatable.PostUpdate));
+            stages[(int)PipelineStage.PreUpdate] = HasCode(type, typeof(IUpdatable), nameof(IUpdatable.PreUpdate));
+            stages[(int)PipelineStage.Update] = HasCode(type, typeof(IUpdatable), nameof(IUpdatable.Update));
+            stages[(int)PipelineStage.PostUpdate] = HasCode(type, typeof(IUpdatable), nameof(IUpdatable.PostUpdate));
         }
 
         if (typeof(IFixedUpdatable).IsAssignableFrom(type))
         {
-            phases[(int)FramePhase.FixedUpdate] =
+            stages[(int)PipelineStage.FixedUpdate] =
                 HasCode(type, typeof(IFixedUpdatable), nameof(IFixedUpdatable.FixedUpdate));
         }
 
         if (typeof(IRenderable).IsAssignableFrom(type))
         {
-            phases[(int)FramePhase.PreRender] = HasCode(type, typeof(IRenderable), nameof(IRenderable.PreRender));
-            phases[(int)FramePhase.Render] = HasCode(type, typeof(IRenderable), nameof(IRenderable.Render));
-            phases[(int)FramePhase.PostRender] = HasCode(type, typeof(IRenderable), nameof(IRenderable.PostRender));
+            stages[(int)PipelineStage.PreRender] = HasCode(type, typeof(IRenderable), nameof(IRenderable.PreRender));
+            stages[(int)PipelineStage.Render] = HasCode(type, typeof(IRenderable), nameof(IRenderable.Render));
+            stages[(int)PipelineStage.PostRender] = HasCode(type, typeof(IRenderable), nameof(IRenderable.PostRender));
         }
 
-        return phases;
+        return stages;
     }
 
     /// <summary>

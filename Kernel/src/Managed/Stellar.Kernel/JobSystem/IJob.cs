@@ -41,7 +41,7 @@ public interface IJob
     int Grain { get; }
 
     /// <summary>
-    /// Gets by when a frame needs the job: <see cref="IEngineInstance.MainPhases"/> wait for it before that phase.
+    /// Gets by when a frame needs the job: <see cref="IEngineInstance.MainPipeline"/> waits for it before that stage.
     /// <see cref="JobDeadline.Default"/> takes the deadline of the job system.
     /// </summary>
     JobDeadline Deadline => JobDeadline.Default;

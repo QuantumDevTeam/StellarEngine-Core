@@ -3,11 +3,11 @@ using Stellar.Kernel.Lifecycle;
 namespace Stellar.Kernel.JobSystem;
 
 /// <summary>
-/// By when a frame needs a job: the phases of the main loop wait for it right before that one, and help with it.
+/// By when a frame needs a job: the pipeline of the main loop waits for it right before that one, and helps with it.
 /// </summary>
 /// <remarks>
-/// A phase that has passed when the job is given is the one of the next frame. The phases have the names of
-/// <see cref="FramePhase"/>.
+/// A stage that has passed when the job is given is the one of the next frame. The stages have the names of
+/// <see cref="PipelineStage"/>.
 /// </remarks>
 public enum JobDeadline
 {
@@ -17,10 +17,10 @@ public enum JobDeadline
     /// <summary>No frame waits for the job: it may live longer than one, as the loading of a level does.</summary>
     None,
 
-    /// <summary>Before whatever phase comes next. Between two fixed steps, that is the next step.</summary>
+    /// <summary>Before whatever stage comes next. Between two fixed steps, that is the next step.</summary>
     NextPhase,
 
-    /// <summary>Before <see cref="FramePhase.PreUpdate"/>: the start of the next frame.</summary>
+    /// <summary>Before <see cref="PipelineStage.PreUpdate"/>: the start of the next frame.</summary>
     PreUpdate,
 
     /// <summary>
@@ -29,18 +29,18 @@ public enum JobDeadline
     /// </summary>
     FixedUpdate,
 
-    /// <summary>Before <see cref="FramePhase.Update"/>.</summary>
+    /// <summary>Before <see cref="PipelineStage.Update"/>.</summary>
     Update,
 
-    /// <summary>Before <see cref="FramePhase.PostUpdate"/>.</summary>
+    /// <summary>Before <see cref="PipelineStage.PostUpdate"/>.</summary>
     PostUpdate,
 
-    /// <summary>Before <see cref="FramePhase.PreRender"/>.</summary>
+    /// <summary>Before <see cref="PipelineStage.PreRender"/>.</summary>
     PreRender,
 
-    /// <summary>Before <see cref="FramePhase.Render"/>.</summary>
+    /// <summary>Before <see cref="PipelineStage.Render"/>.</summary>
     Render,
 
-    /// <summary>Before <see cref="FramePhase.PostRender"/>.</summary>
+    /// <summary>Before <see cref="PipelineStage.PostRender"/>.</summary>
     PostRender
 }

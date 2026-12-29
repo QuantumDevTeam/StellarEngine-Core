@@ -40,8 +40,8 @@ public sealed class Failure
     /// <summary>Gets the object it happened in, if known.</summary>
     public IQuantumObject? Sender { get; }
 
-    /// <summary>Gets the phase of the frame it happened in, if any.</summary>
-    public FramePhase? Phase { get; }
+    /// <summary>Gets the stage of the pipeline it happened in, if any.</summary>
+    public PipelineStage? Stage { get; }
 
     /// <summary>Gets when it happened.</summary>
     public DateTime TimeUtc { get; } = DateTime.UtcNow;
@@ -60,17 +60,17 @@ public sealed class Failure
     /// <param name="message">What went wrong.</param>
     /// <param name="exception">The exception behind it, if any.</param>
     /// <param name="sender">The object it happened in, if known.</param>
-    /// <param name="phase">The phase of the frame it happened in, if any.</param>
+    /// <param name="stage">The stage of the pipeline it happened in, if any.</param>
     public Failure(
         FailureKind kind, FailureLevel level, string message, Exception? exception = null,
-        IQuantumObject? sender = null, FramePhase? phase = null)
+        IQuantumObject? sender = null, PipelineStage? stage = null)
     {
         Kind = kind;
         Level = level;
         Message = string.IsNullOrEmpty(message) ? exception?.Message ?? "A failure" : message;
         Exception = exception;
         Sender = sender;
-        Phase = phase;
+        Stage = stage;
     }
 
     /// <summary>
@@ -81,11 +81,11 @@ public sealed class Failure
     /// <param name="level">How serious it is, for an exception that is not of the engine.</param>
     /// <param name="sender">The object it happened in, if known.</param>
     /// <param name="operation">What was being done, put before the message; <c>null</c> for nothing.</param>
-    /// <param name="phase">The phase of the frame, if any.</param>
+    /// <param name="stage">The stage of the pipeline, if any.</param>
     /// <returns>The failure.</returns>
     public static Failure From(
         Exception exception, FailureKind kind, FailureLevel level, IQuantumObject? sender = null,
-        string? operation = null, FramePhase? phase = null)
+        string? operation = null, PipelineStage? stage = null)
     {
         if (exception is null)
         {
@@ -98,7 +98,7 @@ public sealed class Failure
         }
 
         string message = string.IsNullOrEmpty(operation) ? exception.Message : $"{operation}: {exception.Message}";
-        return new Failure(kind, level, message, exception, sender, phase);
+        return new Failure(kind, level, message, exception, sender, stage);
     }
 
     /// <summary>

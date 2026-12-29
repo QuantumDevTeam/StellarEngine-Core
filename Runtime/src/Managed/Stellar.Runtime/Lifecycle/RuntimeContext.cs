@@ -3,7 +3,6 @@
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.JobSystem;
-using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.LoggingSystem;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Services;
@@ -13,7 +12,7 @@ using Stellar.Runtime.Diagnostics;
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Hosting;
 using Stellar.Runtime.Loops;
-using Stellar.Runtime.Phasing;
+using Stellar.Runtime.Pipelines;
 using Stellar.Runtime.Modules;
 using Stellar.Runtime.Modules.Loading;
 using Stellar.Runtime.Threading;
@@ -106,9 +105,9 @@ public sealed class RuntimeContext
     public LoopMaintainer Maintainer { get; }
 
     /// <summary>
-    /// Gets the phases of the engine, once the module that owns the services has given the clocks.
+    /// Gets the pipeline of the main loop, once the module that owns the services has given the clocks.
     /// </summary>
-    public Phases? MainPhases { get; private set; }
+    public Pipeline? MainPipeline { get; private set; }
 
     /// <summary>
     /// Gets the engine: the runtime runs everything in its scope (<see cref="Kernel.Lifecycle.EngineScope"/>).
@@ -158,19 +157,19 @@ public sealed class RuntimeContext
     }
 
     /// <summary>
-    /// Makes the phases and the timers on the clocks of the engine. They only run in the last stage, but the modules add
+    /// Makes the pipeline and the timers on the clocks of the engine. They only run in the last stage, but the modules add
     /// to them, and schedule on them, as they start.
     /// </summary>
     /// <param name="timing">The clocks, from the module that owns the services.</param>
-    public void MakePhases(ITimingSystem timing)
+    public void MakePipeline(ITimingSystem timing)
     {
         timing.Engine.FixedStep = Settings.FixedTimeStep;
 
-        MainPhases = Engine.SetTiming(timing);
-        MainPhases.MaxDeltaTime = Settings.MaxDeltaTime;
-        MainPhases.MaxFixedSteps = Settings.MaxFixedSteps;
+        MainPipeline = Engine.SetTiming(timing);
+        MainPipeline.MaxDeltaTime = Settings.MaxDeltaTime;
+        MainPipeline.MaxFixedSteps = Settings.MaxFixedSteps;
 
-        MainPhases.JobSystem = () => Services?.Find<IJobSystem>();
+        MainPipeline.JobSystem = () => Services?.Find<IJobSystem>();
     }
 
     /// <summary>

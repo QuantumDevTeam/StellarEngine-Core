@@ -32,7 +32,7 @@ public interface IJobScheduler
     /// <exception cref="InvalidOperationException">A job with the same identifier has not ended yet.</exception>
     /// <remarks>
     /// Dependencies are jobs given before: live ones, or ended ones the scheduler still remembers. A dependency that
-    /// failed, was cancelled or is unknown cancels the job at once (<see cref="JobState.CancelReasons"/>).
+    /// failed, was canceled or is unknown cancels the job at once (<see cref="JobState.CancelReasons"/>).
     /// </remarks>
     void Schedule(IJob job);
 
@@ -65,7 +65,7 @@ public interface IJobScheduler
     /// <param name="job">The identifier of the job.</param>
     /// <returns>Its state; <see cref="JobStatus.Unknown"/> if the scheduler does not know it.</returns>
     /// <remarks>
-    /// A cancelled job tells why (<see cref="JobState.CancelReasons"/>) and because of which job
+    /// A canceled job tells why (<see cref="JobState.CancelReasons"/>) and because of which job
     /// (<see cref="JobState.Cause"/>).
     /// </remarks>
     JobState GetState(Identifier job);
@@ -89,21 +89,21 @@ public interface IJobScheduler
     /// <param name="job">The identifier of the job.</param>
     /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
     /// <returns>Whether it has ended; <c>true</c> for a job the scheduler does not know.</returns>
-    /// <remarks>By default it is <see cref="WaitFor"/>.</remarks>
+    /// <remarks>By default, it is <see cref="WaitFor"/>.</remarks>
     bool WaitForOnly(Identifier job, double maxTime = double.PositiveInfinity)
     {
         return WaitFor(job, maxTime);
     }
 
     /// <summary>
-    /// Blocks the calling thread until every job that must end before a phase (<see cref="IJob.Deadline"/>) has ended,
-    /// helping with them as <see cref="WaitForOnly"/> does. The phases of the main loop call it before each one.
+    /// Blocks the calling thread until every job that must end before a stage (<see cref="IJob.Deadline"/>) has ended,
+    /// helping with them as <see cref="WaitForOnly"/> does. The pipeline of the main loop calls it before each one.
     /// </summary>
-    /// <param name="phase">The phase about to run.</param>
+    /// <param name="stage">The stage about to run.</param>
     /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
     /// <returns>Whether they have ended; <c>false</c> when the time ran out first, and they are still waited for.</returns>
-    /// <remarks>By default there are no deadlines, and nothing is waited for.</remarks>
-    bool WaitForDeadline(FramePhase phase, double maxTime = double.PositiveInfinity)
+    /// <remarks>By default, there are no deadlines, and nothing is waited for.</remarks>
+    bool WaitForDeadline(PipelineStage stage, double maxTime = double.PositiveInfinity)
     {
         return true;
     }
@@ -113,7 +113,7 @@ public interface IJobScheduler
     /// </summary>
     /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
     /// <returns>Whether every job has ended; <c>false</c> when the time ran out first.</returns>
-    /// <remarks>Nothing is cancelled when the time runs out. A job given meanwhile is waited for too.</remarks>
+    /// <remarks>Nothing is canceled when the time runs out. A job given meanwhile is waited for too.</remarks>
     bool WaitForCompletion(double maxTime = double.PositiveInfinity);
 
     /// <summary>

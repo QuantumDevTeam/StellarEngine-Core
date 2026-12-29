@@ -1,13 +1,13 @@
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Phasing;
+namespace Stellar.Runtime.Pipelines;
 
 /// <summary>
 /// The fixed steps of one clock: how many are made, when the next one is due, and who makes them.
 /// </summary>
 /// <param name="clock">The clock.</param>
 /// <remarks>
-/// It does not add up the time of frames: a step has a number, and its moment is worked out from that number. So the
+/// It does not add up the times of the runs: a step has a number, and its moment is worked out from that number. So the
 /// moments are the same at any frame rate, and no error piles up. <see cref="FixedSteps"/> keeps one for each clock
 /// somebody makes fixed steps on; it starts from step 1 again if everyone leaves the clock and comes back.
 /// </remarks>
@@ -120,10 +120,10 @@ internal sealed class StepClock(IClock clock)
     /// <summary>
     /// Reads the clock. The first time, the steps begin to count from there.
     /// </summary>
-    /// <param name="moments">What time it is.</param>
-    public void Read(FrameMoments moments)
+    /// <param name="sources">What time it is.</param>
+    public void Read(SourceReadings sources)
     {
-        moments.Read(Clock, out _now, out _);
+        sources.Read(Clock, out _now, out _);
         _rate = Clock.Rate;
         Made = 0;
 
