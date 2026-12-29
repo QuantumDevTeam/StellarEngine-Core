@@ -243,6 +243,99 @@ created by modules:
 Each loop has its own clock (a new one below the engine clock, unless it is given one), so it can be paused or slowed
 apart from the others.
 
+## The maintainer
+
+> Being built: the types are here and tested, but the engine still runs on `IMainLoop`. Nothing gives a module the
+> maintainer yet.
+
+The maintainer (`IMaintainer`) leads the engine on its main thread. It starts and stops the loops, runs what is posted to
+the main thread, and calls the work it maintains.
+
+A loop (`ILoop`) is any work that goes on until it is asked to stop: frames are one kind of it. The base class is
+`Loop<TMeta>`; the meta has the settings and the state.
+
+```csharp
+public sealed class Heartbeat() : Loop<LoopMeta>(new LoopMeta("Heartbeat", LoopPlacement.Async))
+{
+    public override async ValueTask Run(ILoopContext context)
+    {
+        while (await context.WaitAsync(TimeSpan.FromSeconds(1)))
+        {
+            context.Guard(Send, "the heartbeat");
+        }
+    }
+}
+```
+
+| `LoopPlacement` | Runs | For |
+|---|---|---|
+| `Thread` | on a thread of its own; `await` comes back to it | frames, a simulation |
+| `MainThread` | on the main thread; the maintainer works while the loop waits | simple applications |
+| `Async` | on no thread of its own | network, files |
+
+What a failure means:
+
+| | |
+|---|---|
+| An exception gets out of `Run` | the engine stops |
+| A failure in `ILoopContext.Guard` | the reaction decides: the loop goes on, stops, or the engine does. The main loop (`IMaintainer.Main`) takes the engine with it |
+| `OperationCanceledException` | a usual end after a request to stop; a failure otherwise |
+
+A loop of the main thread occupies it while it waits: run one at a time. The second one runs inside the wait of the first,
+and the first stands until it has ended.
+
+A loop that runs in frames derives from `FrameLoop<TMeta>` and says what a frame is; the base waits until the next one is
+due. The frames are counted from the moments they were due, so they do not drift, and the ones missed by a late frame are
+not run.
+
+```csharp
+public sealed class Preview() : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("Preview") { TargetFrameRate = 30 })
+{
+    protected override ValueTask Frame(ILoopContext context)
+    {
+        context.Guard(Draw, "the preview");
+        return default;
+    }
+}
+```
+
+| `FrameLoopMeta` | |
+|---|---|
+| `TargetFrameRate` | frames per second; 0 for as fast as possible |
+| `PaceClock` | the clock those seconds are counted on; the machine by default |
+| `MaxFrames` | the loop ends after so many; 0 for no limit |
+| `FrameIndex` | the current frame, from 0 on every run |
+
+It has no phases, participants or steps of clocks yet: those are still in `IMainLoop`. On Windows a loop with a rate sleeps
+no finer than its system does: at 60 frames per second a frame takes 15 or 31 ms, 16.7 on average. Only a loop of the main
+thread under `MaintainerIdle.Both` or `Spin` is exact, and it occupies a core.
+
+Work without a loop of its own implements `IMaintained` and is added with `IMaintainer.Add`. It is called on the main
+thread when it is added, and after that only when `IMaintainer.Wake` asks for it, now or in some time. The next call does not
+come before the previous one has ended, so the work may `await` a file.
+
+`MaintainedTimers` is such work: timers on any clock, run on the main thread.
+
+```csharp
+var timers = new MaintainedTimers(maintainer, catcher, control, timing.System.Source);
+maintainer.Add(timers);
+timers.Schedule(timing.Engine, delay: 2, Save, period: 60);
+```
+
+It sleeps until the first timer is due, and a clock that is paused or changes its rate tells it. That works for clocks that
+go by the source given last, the machine; the clocks of other sources are looked at every 10 ms.
+
+The maintainer has no rate. While there is nothing to do it is idle, as `IMaintainer.Idle` says:
+
+| `MaintainerIdle` | | On Windows |
+|---|---|---|
+| `Wait` | sleeps | up to 15 ms late |
+| `Spin` | never sleeps, occupies a core | on time |
+| `Both` | sleeps, then spins for the last `SpinWindow` (16 ms) | on time; something due every 16 ms or more often occupies a core |
+
+What is posted to the main thread wakes it at once in every mode. A stopping engine waits for its loops up to `StopTimeout`,
+and still runs what they post meanwhile.
+
 ## Fixed steps
 
 `FixedUpdate` is an update at the pace of a clock, not of the frames. The frame only says what time it is; the steps due
