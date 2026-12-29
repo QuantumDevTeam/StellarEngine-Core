@@ -56,16 +56,18 @@ public sealed class RuntimeHostTests : IDisposable
     {
         Run().Should().Be(RuntimeExitCodes.Success, _output.ToString());
 
-        _events.Should().StartWith(
-        [
-            "host:run control=True loop=False",
-            "app:run context=Stellar.Module:Stellar.Runtime.Tests.Application host=Default loop=True main=True engine=Stellar.Runtime.Tests.Application clock=Engine",
-            "app:update 0",
-            "app:render 0",
-            "app:update 1",
-            "app:render 1",
-            "app:update 2"
-        ]);
+        _events
+            .Should()
+            .StartWith(
+            [
+                "host:run control=True phases=False",
+                "app:run context=Stellar.Module:Stellar.Runtime.Tests.Application host=Default phases=True main=True engine=Stellar.Runtime.Tests.Application clock=Engine",
+                "app:update 0",
+                "app:render 0",
+                "app:update 1",
+                "app:render 1",
+                "app:update 2"
+            ]);
 
         _events.Should().EndWith(["app:stop Regular", "app:dispose", "host:stop Regular", "host:dispose"]);
     }
@@ -114,15 +116,26 @@ public sealed class RuntimeHostTests : IDisposable
     }
 
     [Fact]
-    public void TheEngine_HasNoClocksAndNoLoops_BeforeTheFirstModuleStarts()
+    public void TheEngine_HasNoClocksAndNoPhases_BeforeTheFirstModuleStarts()
     {
         using var host = new RuntimeHost(new RuntimeLaunch(Application, baseDirectory: Fixtures),
             log: new RuntimeLog(fallback: _output));
 
-        host.Context.Loops.Should().BeNull();
-        ((Action)(() => _ = host.Context.Engine.Timing)).Should().Throw<InvalidOperationException>()
+        host.Context.MainPhases.Should().BeNull();
+        ((Action)(() => _ = host.Context.Engine.Timing))
+            .Should()
+            .Throw<InvalidOperationException>()
             .WithMessage("*Stellar.Core*");
-        ((Action)(() => _ = host.Context.Engine.Loops)).Should().Throw<InvalidOperationException>();
+        ((Action)(() => _ = host.Context.Engine.MainPhases)).Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void Run_WithoutALoop_GoesOnUntilAskedToStop_AndSaysThatNobodyCallsThePhases()
+    {
+        Run("no-loop").Should().Be(RuntimeExitCodes.Success, _output.ToString());
+
+        _events.Should().Contain(e => e.StartsWith("report:Warning:There is a participant of the phases"));
+        _events.Should().NotContain(e => e.StartsWith("app:update")).And.EndWith("host:dispose");
     }
 
     [Fact]
@@ -132,7 +145,7 @@ public sealed class RuntimeHostTests : IDisposable
 
         Run(arguments: ["--stellar:MainLoop=true"]).Should().Be(RuntimeExitCodes.Failure);
 
-        _events.Should().Contain(e => e.StartsWith("report:CriticalError:There is no loop to run"));
+        _events.Should().Contain(e => e.StartsWith("report:CriticalError:There are no clocks"));
         _events.Should().NotContain(e => e.StartsWith("app:update")).And.EndWith("host:dispose");
     }
 
@@ -158,8 +171,11 @@ public sealed class RuntimeHostTests : IDisposable
     {
         Run(arguments: ["--stellar:TimeSource=Sound"]).Should().Be(RuntimeExitCodes.Failure);
 
-        _events.Should().Contain(e =>
-            e.StartsWith("report:CriticalError:No module has added the time source") && e.EndsWith("There are: System"));
+        _events
+            .Should()
+            .Contain(e =>
+                e.StartsWith("report:CriticalError:No module has added the time source")
+                && e.EndsWith("There are: System"));
         _events.Should().NotContain(e => e.StartsWith("app:update"));
     }
 

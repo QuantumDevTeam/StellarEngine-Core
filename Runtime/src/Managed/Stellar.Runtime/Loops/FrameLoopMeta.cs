@@ -1,5 +1,7 @@
+using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Loops;
 using Stellar.Kernel.Timing;
+using Stellar.Runtime.Configuration;
 
 namespace Stellar.Runtime.Loops;
 
@@ -66,5 +68,24 @@ public class FrameLoopMeta(string name, LoopPlacement placement = LoopPlacement.
     {
         get => Volatile.Read(ref _frameIndex);
         internal set => Volatile.Write(ref _frameIndex, value);
+    }
+
+    /// <summary>
+    /// Takes <see cref="TargetFrameRate"/> and <see cref="MaxFrames"/> from the settings of the application, the command
+    /// line included. What is not there stays as it is.
+    /// </summary>
+    /// <param name="configuration">The configuration the entry point got.</param>
+    public void Read(RuntimeConfiguration configuration)
+    {
+        var settings = RuntimeSettings.Create(configuration);
+        if (settings.Get(nameof(TargetFrameRate)) is not null)
+        {
+            TargetFrameRate = settings.TargetFrameRate;
+        }
+
+        if (settings.Get(nameof(MaxFrames)) is not null)
+        {
+            MaxFrames = settings.MaxFrames;
+        }
     }
 }

@@ -4,26 +4,26 @@ using Stellar.Kernel.Timing;
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// What a participant of a main loop gets in a fixed step. One concrete type, passed by reference, as
+/// What a participant gets in a fixed step. One concrete type, passed by reference, as
 /// <see cref="FrameContext"/> is.
 /// </summary>
-/// <param name="loop">The loop.</param>
+/// <param name="phases">Who calls it.</param>
 /// <param name="clock">The clock of the participant.</param>
 /// <param name="step">The number of the step, from 1.</param>
 /// <param name="time">The moment the step stands for.</param>
 /// <param name="deltaTime">The length of the step.</param>
 public readonly ref struct FixedContext(
-    IMainLoop loop,
+    IPhases phases,
     IClock clock,
     ulong step,
     double time,
     double deltaTime) : IFixedContext
 {
     /// <inheritdoc/>
-    public IQuantumObject? Sender => Loop;
+    public IQuantumObject? Sender => Phases;
 
     /// <inheritdoc/>
-    public IMainLoop Loop { get; } = loop;
+    public IPhases Phases { get; } = phases;
 
     /// <inheritdoc/>
     public IClock Clock { get; } = clock;

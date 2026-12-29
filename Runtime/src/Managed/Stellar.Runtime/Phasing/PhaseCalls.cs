@@ -3,15 +3,15 @@ using System.Runtime.CompilerServices;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Profiling;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
 /// Runs a phase of a frame: calls the participants that have code for it, each caught on its own.
 /// </summary>
-/// <param name="loop">The loop, as the participants see it.</param>
+/// <param name="owner">The phases, as the participants see them.</param>
 /// <param name="participants">The participants.</param>
 /// <param name="failures">Takes what they throw.</param>
-internal sealed class LoopPhases(IMainLoop loop, Participants participants, LoopFailures failures)
+internal sealed class PhaseCalls(IPhases owner, Participants participants, PhaseFailures failures)
 {
     /// <summary>
     /// The phases of a frame, in the order they run.
@@ -36,7 +36,7 @@ internal sealed class LoopPhases(IMainLoop loop, Participants participants, Loop
     /// <param name="clock">Its clock, already at the step to be made.</param>
     private void CallFixed(Participant participant, StepClock clock)
     {
-        var context = new FixedContext(loop, clock.Clock, clock.Step, clock.Time, clock.Length);
+        var context = new FixedContext(owner, clock.Clock, clock.Step, clock.Time, clock.Length);
 
         participant.FixedUpdatable!.FixedUpdate(in context);
     }
@@ -89,7 +89,7 @@ internal sealed class LoopPhases(IMainLoop loop, Participants participants, Loop
         Participant participant, ClockFrame frame, FramePhase phase,
         ulong frameIndex, double unscaledDelta)
     {
-        var context = new FrameContext(loop, phase, frameIndex,
+        var context = new FrameContext(owner, phase, frameIndex,
             participant.Clock, frame.Time, frame.Delta, unscaledDelta, frame.FixedAlpha);
 
         switch (phase)

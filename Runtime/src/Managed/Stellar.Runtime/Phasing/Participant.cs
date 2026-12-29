@@ -6,29 +6,29 @@ using Stellar.Kernel.Profiling;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
-/// One object the loop calls every frame: the object itself, and what the loop has to know to call it.
+/// One object called in the phases: the object itself, and what has to be known to call it.
 /// </summary>
-/// <param name="quant">The object given to <c>IMainLoop.Add</c>.</param>
+/// <param name="quant">The object given to <c>IPhases.Add</c>.</param>
 /// <param name="clock">The clock it lives by.</param>
 /// <param name="order">Its place among the others: lower is called earlier.</param>
 /// <param name="sequence">Its number of arrival, for objects of the same order.</param>
 /// <remarks>
-/// The game adds an <see cref="IQuant"/>, the loop wraps it in a participant. <see cref="Participants"/> keeps and
-/// sorts them, <see cref="LoopClocks"/> gives them the time of the frame, <see cref="LoopPhases"/> calls them.
+/// The game adds an <see cref="IQuant"/>, it is wrapped in a participant. <see cref="Participants"/> keeps and
+/// sorts them, <see cref="PhaseClocks"/> gives them the time of the frame, <see cref="PhaseCalls"/> calls them.
 /// </remarks>
 internal sealed class Participant(IQuant quant, IClock clock, int order, long sequence)
 {
     /// <summary>
     /// For each type of object, which phases it has code for, indexed by <see cref="FramePhase"/>. Worked out by
-    /// reflection once per type, and shared by every loop.
+    /// reflection once per type, and shared by all phases.
     /// </summary>
     private static readonly ConcurrentDictionary<Type, bool[]> PhasesOfTypes = new();
 
     /// <summary>
-    /// Gets the object itself. Also, its identity: the loop finds a participant to remove by it.
+    /// Gets the object itself. Also, its identity: a participant to remove is found by it.
     /// </summary>
     public IQuant Quant { get; } = quant;
 
@@ -79,16 +79,16 @@ internal sealed class Participant(IQuant quant, IClock clock, int order, long se
     private int _marker;
 
     /// <summary>
-    /// Gets or sets what its clock shows in the current frame. <see cref="LoopClocks.Follow(Participant)"/> sets it
+    /// Gets or sets what its clock shows in the current frame. <see cref="PhaseClocks.Follow(Participant)"/> sets it
     /// before the phases; <c>null</c> only until its first frame.
     /// </summary>
     public ClockFrame? Frame { get; set; }
 
     /// <summary>
-    /// Tells whether the loop can call an object at all: it has at least one of the three contracts.
+    /// Tells whether an object can be called at all: it has at least one of the three contracts.
     /// </summary>
     /// <param name="quant">The object.</param>
-    /// <returns><c>false</c>: <c>IMainLoop.Add</c> refuses it.</returns>
+    /// <returns><c>false</c>: <c>IPhases.Add</c> refuses it.</returns>
     public static bool TakesPart(IQuant quant)
     {
         return quant is IUpdatable or IFixedUpdatable or IRenderable;

@@ -3,15 +3,15 @@ using Stellar.Kernel.Lifecycle;
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Lifecycle;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
-/// What a loop does with a failure in a frame: tells the failure system, which decides whether the engine stops.
+/// What happens to a failure in a phase: the failure system is told, and decides whether the engine stops.
 /// </summary>
-/// <param name="loop">The loop.</param>
-/// <param name="catcher">Catches what runs in the loop.</param>
+/// <param name="owner">The phases.</param>
+/// <param name="catcher">Catches what they run.</param>
 /// <param name="control">The control of the engine.</param>
-internal sealed class LoopFailures(IMainLoop loop, Catcher catcher, EngineControl control)
+internal sealed class PhaseFailures(IPhases owner, Catcher catcher, EngineControl control)
 {
     /// <summary>
     /// Stops the engine if the failure system said so.
@@ -29,11 +29,11 @@ internal sealed class LoopFailures(IMainLoop loop, Catcher catcher, EngineContro
     /// Tells the failure system about an exception already caught in a phase.
     /// </summary>
     /// <param name="exception">The exception.</param>
-    /// <param name="what">What threw it, without the name of the loop.</param>
+    /// <param name="what">What threw it, without the name of the phases.</param>
     /// <param name="phase">The phase.</param>
     public void Report(Exception exception, string what, FramePhase phase)
     {
-        Decide(catcher.Report(exception, $"{what} in {loop.Name}", sender: loop, phase: phase));
+        Decide(catcher.Report(exception, $"{what} in {owner.Label.Name}", sender: owner, phase: phase));
     }
 
     /// <summary>
@@ -43,6 +43,6 @@ internal sealed class LoopFailures(IMainLoop loop, Catcher catcher, EngineContro
     /// <param name="what">What it is, for the message.</param>
     public void Guard(Action callback, string what)
     {
-        Decide(catcher.Guard(callback, what, FailureKind.Engine, loop));
+        Decide(catcher.Guard(callback, what, FailureKind.Engine, owner));
     }
 }

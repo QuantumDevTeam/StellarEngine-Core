@@ -1,7 +1,7 @@
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// The phases of one frame of a main loop, in execution order.
+/// The phases, in the usual order of a frame. Whoever runs them (<see cref="IPhases.Run"/>) may take another.
 /// </summary>
 public enum FramePhase
 {

@@ -150,10 +150,19 @@ public class EngineInstanceTests
 
         public ITimingSystem Timing => throw new NotSupportedException();
 
-        public IMainLoops Loops => throw new NotSupportedException();
+        public Kernel.Loops.IMaintainer Maintainer => throw new NotSupportedException();
+
+        public IPhases MainPhases => throw new NotSupportedException();
+
+        public ITimers Timers => throw new NotSupportedException();
 
         public IMainThreadDispatcher Dispatcher => throw new NotSupportedException();
 
         public IServiceCatalog Services => CoreEngine.For(this).Services;
+
+        public IPhases CreatePhases(string name, IClock? clock = null)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

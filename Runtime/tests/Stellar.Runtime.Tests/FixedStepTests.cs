@@ -7,8 +7,7 @@ using Stellar.Kernel.Timing;
 using Stellar.Runtime.Diagnostics;
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Lifecycle;
-using Stellar.Runtime.Loop;
-using Stellar.Runtime.Threading;
+using Stellar.Runtime.Phasing;
 
 namespace Stellar.Runtime.Tests;
 
@@ -24,27 +23,21 @@ public sealed class FixedStepTests
     private const double Limit = 60;
 
     private readonly List<string> _calls = [];
-    private readonly MainThreadDispatcher _dispatcher = new();
     private readonly EngineControl _control = new();
     private readonly ManualTimeSource _source = new();
     private readonly TimingSystem _timing;
-    private readonly MainLoops _loops;
+    private readonly Phases _phases;
 
     public FixedStepTests()
     {
         _timing = new TimingSystem(_source, 0) { Engine = { FixedStep = Step } };
-        _loops = new MainLoops(
-            new MainLoopOptions { Name = "Main", MaxDeltaTime = 0 }, _timing, _dispatcher,
+        _phases = new Phases("Main", _timing.Engine,
             new RuntimeCatchers(new RuntimeLog(fallback: new StringWriter()), () => null, () => false).MainLoop,
-            _control);
+            _control) { MaxDeltaTime = 0 };
     }
-
-    private MainLoop Loop => _loops.PrimaryLoop;
 
     public void Dispose()
     {
-        _loops.Stop();
-        _dispatcher.Dispose();
         _control.Dispose();
     }
 
@@ -53,7 +46,7 @@ public sealed class FixedStepTests
         foreach (double time in times)
         {
             _source.Now = time;
-            Loop.RunFrame();
+            _phases.RunFrame();
         }
     }
 
@@ -64,7 +57,7 @@ public sealed class FixedStepTests
 
     private void RecordJobs()
     {
-        Loop.JobSystem = () => RecordingScheduler.System(phase =>
+        _phases.JobSystem = () => RecordingScheduler.System(phase =>
         {
             if (phase == FramePhase.FixedUpdate)
             {
@@ -81,7 +74,7 @@ public sealed class FixedStepTests
     public void ATimeSet_NeitherMakesNorMissesSteps(double time)
     {
         ulong last = 0;
-        Loop.Add(new StepCounter(step => last = step));
+        _phases.Add(new StepCounter(step => last = step));
         Frames(0, 1);
         last.Should().Be(8);
 
@@ -95,10 +88,10 @@ public sealed class FixedStepTests
     public void TheMostStepsInAFrame_ChangesWhileTheLoopRuns()
     {
         ulong last = 0;
-        Loop.Add(new StepCounter(step => last = step));
+        _phases.Add(new StepCounter(step => last = step));
         Frames(0);
 
-        Loop.MaxFixedSteps = 2;
+        _phases.MaxFixedSteps = 2;
         Frames(1);
 
         last.Should().Be(2);
@@ -107,8 +100,8 @@ public sealed class FixedStepTests
     [Fact]
     public void EveryoneMakesAStep_BeforeAnyoneMakesTheNext()
     {
-        Loop.Add(new Body((in FixedContext _) => _calls.Add("a")));
-        Loop.Add(new Body((in FixedContext _) => _calls.Add("b")));
+        _phases.Add(new Body((in FixedContext _) => _calls.Add("a")));
+        _phases.Add(new Body((in FixedContext _) => _calls.Add("b")));
 
         Frames(0, 2 * Step);
 
@@ -119,8 +112,8 @@ public sealed class FixedStepTests
     public void EachClock_MakesItsOwnNumberOfSteps()
     {
         IClock slow = _timing.CreateClock("slow", scale: 0.5);
-        Loop.Add(new Body((in FixedContext _) => _calls.Add("slow")), slow);
-        Loop.Add(new Body((in FixedContext _) => _calls.Add("full")));
+        _phases.Add(new Body((in FixedContext _) => _calls.Add("slow")), slow);
+        _phases.Add(new Body((in FixedContext _) => _calls.Add("full")));
 
         Frames(0, 4 * Step);
 
@@ -131,7 +124,7 @@ public sealed class FixedStepTests
     [Fact]
     public void AFrameWithoutSteps_DoesNotWaitForTheirJobs()
     {
-        Loop.Add(new Body((in FixedContext _) => _calls.Add("step")));
+        _phases.Add(new Body((in FixedContext _) => _calls.Add("step")));
         RecordJobs();
 
         Frames(0, Step / 4, Step / 2);
@@ -142,7 +135,7 @@ public sealed class FixedStepTests
     [Fact]
     public void EachStep_WaitsForItsJobs()
     {
-        Loop.Add(new Body((in FixedContext _) => _calls.Add("step")));
+        _phases.Add(new Body((in FixedContext _) => _calls.Add("step")));
         RecordJobs();
 
         Frames(0, 3 * Step);
@@ -153,7 +146,7 @@ public sealed class FixedStepTests
     [Fact]
     public void AStopAskedForInAStep_LeavesTheNextOnesOut()
     {
-        Loop.Add(new Body((in FixedContext _) =>
+        _phases.Add(new Body((in FixedContext _) =>
         {
             _calls.Add("step");
             _control.RequestStop(StopReason.Regular);
@@ -168,7 +161,7 @@ public sealed class FixedStepTests
     public void AStep_HasItsOwnNumberAndTime_WhateverTheFrame()
     {
         List<(ulong Step, double Time, double Delta)> steps = [];
-        Loop.Add(new Body((in FixedContext context) => steps.Add((context.Step, context.Time, context.DeltaTime))));
+        _phases.Add(new Body((in FixedContext context) => steps.Add((context.Step, context.Time, context.DeltaTime))));
 
         // One step in the second frame, two in the third, none of them at the moment of its frame
         Frames(10, 10 + 1.5 * Step, 10 + 3.75 * Step);
@@ -180,8 +173,8 @@ public sealed class FixedStepTests
     public void StepsOfDifferentClocks_GoInTheOrderOfTheirMoments()
     {
         IClock slow = _timing.CreateClock("slow", scale: 0.4);
-        Loop.Add(new Body((in FixedContext context) => _calls.Add($"slow {context.Step}")), slow);
-        Loop.Add(new Body((in FixedContext context) => _calls.Add($"full {context.Step}")));
+        _phases.Add(new Body((in FixedContext context) => _calls.Add($"slow {context.Step}")), slow);
+        _phases.Add(new Body((in FixedContext context) => _calls.Add($"full {context.Step}")));
 
         // A step of the slow clock takes 2.5 steps of the other; at the fifth they meet
         Frames(0, 5 * Step);
@@ -199,9 +192,9 @@ public sealed class FixedStepTests
         IClock third = _timing.CreateClock("third", scale: 0.4);
         IClock twin = _timing.CreateClock("twin");
         _timing.Engine.FixedStep = 0.02;
-        Loop.Add(new Body((in FixedContext context) => _calls.Add($"full {context.Step}")));
-        Loop.Add(new Body((in FixedContext context) => _calls.Add($"twin {context.Step}")), twin);
-        Loop.Add(new Body((in FixedContext context) => _calls.Add($"third {context.Step}")), third);
+        _phases.Add(new Body((in FixedContext context) => _calls.Add($"full {context.Step}")));
+        _phases.Add(new Body((in FixedContext context) => _calls.Add($"twin {context.Step}")), twin);
+        _phases.Add(new Body((in FixedContext context) => _calls.Add($"third {context.Step}")), third);
 
         // What it must be, by moments of half a step: the third clock needs five of them
         List<string> expected = [];
@@ -232,7 +225,7 @@ public sealed class FixedStepTests
     public void WhatIsTooMuchForAFrame_IsDropped_AndNoNumberIsSkipped()
     {
         List<ulong> steps = [];
-        Loop.Add(new Body((in FixedContext context) => steps.Add(context.Step)));
+        _phases.Add(new Body((in FixedContext context) => steps.Add(context.Step)));
 
         Frames(0, 20 * Step);
         steps.Should().Equal(1, 2, 3, 4, 5, 6, 7, 8);
@@ -249,7 +242,7 @@ public sealed class FixedStepTests
     {
         IClock world = _timing.CreateClock("world");
         List<ulong> steps = [];
-        Loop.Add(new Body((in FixedContext context) =>
+        _phases.Add(new Body((in FixedContext context) =>
         {
             steps.Add(context.Step);
             if (context.Step == 2)
@@ -267,14 +260,14 @@ public sealed class FixedStepTests
     }
 
     [Fact]
-    public void APausedLoop_DoesNotSaveStepsForLater()
+    public void PausedPhases_DoNotSaveStepsForLater()
     {
-        Loop.Add(new Body((in FixedContext _) => _calls.Add("step")));
+        _phases.Add(new Body((in FixedContext _) => _calls.Add("step")));
 
         Frames(0);
-        Loop.Pause();
+        _phases.IsPaused = true;
         Frames(Step, 6 * Step);
-        Loop.Resume();
+        _phases.IsPaused = false;
         Frames(6.5 * Step);
         _calls.Should().BeEmpty();
 
@@ -286,7 +279,7 @@ public sealed class FixedStepTests
     public void AClockWithoutAFixedStep_MakesNone_AndHasNothingToCatchUpWithLater()
     {
         _timing.Engine.FixedStep = 0;
-        Loop.Add(new Body((in FixedContext _) => _calls.Add("step")));
+        _phases.Add(new Body((in FixedContext _) => _calls.Add("step")));
 
         Frames(0, 1, 2);
         _calls.Should().BeEmpty();
@@ -300,7 +293,7 @@ public sealed class FixedStepTests
     public void AnotherLengthOfAStep_CountsFromTheLastOne()
     {
         List<(ulong Step, double Time)> steps = [];
-        Loop.Add(new Body((in FixedContext context) => steps.Add((context.Step, context.Time))));
+        _phases.Add(new Body((in FixedContext context) => steps.Add((context.Step, context.Time))));
 
         Frames(0, 2 * Step);
         _timing.Engine.FixedStep = 2 * Step;
@@ -312,12 +305,12 @@ public sealed class FixedStepTests
     [Fact]
     public void AFailedStep_StopsNeitherTheOthers_NorTheNextStep()
     {
-        Loop.Add(new Body((in FixedContext _) =>
+        _phases.Add(new Body((in FixedContext _) =>
         {
             _calls.Add("bad");
             throw new InvalidOperationException("boom");
         }));
-        Loop.Add(new Body((in FixedContext _) => _calls.Add("good")));
+        _phases.Add(new Body((in FixedContext _) => _calls.Add("good")));
 
         Frames(0, 2 * Step);
 
@@ -329,8 +322,8 @@ public sealed class FixedStepTests
     public void TheFrame_KnowsHowFarTheNextStepIs()
     {
         List<double> alphas = [];
-        Loop.Add(new Body((in FixedContext _) => { }));
-        Loop.Add(new Picture(alphas));
+        _phases.Add(new Body((in FixedContext _) => { }));
+        _phases.Add(new Picture(alphas));
 
         Frames(0, 0.25 * Step, 0.5 * Step, Step, 1.75 * Step);
 
@@ -363,14 +356,14 @@ public sealed class FixedStepTests
         var springs = new Springs();
         int first = 0;
         int second = 0;
-        Loop.Add(new Body((in FixedContext context) =>
+        _phases.Add(new Body((in FixedContext context) =>
         {
             if (first++ < steps)
             {
                 springs.MoveFirst(context.DeltaTime);
             }
         }));
-        Loop.Add(new Body((in FixedContext context) =>
+        _phases.Add(new Body((in FixedContext context) =>
         {
             if (second++ < steps)
             {

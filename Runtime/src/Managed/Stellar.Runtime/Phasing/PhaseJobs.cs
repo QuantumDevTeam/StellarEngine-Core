@@ -2,17 +2,17 @@ using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Profiling;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
 /// Keeps the deadlines of jobs (<see cref="IJob.Deadline"/>): a phase starts once the jobs due before it have ended.
 /// </summary>
-/// <param name="loop">The loop: a wait ends when it is asked to stop.</param>
+/// <param name="owner">The phases: a wait ends when they are asked to stop.</param>
 /// <param name="failures">Takes a failure of the wait.</param>
-internal sealed class LoopJobs(MainLoop loop, LoopFailures failures)
+internal sealed class PhaseJobs(Phases owner, PhaseFailures failures)
 {
     /// <summary>
-    /// How long one wait lasts, in seconds: after it the loop looks whether the engine stops, then waits on.
+    /// How long one wait lasts, in seconds: after it comes a look whether the engine stops, then the wait goes on.
     /// </summary>
     private const double Slice = 0.1;
 
@@ -40,7 +40,7 @@ internal sealed class LoopJobs(MainLoop loop, LoopFailures failures)
         {
             while (!jobs.WaitForDeadline(phase, Slice))
             {
-                if (loop.IsStopRequested)
+                if (owner.IsStopRequested)
                 {
                     return;
                 }

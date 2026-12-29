@@ -26,7 +26,7 @@ public sealed class MaintainedTimersTests : IDisposable
     public MaintainedTimersTests()
     {
         _timing = new TimingSystem(_source, 0);
-        _timers = new MaintainedTimers(_maintainer, NewCatcher(), _control, _source);
+        _timers = new MaintainedTimers(_maintainer, _timing.Engine, NewCatcher(), _control, _source);
     }
 
     private Catcher NewCatcher()
@@ -52,7 +52,7 @@ public sealed class MaintainedTimersTests : IDisposable
     public void ATimer_RunsOnce_AndIsNotLookedAtBefore()
     {
         int ran = 0;
-        ITimer timer = _timers.Schedule(_timing.Engine, 2, () => ran++);
+        ITimer timer = _timers.Schedule(2, () => ran++);
         _maintainer.Asked.Should().Be(TimeSpan.Zero, "the maintainer has to learn when it is due");
 
         At(0).Should().Be(TimeSpan.FromSeconds(2));
@@ -68,7 +68,7 @@ public sealed class MaintainedTimersTests : IDisposable
     public void ARepeatingTimer_ThatMissedRuns_RunsOnce_AndStaysOnItsGrid()
     {
         int ran = 0;
-        ITimer timer = _timers.Schedule(_timing.Engine, 1, () => ran++, 1);
+        ITimer timer = _timers.Schedule(1, () => ran++, period: 1);
 
         At(3.25).Should().Be(TimeSpan.FromSeconds(0.75));
         ran.Should().Be(1);
@@ -84,7 +84,7 @@ public sealed class MaintainedTimersTests : IDisposable
     public void TheRateOfTheClock_CountsInTheSleep_AndAStandingClockNeedsNobody()
     {
         IClock clock = _timing.CreateClock("slow", scale: 0.5);
-        _timers.Schedule(clock, 1, () => { });
+        _timers.Schedule(1, () => { }, clock);
         At(0).Should().Be(TimeSpan.FromSeconds(2));
 
         clock.Pause();
@@ -101,7 +101,7 @@ public sealed class MaintainedTimersTests : IDisposable
     public void AClockNobodyCanForesee_IsLookedAtOften()
     {
         IClock clock = _timing.CreateClock("frames", source: new ManualTimeSource());
-        _timers.Schedule(clock, 5, () => { });
+        _timers.Schedule(5, () => { }, clock);
 
         At(0).Should().Be(TimeSpan.FromMilliseconds(10));
     }
@@ -111,8 +111,8 @@ public sealed class MaintainedTimersTests : IDisposable
     {
         IClock clock = _timing.CreateClock("gone");
         int ran = 0;
-        _timers.Schedule(clock, 1, () => ran++);
-        ITimer other = _timers.Schedule(_timing.Engine, 1, () => { });
+        _timers.Schedule(1, () => ran++, clock);
+        ITimer other = _timers.Schedule(1, () => { });
         _timing.Remove(clock);
         other.Cancel();
         At(5).Should().BeNull();
@@ -128,13 +128,13 @@ public sealed class MaintainedTimersTests : IDisposable
     {
         List<string> calls = [];
         ITimer second = null!;
-        _timers.Schedule(_timing.Engine, 1, () =>
+        _timers.Schedule(1, () =>
         {
             calls.Add("first");
             second.Cancel();
-            _timers.Schedule(_timing.Engine, 0, () => calls.Add("added"));
+            _timers.Schedule(0, () => calls.Add("added"));
         });
-        second = _timers.Schedule(_timing.Engine, 1, () => calls.Add("second"));
+        second = _timers.Schedule(1, () => calls.Add("second"));
 
         At(1).Should().Be(TimeSpan.Zero);
         calls.Should().Equal("first");
@@ -151,8 +151,8 @@ public sealed class MaintainedTimersTests : IDisposable
     {
         _reaction = reaction;
         int others = 0;
-        ITimer broken = _timers.Schedule(_timing.Engine, 1, () => throw new InvalidDataException(), 1);
-        _timers.Schedule(_timing.Engine, 1, () => others++);
+        ITimer broken = _timers.Schedule(1, () => throw new InvalidDataException(), period: 1);
+        _timers.Schedule(1, () => others++);
 
         At(1);
 
@@ -168,7 +168,8 @@ public sealed class MaintainedTimersTests : IDisposable
         using var control = new EngineControl();
         var timing = new TimingSystem();
         var maintainer = new LoopMaintainer(dispatcher, NewCatcher(), control);
-        var timers = new MaintainedTimers(maintainer, NewCatcher(), control, timing.System.Source);
+        var timers = new MaintainedTimers(maintainer, timing.Engine, NewCatcher(), control,
+            timing.System.Source);
         maintainer.Add(timers);
         var main = new Thread(() =>
         {
@@ -179,8 +180,7 @@ public sealed class MaintainedTimersTests : IDisposable
 
         var ran = new TaskCompletionSource<(Thread, double)>();
         double asked = timing.Engine.Elapsed;
-        timers.Schedule(timing.Engine, 0.05,
-            () => ran.SetResult((Thread.CurrentThread, timing.Engine.Elapsed)));
+        timers.Schedule(0.05, () => ran.SetResult((Thread.CurrentThread, timing.Engine.Elapsed)));
         (Thread thread, double elapsed) = await ran.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
         control.RequestStop(StopReason.Regular);

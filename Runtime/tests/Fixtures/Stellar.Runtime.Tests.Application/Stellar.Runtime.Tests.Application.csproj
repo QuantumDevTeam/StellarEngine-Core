@@ -11,6 +11,7 @@
 
     <ItemGroup>
         <ProjectReference Include="$(StellarRoot)Kernel/src/Managed/Stellar.Kernel/Stellar.Kernel.csproj"/>
+        <ProjectReference Include="$(StellarRoot)Runtime/src/Managed/Stellar.Runtime/Stellar.Runtime.csproj"/>
         <ProjectReference Include="$(StellarRoot)Runtime/tests/Fixtures/Stellar.Runtime.Tests.Host/Stellar.Runtime.Tests.Host.csproj"/>
     </ItemGroup>
 

@@ -3,7 +3,7 @@ using Stellar.Kernel.Quantization;
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// A quant that takes part in the render phases of the main loop.
+/// A quant that takes part in the render phases.
 /// </summary>
 public interface IRenderable
     : IQuant

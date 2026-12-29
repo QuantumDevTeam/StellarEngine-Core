@@ -2,18 +2,18 @@ using Stellar.Kernel.Timing;
 
 using ITimer = Stellar.Kernel.Timing.ITimer;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Timing;
 
 /// <summary>
-/// Work scheduled on a clock by a main loop.
+/// Work scheduled on a clock.
 /// </summary>
-public sealed class LoopTimer
+public sealed class ClockTimer
     : ITimer
 {
     private long _runs;
     private volatile bool _active = true;
 
-    internal LoopTimer(IClock clock, double delay, double period, Action callback)
+    internal ClockTimer(IClock clock, double delay, double period, Action callback)
     {
         if (period is < 0 or double.NaN)
         {
@@ -53,7 +53,7 @@ public sealed class LoopTimer
     public ulong Runs => (ulong)Interlocked.Read(ref _runs);
 
     /// <inheritdoc/>
-    /// <remarks>A timer on a removed clock has nothing to wait for: the loop drops it.</remarks>
+    /// <remarks>A timer on a removed clock has nothing to wait for: it is dropped.</remarks>
     public bool IsActive => _active && !Clock.IsRemoved;
 
     internal Action Callback { get; }

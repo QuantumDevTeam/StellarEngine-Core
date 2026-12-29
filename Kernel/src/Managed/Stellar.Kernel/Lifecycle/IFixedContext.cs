@@ -4,7 +4,7 @@ using Stellar.Kernel.Timing;
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// What a participant of a main loop gets in a fixed step.
+/// What a participant gets in a fixed step.
 /// </summary>
 /// <remarks>
 /// It says nothing about the frame that happened to run the step: neither its number nor the real time. What is
@@ -36,7 +36,7 @@ public interface IFixedContext
     IClock Clock { get; }
 
     /// <summary>
-    /// Gets the loop running the step.
+    /// Gets who makes the step.
     /// </summary>
-    IMainLoop Loop { get; }
+    IPhases Phases { get; }
 }

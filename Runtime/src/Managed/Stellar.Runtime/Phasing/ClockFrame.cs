@@ -1,12 +1,12 @@
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
 /// What one clock shows in the current frame. Everything on that clock sees the same numbers for the whole frame.
 /// </summary>
 /// <remarks>
-/// <see cref="LoopClocks"/> writes it at the start of a frame; <see cref="LoopPhases"/> reads it to call the
+/// <see cref="PhaseClocks"/> writes it at the start of a frame; <see cref="PhaseCalls"/> reads it to call the
 /// participants. Participants of one clock share one object. It lives from frame to frame: <see cref="Delta"/> is
 /// counted from the <see cref="Elapsed"/> of the previous one.
 /// </remarks>
@@ -46,12 +46,12 @@ internal sealed class ClockFrame
 
     /// <summary>
     /// Whether the clock was read in this frame. It keeps a clock with many participants from being read twice, and
-    /// shows <see cref="LoopClocks.End"/> which clocks nobody needs any more.
+    /// shows <see cref="PhaseClocks.End"/> which clocks nobody needs any more.
     /// </summary>
     public bool Used;
 
     /// <summary>
-    /// Set when the loop has dropped the clock. A participant that still holds this object has to take a new one.
+    /// Set when the clock was dropped. A participant that still holds this object has to take a new one.
     /// </summary>
     public bool Forgotten;
 }

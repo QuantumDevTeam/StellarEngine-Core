@@ -1,15 +1,15 @@
 using Stellar.Kernel.Profiling;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
-/// What a profiler sees of the frames of a loop: their span and index, and what they allocate and collect.
+/// What a profiler sees of the frames of phases: their span and index, and what they allocate and collect.
 /// </summary>
-/// <param name="name">The name of the loop.</param>
-internal sealed class LoopProfile(string name)
+/// <param name="name">The name of the phases.</param>
+internal sealed class PhaseProfile(string name)
 {
     /// <summary>
-    /// Bytes the thread of the loop allocated during a frame.
+    /// Bytes the thread allocated during a frame.
     /// </summary>
     private static readonly ProfilerCounter Allocated = new("Memory.AllocatedInFrame", ProfilerCategory.Memory);
 
@@ -19,7 +19,7 @@ internal sealed class LoopProfile(string name)
     private static readonly ProfilerCounter Collections = new("Memory.Gen0Collections", ProfilerCategory.Memory);
 
     /// <summary>
-    /// The span of a whole frame, named after the loop.
+    /// The span of a whole frame, named after the phases.
     /// </summary>
     private readonly ProfilerMarker _frame = new($"Loop.{name}", ProfilerCategory.Loop);
 

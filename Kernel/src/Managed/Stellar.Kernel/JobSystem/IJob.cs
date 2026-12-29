@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 
+using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.JobSystem;
@@ -40,7 +41,7 @@ public interface IJob
     int Grain { get; }
 
     /// <summary>
-    /// Gets by when a frame needs the job: the primary loop waits for it before that phase.
+    /// Gets by when a frame needs the job: <see cref="IEngineInstance.MainPhases"/> wait for it before that phase.
     /// <see cref="JobDeadline.Default"/> takes the deadline of the job system.
     /// </summary>
     JobDeadline Deadline => JobDeadline.Default;

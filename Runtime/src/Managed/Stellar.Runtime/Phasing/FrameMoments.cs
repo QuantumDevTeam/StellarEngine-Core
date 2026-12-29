@@ -1,12 +1,11 @@
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
-/// The moments of one frame: every time source is asked once, so the clocks of one source agree for the whole frame,
-/// attached loops included.
+/// The moments of one frame: every time source is asked once, so the clocks of one source agree for the whole frame.
 /// </summary>
-/// <remarks>Only the thread of the loop touches it.</remarks>
+/// <remarks>Only the caller of the phases touches it.</remarks>
 internal sealed class FrameMoments
 {
     private Dictionary<ITimeSource, double> _current = new(ReferenceEqualityComparer.Instance);

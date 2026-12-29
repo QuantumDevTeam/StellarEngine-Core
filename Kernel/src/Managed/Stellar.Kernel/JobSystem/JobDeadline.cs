@@ -3,7 +3,7 @@ using Stellar.Kernel.Lifecycle;
 namespace Stellar.Kernel.JobSystem;
 
 /// <summary>
-/// By when a frame needs a job: the primary loop waits for it right before that phase, and helps with it.
+/// By when a frame needs a job: the phases of the main loop wait for it right before that one, and help with it.
 /// </summary>
 /// <remarks>
 /// A phase that has passed when the job is given is the one of the next frame. The phases have the names of

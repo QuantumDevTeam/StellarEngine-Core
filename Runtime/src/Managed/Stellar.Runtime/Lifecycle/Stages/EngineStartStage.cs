@@ -10,7 +10,7 @@ namespace Stellar.Runtime.Lifecycle.Stages;
 
 /// <summary>
 /// Starts the engine: the modules start level by level, Stellar.Core first. It gives the services and the clocks, and
-/// the loops are made on them before the next module starts.
+/// the phases are made on them before the next module starts.
 /// </summary>
 /// <remarks>
 /// With <c>ModuleInitializationParallelism</c> above 1 the modules of a level above the core start side by side, on
@@ -180,8 +180,6 @@ public sealed class EngineStartStage
             ModuleStarter.Stop(context, module);
         }
 
-        // stop loop and exit
-        context.Loops?.Stop();
         return ValueTask.CompletedTask;
     }
 }

@@ -97,7 +97,7 @@ public interface IJobScheduler
 
     /// <summary>
     /// Blocks the calling thread until every job that must end before a phase (<see cref="IJob.Deadline"/>) has ended,
-    /// helping with them as <see cref="WaitForOnly"/> does. The primary loop calls it before each phase.
+    /// helping with them as <see cref="WaitForOnly"/> does. The phases of the main loop call it before each one.
     /// </summary>
     /// <param name="phase">The phase about to run.</param>
     /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>

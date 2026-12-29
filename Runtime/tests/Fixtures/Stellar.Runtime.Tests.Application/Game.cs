@@ -3,9 +3,11 @@ using System.Runtime.Loader;
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.Lifecycle;
+using Stellar.Kernel.Loops;
 using Stellar.Kernel.Services;
 using Stellar.Kernel.Threading;
 using Stellar.Kernel.Timing;
+using Stellar.Runtime.Loops;
 using Stellar.Runtime.Tests.Host;
 
 namespace Stellar.Runtime.Tests.Application;
@@ -29,13 +31,25 @@ public sealed class Game(RuntimeConfiguration configuration)
 
         Events.Add($"app:run context={AssemblyLoadContext.GetLoadContext(GetType().Assembly)?.Name} "
                    + $"host={AssemblyLoadContext.GetLoadContext(typeof(Events).Assembly)?.Name} "
-                   + $"loop={context.Services?.Find<IMainLoop>() is not null} "
+                   + $"phases={context.Services?.Find<IPhases>() is not null} "
                    + $"main={context.Services?.Find<IMainThreadDispatcher>()?.IsMainThread} "
                    + $"engine={context.Engine?.Name} clock={context.Services?.Find<ITimingSystem>()?.Engine.Name}");
 
         if (Behavior == "add-source")
         {
             context.Engine!.Timing.Sources.Set("Game", new StandingTime());
+        }
+
+        if (Behavior == "no-loop")
+        {
+            context.Engine!.Timers.Schedule(0.05, () => _engine?.RequestStop(StopReason.Regular));
+        }
+        else if (context.Services?.Find<IPhases>() is { } phases)
+        {
+            var loop = new GameLoop(phases);
+            loop.Meta.Read(RuntimeConfiguration);
+            context.Engine!.Maintainer.Main = loop;
+            context.Engine!.Maintainer.Start(loop);
         }
 
         return Behavior switch
@@ -79,6 +93,19 @@ public sealed class Game(RuntimeConfiguration configuration)
     public override void Dispose()
     {
         Events.Add("app:dispose");
+    }
+
+    private sealed class GameLoop(IPhases phases)
+        : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("Main", LoopPlacement.MainThread))
+    {
+        protected override ValueTask Frame(ILoopContext context)
+        {
+            phases.Begin(context.StopToken);
+            phases.Run(FramePhase.Update);
+            phases.Run(FramePhase.Render);
+            phases.End();
+            return default;
+        }
     }
 
     private sealed class StandingTime

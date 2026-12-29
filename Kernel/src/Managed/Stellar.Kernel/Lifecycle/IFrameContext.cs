@@ -4,7 +4,7 @@ using Stellar.Kernel.Timing;
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// What a participant of a main loop gets in a phase.
+/// What a participant gets in a phase.
 /// </summary>
 /// <remarks>
 /// The times are those of the clock of the participant (the one it was added with): a participant on a paused or
@@ -19,7 +19,7 @@ public interface IFrameContext
     FramePhase Phase { get; }
 
     /// <summary>
-    /// Gets the number of the current frame of the loop.
+    /// Gets the number of the current frame (<see cref="IPhases.Index"/>).
     /// </summary>
     ulong FrameIndex { get; }
 
@@ -29,7 +29,8 @@ public interface IFrameContext
     double DeltaTime { get; }
 
     /// <summary>
-    /// Gets the time since the previous frame of the loop, in seconds of the time source of its clock: no scale, no
+    /// Gets the time since the previous frame, in seconds of the time source of
+    /// <see cref="ITimers.Clock"/> of the phases: no scale, no
     /// pause.
     /// </summary>
     double UnscaledDeltaTime { get; }
@@ -53,7 +54,7 @@ public interface IFrameContext
     IClock Clock { get; }
 
     /// <summary>
-    /// Gets the loop running the frame.
+    /// Gets who runs the phase.
     /// </summary>
-    IMainLoop Loop { get; }
+    IPhases Phases { get; }
 }

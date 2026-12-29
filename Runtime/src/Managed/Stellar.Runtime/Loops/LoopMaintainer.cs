@@ -19,6 +19,9 @@ public sealed class LoopMaintainer
     private readonly MaintainerFailures _failures;
     private readonly EngineControl _control;
 
+    // Whether Run was called: the loops started before wait for it. Guarded by _gate
+    private bool _isRunning;
+
     // Kept, not made on every turn
     private readonly Action<Action> _runPosted;
 
@@ -193,6 +196,47 @@ public sealed class LoopMaintainer
         }
     }
 
+    private void Launch(LoopContext context)
+    {
+        switch (context.Placement)
+        {
+            case LoopPlacement.Thread:
+                new Thread(() => RunOnThread(context, (MainThreadDispatcher)context.Dispatcher!))
+                {
+                    Name = $"Stellar loop: {context.Loop.Meta.Label.Name}",
+                    IsBackground = true
+                }.Start();
+                break;
+
+            case LoopPlacement.MainThread:
+                Dispatcher.Post(() => _ = RunHere(context));
+                break;
+
+            case LoopPlacement.Async:
+                Task.Run(() => RunHere(context));
+                break;
+        }
+    }
+
+    private void LaunchWaiting()
+    {
+        LoopContext[] waiting;
+        lock (_gate)
+        {
+            _isRunning = true;
+            waiting = [.. _loops];
+            foreach (LoopContext context in waiting)
+            {
+                context.Loop.Meta.Enter(LoopState.Running);
+            }
+        }
+
+        foreach (LoopContext context in waiting)
+        {
+            Launch(context);
+        }
+    }
+
     // Called at once by whoever asks the engine to stop, on their thread
     private void AskEveryoneToStop()
     {
@@ -287,8 +331,9 @@ public sealed class LoopMaintainer
             LoopPlacement.MainThread => Dispatcher,
             _ => null
         };
-        var context = new LoopContext(loop, this, dispatcher, _failures);
+        var context = new LoopContext(loop, this, dispatcher, _failures) { Placement = placement };
 
+        bool isRunning;
         lock (_gate)
         {
             if (_control.IsStopRequested)
@@ -303,26 +348,16 @@ public sealed class LoopMaintainer
             }
 
             _loops.Add(context);
-            loop.Meta.Enter(LoopState.Running);
+            isRunning = _isRunning;
+            if (isRunning)
+            {
+                loop.Meta.Enter(LoopState.Running);
+            }
         }
 
-        switch (placement)
+        if (isRunning)
         {
-            case LoopPlacement.Thread:
-                new Thread(() => RunOnThread(context, dispatcher!))
-                {
-                    Name = $"Stellar loop: {loop.Meta.Label.Name}",
-                    IsBackground = true
-                }.Start();
-                break;
-
-            case LoopPlacement.MainThread:
-                Dispatcher.Post(() => _ = RunHere(context));
-                break;
-
-            default:
-                Task.Run(() => RunHere(context));
-                break;
+            Launch(context);
         }
     }
 
@@ -330,12 +365,26 @@ public sealed class LoopMaintainer
     public Task StopAsync(ILoop loop)
     {
         LoopContext? context;
+        bool isWaiting;
         lock (_gate)
         {
             context = _loops.Find(other => ReferenceEquals(other.Loop, loop));
+            isWaiting = context is not null && !_isRunning;
+            if (isWaiting)
+            {
+                _loops.Remove(context!);
+            }
         }
 
-        context?.RequestStop();
+        if (isWaiting)
+        {
+            End(context!, null);
+        }
+        else
+        {
+            context?.RequestStop();
+        }
+
         return context?.Ended ?? Task.CompletedTask;
     }
 
@@ -371,6 +420,7 @@ public sealed class LoopMaintainer
 
         try
         {
+            LaunchWaiting();
             using CancellationTokenRegistration stop = _control.StopToken.Register(AskEveryoneToStop);
 
             while (true)

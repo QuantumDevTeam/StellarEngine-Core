@@ -1,10 +1,12 @@
-namespace Stellar.Runtime.Loop;
+using Stellar.Runtime.Timing;
+
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
-/// The timers of a loop. They are added from any thread and run on the thread of the loop, at the start of a frame.
+/// The timers of the phases. They are added from any thread and run at the start of a frame, on the thread of the caller.
 /// </summary>
 /// <param name="failures">Takes what the callbacks throw.</param>
-internal sealed class LoopTimers(LoopFailures failures)
+internal sealed class PhaseTimers(PhaseFailures failures)
 {
     /// <summary>
     /// Guards <see cref="_timers"/>: timers are added from any thread.
@@ -14,19 +16,19 @@ internal sealed class LoopTimers(LoopFailures failures)
     /// <summary>
     /// Every timer that has not ended. The ended and the canceled ones are dropped in <see cref="FindDue"/>.
     /// </summary>
-    private readonly List<LoopTimer> _timers = [];
+    private readonly List<ClockTimer> _timers = [];
 
     /// <summary>
     /// The timers to run in this frame, each with how long its clock has run. A list apart, so the callbacks run
     /// outside the lock and may add timers. Empty between frames.
     /// </summary>
-    private readonly List<(LoopTimer Timer, double Elapsed)> _due = [];
+    private readonly List<(ClockTimer Timer, double Elapsed)> _due = [];
 
     /// <summary>
     /// Adds a timer: it may run from the next frame on. From any thread.
     /// </summary>
     /// <param name="timer">The timer.</param>
-    public void Add(LoopTimer timer)
+    public void Add(ClockTimer timer)
     {
         lock (_gate)
         {
@@ -38,11 +40,11 @@ internal sealed class LoopTimers(LoopFailures failures)
     /// Has the clocks of the timers read for this frame: a timer may be the only one on its clock.
     /// </summary>
     /// <param name="clocks">The clocks of the frame.</param>
-    public void Follow(LoopClocks clocks)
+    public void Follow(PhaseClocks clocks)
     {
         lock (_gate)
         {
-            foreach (LoopTimer timer in _timers)
+            foreach (ClockTimer timer in _timers)
             {
                 clocks.Follow(timer.Clock);
             }
@@ -54,7 +56,7 @@ internal sealed class LoopTimers(LoopFailures failures)
     /// were read may have a clock this frame does not know: its turn is the next frame.
     /// </summary>
     /// <param name="clocks">The clocks of the frame.</param>
-    private void FindDue(LoopClocks clocks)
+    private void FindDue(PhaseClocks clocks)
     {
         lock (_gate)
         {
@@ -64,7 +66,7 @@ internal sealed class LoopTimers(LoopFailures failures)
             }
 
             _timers.RemoveAll(static timer => !timer.IsActive);
-            foreach (LoopTimer timer in _timers)
+            foreach (ClockTimer timer in _timers)
             {
                 if (clocks.TryGetElapsed(timer.Clock, out double elapsed) && elapsed >= timer.DueElapsed)
                 {
@@ -78,13 +80,13 @@ internal sealed class LoopTimers(LoopFailures failures)
     /// Runs the timers that are due. A callback may add timers, or cancel one that is due in the same frame.
     /// </summary>
     /// <param name="clocks">The clocks of the frame, already read.</param>
-    public void Run(LoopClocks clocks)
+    public void Run(PhaseClocks clocks)
     {
         FindDue(clocks);
 
         try
         {
-            foreach ((LoopTimer timer, double elapsed) in _due)
+            foreach ((ClockTimer timer, double elapsed) in _due)
             {
                 if (!timer.IsActive)
                 {

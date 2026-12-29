@@ -35,6 +35,9 @@ internal sealed class LoopContext(
     /// <inheritdoc/>
     public bool IsStopRequested => _stop.IsCancellationRequested;
 
+    /// <summary>Gets where the loop was started.</summary>
+    public required LoopPlacement Placement { get; init; }
+
     /// <summary>Gets the loop.</summary>
     public ILoop Loop => loop;
 

@@ -9,38 +9,36 @@ using Stellar.Kernel.Timing;
 using Stellar.Runtime.Diagnostics;
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Lifecycle;
-using Stellar.Runtime.Loop;
-using Stellar.Runtime.Threading;
+using Stellar.Runtime.Phasing;
+using Stellar.Runtime.Timing;
 
 using ITimer = Stellar.Kernel.Timing.ITimer;
 
 namespace Stellar.Runtime.Tests;
 
-public sealed class MainLoopTests : IDisposable
+/// <summary>
+/// The phases: who is called, in which order, on which time.
+/// </summary>
+public sealed class PhasesTests
+    : IDisposable
 {
     private readonly List<string> _calls = [];
     private readonly StringWriter _output = new();
-    private readonly MainThreadDispatcher _dispatcher = new();
     private readonly EngineControl _control = new();
     private readonly ManualTimeSource _source = new();
     private readonly Catcher _catcher;
     private readonly TimingSystem _timing;
-    private readonly MainLoops _loops;
+    private readonly Phases _phases;
 
-    public MainLoopTests()
+    public PhasesTests()
     {
         _catcher = new RuntimeCatchers(new RuntimeLog(fallback: _output), () => null, () => false).MainLoop;
         _timing = new TimingSystem(_source, 0);
-        _loops = new MainLoops(new MainLoopOptions { Name = "Main", MaxDeltaTime = 0 }, _timing, _dispatcher, _catcher,
-            _control);
+        _phases = new Phases("Main", _timing.Engine, _catcher, _control) { MaxDeltaTime = 0 };
     }
-
-    private MainLoop Loop => _loops.PrimaryLoop;
 
     public void Dispose()
     {
-        _loops.Stop();
-        _dispatcher.Dispose();
         _control.Dispose();
     }
 
@@ -49,15 +47,15 @@ public sealed class MainLoopTests : IDisposable
         foreach (double time in times)
         {
             _source.Now = time;
-            Loop.RunFrame();
+            _phases.RunFrame();
         }
     }
 
     [Fact]
     public void TheJobsDueBeforeAPhase_AreWaitedForRightBeforeIt()
     {
-        Loop.Add(new Participant("game", _calls, Phases.Update));
-        Loop.JobSystem = () => RecordingScheduler.System(phase =>
+        _phases.Add(new Participant("game", _calls, Groups.Update));
+        _phases.JobSystem = () => RecordingScheduler.System(phase =>
         {
             _calls.Add($"jobs of {phase}");
             return true;
@@ -72,9 +70,9 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void AJobThatDoesNotEnd_DoesNotKeepTheEngineFromStopping()
     {
-        Loop.Add(new Participant("game", _calls, Phases.Update));
+        _phases.Add(new Participant("game", _calls, Groups.Update));
         int asked = 0;
-        Loop.JobSystem = () => RecordingScheduler.System(_ =>
+        _phases.JobSystem = () => RecordingScheduler.System(_ =>
         {
             if (++asked == 3)
             {
@@ -95,14 +93,14 @@ public sealed class MainLoopTests : IDisposable
     {
         // Another thread may add it between the reading of the clocks and the run of the timers
         IClock clock = _timing.CreateClock("late");
-        var timers = new LoopTimers(new LoopFailures(Loop, _catcher, _control));
-        var clocks = new LoopClocks();
+        var timers = new PhaseTimers(new PhaseFailures(_phases, _catcher, _control));
+        var clocks = new PhaseClocks();
         var moments = new FrameMoments();
         moments.Begin();
         clocks.Begin(moments, 0);
         clocks.End();
         int ran = 0;
-        timers.Add(new LoopTimer(clock, 0, 0, () => ran++));
+        timers.Add(new ClockTimer(clock, 0, 0, () => ran++));
 
         timers.Run(clocks);
         ran.Should().Be(0);
@@ -118,8 +116,8 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void AFailedWait_IsReported_AndTheFrameGoesOn()
     {
-        Loop.Add(new Participant("game", _calls, Phases.Update));
-        Loop.JobSystem = () => RecordingScheduler.System(phase =>
+        _phases.Add(new Participant("game", _calls, Groups.Update));
+        _phases.JobSystem = () => RecordingScheduler.System(phase =>
             phase == FramePhase.Update ? throw new InvalidOperationException("broken wait") : true);
 
         Frames(0);
@@ -129,11 +127,11 @@ public sealed class MainLoopTests : IDisposable
     }
 
     [Fact]
-    public void ARecordedLoop_MarksFramesAndPhases_AndParticipantsOnDemand()
+    public void ARecording_MarksFramesAndPhases_AndParticipantsOnDemand()
     {
         var engine = new RecordedEngine();
         var session = new RecordingSession(ProfilerDetail.Participants);
-        Loop.Add(new Participant("a", _calls));
+        _phases.Add(new Participant("a", _calls));
 
         using (Profiler.Attach(engine, session))
         using (EngineScope.Enter(engine))
@@ -168,7 +166,7 @@ public sealed class MainLoopTests : IDisposable
     public void AFrame_RunsEveryPhase_InOrder()
     {
         _timing.Engine.FixedStep = 0.5;
-        Loop.Add(new Participant("a", _calls));
+        _phases.Add(new Participant("a", _calls));
 
         Frames(0, 0.5);
 
@@ -177,15 +175,15 @@ public sealed class MainLoopTests : IDisposable
             "a Render 0 0", "a PostRender 0 0",
             "a PreUpdate 1 0.5", "a FixedUpdate 1 0.5", "a Update 1 0.5", "a PostUpdate 1 0.5", "a PreRender 1 0.5",
             "a Render 1 0.5", "a PostRender 1 0.5");
-        Loop.FrameIndex.Should().Be(2);
+        _phases.Index.Should().Be(2);
     }
 
     [Fact]
     public void Order_LowerFirst_ThenArrival()
     {
-        Loop.Add(new Participant("game", _calls, Phases.Update));
-        Loop.Add(new Participant("engine", _calls, Phases.Update), order: -10);
-        Loop.Add(new Participant("late", _calls, Phases.Update));
+        _phases.Add(new Participant("game", _calls, Groups.Update));
+        _phases.Add(new Participant("engine", _calls, Groups.Update), order: -10);
+        _phases.Add(new Participant("late", _calls, Groups.Update));
 
         Frames(0);
 
@@ -195,7 +193,7 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void AParticipantOfNoPhase_IsRejected()
     {
-        Action action = () => Loop.Add(new NotAParticipant());
+        Action action = () => _phases.Add(new NotAParticipant());
 
         action.Should().Throw<ArgumentException>().WithMessage("*no phase*");
     }
@@ -203,9 +201,9 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void Changes_TakeEffectNextFrame()
     {
-        var second = new Participant("b", _calls, Phases.Update);
+        var second = new Participant("b", _calls, Groups.Update);
         Participant? first = null;
-        first = new Participant("a", _calls, Phases.Update)
+        first = new Participant("a", _calls, Groups.Update)
         {
             OnUpdate = frame =>
             {
@@ -214,11 +212,11 @@ public sealed class MainLoopTests : IDisposable
                     return;
                 }
 
-                Loop.Remove(first!).Should().BeTrue();
-                Loop.Add(second);
+                _phases.Remove(first!).Should().BeTrue();
+                _phases.Add(second);
             }
         };
-        Loop.Add(first);
+        _phases.Add(first);
 
         Frames(0, 1);
 
@@ -228,9 +226,9 @@ public sealed class MainLoopTests : IDisposable
     [Fact]
     public void AFailingParticipant_DoesNotStopTheOthers_NorTheLoop()
     {
-        Loop.Add(new Participant("bad", _calls, Phases.Update)
+        _phases.Add(new Participant("bad", _calls, Groups.Update)
             { OnUpdate = _ => throw new InvalidOperationException("boom") });
-        Loop.Add(new Participant("good", _calls, Phases.Update));
+        _phases.Add(new Participant("good", _calls, Groups.Update));
 
         Frames(0, 1);
 
@@ -240,26 +238,33 @@ public sealed class MainLoopTests : IDisposable
     }
 
     [Fact]
-    public void APausedLoop_SkipsThePhases_ButRunsPostedWork()
+    public void PausedPhases_AreSkipped_ButTheTimersRun()
     {
         int ran = 0;
-        Loop.Add(new Participant("a", _calls));
-        Loop.Pause();
-        _dispatcher.Post(() => ran++);
+        int ended = 0;
+        _phases.Add(new Participant("a", _calls));
+        _phases.Ended += () => ended++;
+        _phases.Schedule(1, () => ran++);
+        _phases.IsPaused = true;
 
         Frames(0, 1, 2);
 
         _calls.Should().BeEmpty();
         ran.Should().Be(1);
-        Loop.State.Should().Be(EngineState.Paused);
+        ended.Should().Be(0);
+
+        _phases.IsPaused = false;
+        Frames(3);
+        _calls.Should().NotBeEmpty();
+        ended.Should().Be(1);
     }
 
     [Fact]
     public void APausedClock_StopsItsParticipants_AndNobodyElse()
     {
         IClock simulation = _timing.CreateClock("Simulation", scale: 0.5);
-        Loop.Add(new Participant("world", _calls, Phases.Update), simulation);
-        Loop.Add(new Participant("hud", _calls, Phases.Update));
+        _phases.Add(new Participant("world", _calls, Groups.Update), simulation);
+        _phases.Add(new Participant("hud", _calls, Groups.Update));
 
         Frames(0, 1);
         simulation.Pause();
@@ -280,7 +285,7 @@ public sealed class MainLoopTests : IDisposable
     {
         _timing.Engine.FixedStep = 0.125;
         List<double> steps = [];
-        Loop.Add(new Participant("physics", _calls, Phases.Fixed) { OnFixed = delta => steps.Add(delta) });
+        _phases.Add(new Participant("physics", _calls, Groups.Fixed) { OnFixed = delta => steps.Add(delta) });
 
         Frames(0);
         steps.Should().BeEmpty();
@@ -299,8 +304,8 @@ public sealed class MainLoopTests : IDisposable
         IClock simulation = _timing.CreateClock("Simulation");
         int once = 0;
         int repeated = 0;
-        Loop.Schedule(1, () => once++);
-        ITimer timer = Loop.Schedule(1, () => repeated++, simulation, 1);
+        _phases.Schedule(1, () => once++);
+        ITimer timer = _phases.Schedule(1, () => repeated++, simulation, 1);
 
         Frames(0, 0.5);
         once.Should().Be(0);
@@ -328,7 +333,7 @@ public sealed class MainLoopTests : IDisposable
     public void ATimerThatMissedRuns_RunsOnce_AndStaysOnItsGrid()
     {
         List<double> runs = [];
-        Loop.Schedule(1, () => runs.Add(_source.Now), period: 1);
+        _phases.Schedule(1, () => runs.Add(_source.Now), period: 1);
 
         Frames(0, 1, 3.5, 4, 4.5, 5, 7, 7.5, 8);
 
@@ -339,7 +344,7 @@ public sealed class MainLoopTests : IDisposable
     public void ATimerWithAPeriodNearZero_RunsEveryFrame()
     {
         int runs = 0;
-        Loop.Schedule(0, () => runs++, period: double.Epsilon);
+        _phases.Schedule(0, () => runs++, period: double.Epsilon);
 
         Frames(1, 1.25, 1.5, 100);
 
@@ -347,19 +352,19 @@ public sealed class MainLoopTests : IDisposable
     }
 
     [Fact]
-    public void AScaleChangedByPostedWork_DoesNotTakeTheFrameBack()
+    public void AScaleChangedWhileTheFrameBegins_DoesNotTakeItBack()
     {
         IClock simulation = _timing.CreateClock("Simulation");
-        Loop.Add(new Participant("game", _calls, Phases.Update), simulation);
+        _phases.Add(new Participant("game", _calls, Groups.Update), simulation);
         Frames(0, 1);
         _calls.Clear();
 
-        // Runs in the frame of 2, before the clocks are read, and takes half a second itself
-        _dispatcher.Post(() =>
+        // Another thread: after the frame of 2 has asked for its moment, and before it reads the clocks
+        _source.AfterNext = () =>
         {
             _source.Now = 2.5;
             simulation.Scale = 5;
-        });
+        };
         Frames(2, 3);
 
         // From 1 to the 2.5 of the change, then half a second at the new scale: 4 in all
@@ -371,8 +376,8 @@ public sealed class MainLoopTests : IDisposable
     {
         IClock simulation = _timing.CreateClock("Simulation");
         int ran = 0;
-        Loop.Add(new Participant("game", _calls, Phases.Update), simulation);
-        ITimer timer = Loop.Schedule(2, () => ran++, simulation);
+        _phases.Add(new Participant("game", _calls, Groups.Update), simulation);
+        ITimer timer = _phases.Schedule(2, () => ran++, simulation);
         Frames(0, 1);
         _calls.Clear();
 
@@ -384,100 +389,6 @@ public sealed class MainLoopTests : IDisposable
         timer.IsActive.Should().BeFalse("it has nothing to wait for");
     }
 
-    [Fact]
-    public void AnAttachedLoop_RunsAFrameAtTheEndOfEachFrameOfItsHost()
-    {
-        IMainLoop tools = _loops.Create(new MainLoopOptions { Name = "Tools", MaxDeltaTime = 0 });
-        tools.Add(new Participant("tool", _calls, Phases.Update));
-        Loop.Add(new Participant("main", _calls, Phases.Update));
-
-        Frames(0, 1);
-
-        _calls.Should().Equal("main Update 0 0", "tool Update 0 0", "main Update 1 1", "tool Update 1 1");
-        tools.Clock.Parent.Should().BeSameAs(_timing.Engine);
-
-        _loops.Remove(tools).Should().BeTrue();
-        _timing.Find("Tools").Should().BeNull();
-        Frames(2);
-        _calls.Should().EndWith("main Update 2 1");
-    }
-
-    [Fact]
-    public void ADedicatedLoop_RunsOnItsOwnThread_UntilTheLoopsStop()
-    {
-        HashSet<int> threads = [];
-        var loops = new MainLoops(new MainLoopOptions { Name = "Main" }, new TimingSystem(), _dispatcher, _catcher,
-            _control);
-        IMainLoop worker = loops.Create(new MainLoopOptions
-            { Name = "Streaming", Threading = MainLoopThreading.Dedicated, TargetFrameRate = 200 });
-        worker.Add(new Participant("stream", [], Phases.Update)
-        {
-            OnUpdate = _ =>
-            {
-                lock (threads)
-                {
-                    threads.Add(Environment.CurrentManagedThreadId);
-                }
-            }
-        });
-
-        loops.Start();
-        SpinWait.SpinUntil(() => worker.FrameIndex > 3, TimeSpan.FromSeconds(5)).Should().BeTrue();
-        loops.Stop();
-
-        threads.Should().ContainSingle().Which.Should().NotBe(Environment.CurrentManagedThreadId);
-        worker.State.Should().Be(EngineState.Stopped);
-    }
-
-    [Fact]
-    public void Run_StopsWhenAnotherThreadStopsTheEngine()
-    {
-        var loops = new MainLoops(new MainLoopOptions { Name = "Main" }, new TimingSystem(), _dispatcher, _catcher,
-            _control);
-        loops.PrimaryLoop.Add(new Participant("a", _calls, Phases.Update)
-        {
-            OnUpdate = frame =>
-            {
-                if (frame == 5)
-                {
-                    Task.Run(() => _control.RequestStop(StopReason.Regular)).Wait();
-                }
-            }
-        });
-
-        loops.PrimaryLoop.Run();
-
-        loops.PrimaryLoop.FrameIndex.Should().BeInRange(6, 7);
-        loops.PrimaryLoop.State.Should().Be(EngineState.Stopped);
-    }
-
-    [Fact]
-    public void TargetFrameRate_WaitsBetweenFrames_AndRunsPostedWorkMeanwhile()
-    {
-        var loops = new MainLoops(new MainLoopOptions { Name = "Main", TargetFrameRate = 50 }, new TimingSystem(),
-            _dispatcher, _catcher, _control);
-        loops.PrimaryLoop.MaxFrames = 5;
-        int posted = 0;
-        loops.PrimaryLoop.Add(new Participant("a", _calls, Phases.Update)
-        {
-            OnUpdate = frame =>
-            {
-                if (frame == 1)
-                {
-                    Task.Run(() => _dispatcher.Post(() => posted++));
-                }
-            }
-        });
-
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        loops.PrimaryLoop.Run();
-
-        // Four waits of 20 ms between five frames
-        watch.Elapsed.TotalMilliseconds.Should().BeGreaterThan(70);
-        posted.Should().Be(1);
-        _control.StopReason.Should().Be(StopReason.Regular);
-    }
-
     [Theory]
     [InlineData(1)]
     [InlineData(1000)]
@@ -485,9 +396,9 @@ public sealed class MainLoopTests : IDisposable
     {
         IClock game = _timing.CreateClock("Game");
         List<(double Time, double Delta)> frames = [];
-        Loop.Add(new Recorder(frames), game);
+        _phases.Add(new Recorder(frames), game);
         int ran = 0;
-        ITimer timer = Loop.Schedule(5, () => ran++, game);
+        ITimer timer = _phases.Schedule(5, () => ran++, game);
         Frames(0, 3);
 
         game.Time = time;
@@ -505,13 +416,13 @@ public sealed class MainLoopTests : IDisposable
     {
         var other = new ManualTimeSource { Now = 100 };
         List<(double Time, double Delta)> frames = [];
-        Loop.Add(new Recorder(frames));
+        _phases.Add(new Recorder(frames));
         Frames(0, 1);
 
         _timing.Engine.Source = other;
-        Loop.RunFrame();
+        _phases.RunFrame();
         other.Now = 101;
-        Loop.RunFrame();
+        _phases.RunFrame();
 
         frames.Should().Equal((0, 0), (1, 1), (100, 0), (101, 1));
     }
@@ -522,8 +433,8 @@ public sealed class MainLoopTests : IDisposable
         var server = new ManualTimeSource { Now = 50 };
         List<(double Time, double Delta)> game = [];
         List<(double Time, double Delta)> net = [];
-        Loop.Add(new Recorder(game));
-        Loop.Add(new Recorder(net), _timing.CreateClock("Net", source: server));
+        _phases.Add(new Recorder(game));
+        _phases.Add(new Recorder(net), _timing.CreateClock("Net", source: server));
         Frames(0);
 
         server.Now = 53;
@@ -540,9 +451,9 @@ public sealed class MainLoopTests : IDisposable
         var server = new ManualTimeSource();
         List<(double Time, double Delta)> game = [];
         List<(double Time, double Delta)> net = [];
-        Loop.Add(new Recorder(game));
-        Loop.Add(new Recorder(net), _timing.CreateClock("Net", scale: 0.5, source: server));
-        Loop.MaxDeltaTime = 2;
+        _phases.Add(new Recorder(game));
+        _phases.Add(new Recorder(net), _timing.CreateClock("Net", scale: 0.5, source: server));
+        _phases.MaxDeltaTime = 2;
         Frames(0);
 
         server.Now = 8;
@@ -556,206 +467,96 @@ public sealed class MainLoopTests : IDisposable
     public void TheLongestStep_HoldsInTheFrameThatChangesTheSource()
     {
         List<(double Time, double Delta)> frames = [];
-        Loop.Add(new Recorder(frames));
-        Loop.MaxDeltaTime = 0.5;
+        _phases.Add(new Recorder(frames));
+        _phases.MaxDeltaTime = 0.5;
         Frames(0);
 
         // A level was loaded for 10 seconds, then the clock got another source
         _source.Now = 10;
         _timing.Engine.Source = new ManualTimeSource { Now = 3 };
-        Loop.RunFrame();
+        _phases.RunFrame();
 
         frames[1].Should().Be((3, 0.5));
-    }
-
-    [Fact]
-    public void AttachedLoops_SeeTheMomentOfTheirHost()
-    {
-        var counting = new CountingTimeSource();
-        IClock clock = _timing.CreateClock("Counted", source: counting);
-        IMainLoop attached = _loops.Create(new MainLoopOptions { Name = "Attached", Clock = clock });
-        List<(double Time, double Delta)> host = [];
-        List<(double Time, double Delta)> inside = [];
-        Loop.Add(new Recorder(host), clock);
-        attached.Add(new Recorder(inside));
-
-        Frames(0, 1, 2);
-
-        inside.Select(frame => frame.Time).Should().Equal(host.Select(frame => frame.Time));
-    }
-
-    [Fact]
-    public void ThePaceClock_SaysWhenTheNextFrameComes()
-    {
-        var pace = new ManualTimeSource();
-        Loop.PaceClock = _timing.CreateClock("Pace", _timing.System, 0.5, pace);
-        Loop.TargetFrameRate = 1;
-        Loop.MaxFrames = 3;
-        List<double> moments = [];
-        int posted = 0;
-        Loop.Add(new Participant("a", _calls, Phases.Update) { OnUpdate = _ => moments.Add(pace.Now) });
-
-        // Nothing but posted work moves this clock: a frame before its time would see a moment too early
-        using var timer = new Timer(_ => _dispatcher.Post(() =>
-        {
-            posted++;
-            pace.Now += 0.5;
-        }), null, 0, 2);
-        Loop.Run();
-
-        moments.Should().HaveCount(3);
-        moments[1].Should().BeGreaterThanOrEqualTo(2, "a second of the clock is two of its source");
-        moments[2].Should().BeGreaterThanOrEqualTo(4);
-        posted.Should().BeGreaterThanOrEqualTo(8);
-    }
-
-    [Fact]
-    public void APaceClock_ThatIsTakenAwayOrRemoved_LeavesTheMachine()
-    {
-        IClock standing = _timing.CreateClock("Standing");
-        IClock removed = _timing.CreateClock("Removed");
-        Loop.TargetFrameRate = 100;
-        Loop.MaxFrames = 4;
-        Loop.Add(new Participant("a", _calls, Phases.Update)
-        {
-            OnUpdate = frame =>
-            {
-                if (frame == 0)
-                {
-                    Loop.PaceClock = standing;
-                    Task.Delay(20).ContinueWith(_ => Loop.PaceClock = null, TaskScheduler.Default);
-                }
-
-                if (frame == 1)
-                {
-                    Loop.PaceClock = removed;
-                    Task.Delay(20).ContinueWith(_ => _timing.Remove(removed), TaskScheduler.Default);
-                }
-            }
-        });
-
-        Loop.Run();
-
-        Loop.FrameIndex.Should().Be(4);
-    }
-
-    [Fact]
-    public void AFrameRateChangedDuringTheWait_CountsAtOnce()
-    {
-        Loop.TargetFrameRate = 0.001;
-        Loop.MaxFrames = 2;
-        Loop.Add(new Participant("a", _calls, Phases.Update)
-        {
-            OnUpdate = _ => _dispatcher.Post(() => Loop.TargetFrameRate = 1000)
-        });
-
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        Loop.Run();
-
-        watch.Elapsed.TotalSeconds.Should().BeLessThan(10);
-    }
-
-    [Fact]
-    public void ALimitedFrameRate_DoesNotWaitForATimeThatStands()
-    {
-        // The time of the clocks stands still here: the wait goes by the machine
-        Loop.TargetFrameRate = 200;
-        Loop.MaxFrames = 3;
-
-        Loop.Run();
-
-        Loop.FrameIndex.Should().Be(3);
-    }
-
-    [Fact]
-    public void TheFrameRate_ChangesWhileTheLoopRuns()
-    {
-        Loop.MaxFrames = 6;
-        Loop.TargetFrameRate = 1000;
-        Loop.Add(new Participant("a", _calls, Phases.Update)
-        {
-            OnUpdate = frame =>
-            {
-                if (frame == 1)
-                {
-                    Loop.TargetFrameRate = 20;
-                }
-            }
-        });
-
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        Loop.Run();
-
-        // Four waits of 50 ms after the change
-        watch.Elapsed.TotalMilliseconds.Should().BeGreaterThan(150);
     }
 
     [Fact]
     public void TheLongestStep_ChangesWhileTheLoopRuns()
     {
         List<(double Time, double Delta)> frames = [];
-        Loop.Add(new Recorder(frames));
+        _phases.Add(new Recorder(frames));
         Frames(0, 2);
 
-        Loop.MaxDeltaTime = 0.5;
+        _phases.MaxDeltaTime = 0.5;
         Frames(4);
 
         frames.Should().Equal((0, 0), (2, 2), (4, 0.5));
     }
 
     [Fact]
-    public void TheLimitsOfALoop_RefuseWhatMakesNoSense()
+    public void TheLimits_RefuseWhatMakesNoSense()
     {
-        ((Action)(() => Loop.TargetFrameRate = -1)).Should().Throw<ArgumentOutOfRangeException>();
-        ((Action)(() => Loop.MaxDeltaTime = double.NaN)).Should().Throw<ArgumentOutOfRangeException>();
-        ((Action)(() => Loop.MaxFixedSteps = -1)).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => _phases.MaxDeltaTime = double.NaN)).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => _phases.MaxFixedSteps = -1)).Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Fact]
-    public async Task Dispatcher_InvokeAsync_FromAnotherThread_RunsOnTheMainThread()
+    public void OnlyThePhasesThatAreRun_AreCalled_InTheOrderOfTheCaller()
     {
-        int mainThread = Environment.CurrentManagedThreadId;
-        int ranOn = 0;
+        _phases.Add(new Participant("a", _calls));
 
-        var invoked = Task.Run(() => _dispatcher.InvokeAsync(() => ranOn = Environment.CurrentManagedThreadId));
+        _phases.Begin();
+        _phases.Run(FramePhase.Render);
+        _phases.Run(FramePhase.Update);
+        _phases.End();
 
-        while (!invoked.IsCompleted)
-        {
-            _dispatcher.Drain(_catcher, CatchLevel.MainLoop);
-            Thread.Sleep(1);
-        }
-
-        await invoked;
-        ranOn.Should().Be(mainThread);
+        _calls.Should().Equal("a Render 0 0", "a Update 0 0");
     }
 
     [Fact]
-    public void Pump_BringsAwaitBackToTheMainThread()
+    public void TheEnd_IsToldAfterEveryone_AndAFailureInItIsReported()
     {
-        int mainThread = Environment.CurrentManagedThreadId;
+        _phases.Add(new Participant("a", _calls, Groups.Update));
+        _phases.Ended += () => _calls.Add($"ended {_phases.Index}");
+        _phases.Ended += () => throw new InvalidOperationException("a broken end");
 
-        int after = MainThreadPump.Run(_dispatcher, _catcher, CatchLevel.MainLoop, async () =>
-        {
-            await Task.Delay(10);
-            await Task.Run(() => { });
-            return Environment.CurrentManagedThreadId;
-        });
+        Frames(0, 1);
 
-        after.Should().Be(mainThread);
+        _calls.Should().Equal("a Update 0 0", "ended 0", "a Update 1 1", "ended 1");
+        _output.ToString().Should().Contain("a broken end");
     }
 
     [Fact]
-    public void Control_FirstStopWins()
+    public void AStopOfTheCaller_SkipsThePhasesLeft_AndOnlyInThisRun()
     {
-        _control.RequestStop(StopReason.ModuleUnloading);
-        _control.RequestStop(StopReason.CriticalError);
+        using var stop = new CancellationTokenSource();
+        // ReSharper disable once AccessToDisposedClosure
+        _phases.Add(new Participant("a", _calls, Groups.Update) { OnUpdate = _ => stop.Cancel() });
+        _phases.Add(new Participant("b", _calls, Groups.Render));
 
-        _control.StopReason.Should().Be(StopReason.ModuleUnloading);
-        _control.StopToken.IsCancellationRequested.Should().BeTrue();
+        _phases.Begin(stop.Token);
+        _phases.Run(FramePhase.Update);
+        _phases.Run(FramePhase.Render);
+        _phases.End();
+        _calls.Should().Equal("a Update 0 0");
+
+        Frames(0);
+        _calls.Should().Contain("b Render 1 0");
+    }
+
+    [Fact]
+    public void ARun_HasOneCaller_AndABeginning()
+    {
+        _phases.Invoking(phases => phases.Run(FramePhase.Update)).Should().Throw<InvalidOperationException>();
+        _phases.Invoking(phases => phases.End()).Should().Throw<InvalidOperationException>();
+
+        _phases.Begin();
+        _phases.Invoking(phases => phases.Begin()).Should().Throw<InvalidOperationException>().WithMessage("*Main*");
+        _phases.End();
+        _phases.Index.Should().Be(1);
     }
 
     [Flags]
-    private enum Phases
+    private enum Groups
     {
         Update = 1,
         Fixed = 2,
@@ -765,15 +566,23 @@ public sealed class MainLoopTests : IDisposable
 
     private sealed class ManualTimeSource : ITimeSource
     {
-        public double Now { get; set; }
-    }
+        private double _now;
 
-    // Moves on every time it is asked
-    private sealed class CountingTimeSource : ITimeSource
-    {
-        private double _asked;
+        // Called once, after the time was asked for the next time
+        public Action? AfterNext { get; set; }
 
-        public double Now => ++_asked;
+        public double Now
+        {
+            get
+            {
+                double now = _now;
+                Action? after = AfterNext;
+                AfterNext = null;
+                after?.Invoke();
+                return now;
+            }
+            set => _now = value;
+        }
     }
 
     // Writes down the time and the step of every update
@@ -801,7 +610,7 @@ public sealed class MainLoopTests : IDisposable
         }
     }
 
-    private sealed class Participant(string name, List<string> calls, Phases phases = Phases.All)
+    private sealed class Participant(string name, List<string> calls, Groups groups = Groups.All)
         : IUpdatable, IFixedUpdatable, IRenderable
     {
         public Action<ulong>? OnUpdate { get; set; }
@@ -822,12 +631,12 @@ public sealed class MainLoopTests : IDisposable
 
         public void PreUpdate(in FrameContext context)
         {
-            Record(Phases.Update, in context);
+            Record(Groups.Update, in context);
         }
 
         public void FixedUpdate(in FixedContext context)
         {
-            if ((phases & Phases.Fixed) != 0)
+            if ((groups & Groups.Fixed) != 0)
             {
                 calls.Add($"{name} FixedUpdate {context.Step} {context.DeltaTime:0.###}");
             }
@@ -837,39 +646,39 @@ public sealed class MainLoopTests : IDisposable
 
         public void Update(in FrameContext context)
         {
-            Record(Phases.Update, in context);
+            Record(Groups.Update, in context);
             OnUpdate?.Invoke(context.FrameIndex);
         }
 
         public void PostUpdate(in FrameContext context)
         {
-            Record(Phases.Update, in context);
+            Record(Groups.Update, in context);
         }
 
         public void PreRender(in FrameContext context)
         {
-            Record(Phases.Render, in context);
+            Record(Groups.Render, in context);
         }
 
         public void Render(in FrameContext context)
         {
-            Record(Phases.Render, in context);
+            Record(Groups.Render, in context);
         }
 
         public void PostRender(in FrameContext context)
         {
-            Record(Phases.Render, in context);
+            Record(Groups.Render, in context);
         }
 
         // Participants of the update group only record Update itself, to keep the expectations short
-        private void Record(Phases group, in FrameContext context)
+        private void Record(Groups group, in FrameContext context)
         {
-            if ((phases & group) == 0)
+            if ((groups & group) == 0)
             {
                 return;
             }
 
-            if (group == Phases.Update && context.Phase != FramePhase.Update && phases != Phases.All)
+            if (group == Groups.Update && context.Phase != FramePhase.Update && groups != Groups.All)
             {
                 return;
             }
@@ -914,10 +723,19 @@ public sealed class MainLoopTests : IDisposable
 
         public ITimingSystem Timing => throw new NotSupportedException();
 
-        public IMainLoops Loops => throw new NotSupportedException();
+        public Kernel.Loops.IMaintainer Maintainer => throw new NotSupportedException();
+
+        public IPhases MainPhases => throw new NotSupportedException();
+
+        public ITimers Timers => throw new NotSupportedException();
 
         public Stellar.Kernel.Threading.IMainThreadDispatcher Dispatcher => throw new NotSupportedException();
 
         public Kernel.Services.IServiceCatalog? Services => null;
+
+        public IPhases CreatePhases(string name, IClock? clock = null)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

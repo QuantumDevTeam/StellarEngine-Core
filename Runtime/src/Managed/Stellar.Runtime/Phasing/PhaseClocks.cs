@@ -1,15 +1,15 @@
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
-/// The clocks a loop follows, read once at the start of a frame: everything in the frame sees one time of each.
+/// The clocks somebody follows, read once at the start of a frame: everything in the frame sees one time of each.
 /// </summary>
 /// <remarks>
 /// A frame calls <see cref="Begin"/>, then <c>Follow</c> for whatever needs a clock, then <see cref="End"/>, which
-/// forgets the clocks nobody follows any more. Only the thread of the loop touches it.
+/// forgets the clocks nobody follows any more. Only the caller of the phases touches it.
 /// </remarks>
-internal sealed class LoopClocks
+internal sealed class PhaseClocks
 {
     /// <summary>
     /// What each clock shows in this frame. The same object stays with a clock for as long as somebody follows it.
@@ -35,7 +35,7 @@ internal sealed class LoopClocks
     /// Starts reading the clocks of a frame.
     /// </summary>
     /// <param name="moments">What time it is in the frame.</param>
-    /// <param name="maxDelta"><c>MaxDeltaTime</c> of the loop.</param>
+    /// <param name="maxDelta"><c>MaxDeltaTime</c> of the phases.</param>
     public void Begin(FrameMoments moments, double maxDelta)
     {
         _moments = moments;

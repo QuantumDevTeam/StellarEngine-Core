@@ -3,7 +3,7 @@ using Stellar.Kernel.Quantization;
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// A quant that takes part in the update phases of the main loop.
+/// A quant that takes part in the update phases.
 /// </summary>
 public interface IUpdatable
     : IQuant

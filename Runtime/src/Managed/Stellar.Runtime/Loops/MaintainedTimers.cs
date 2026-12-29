@@ -2,7 +2,7 @@ using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Loops;
 using Stellar.Kernel.Timing;
 using Stellar.Runtime.Lifecycle;
-using Stellar.Runtime.Loop;
+using Stellar.Runtime.Timing;
 
 using ITimer = Stellar.Kernel.Timing.ITimer;
 
@@ -16,7 +16,7 @@ namespace Stellar.Runtime.Loops;
 /// A clock tells when its rate changes (<see cref="IClock.Changed"/>): a paused one costs nothing.
 /// </remarks>
 public sealed class MaintainedTimers
-    : IMaintained
+    : IMaintained, ITimers
 {
     // How often a clock is looked at whose source nobody can foresee: frames, a server
     private const double Slice = 0.01;
@@ -31,26 +31,33 @@ public sealed class MaintainedTimers
     private readonly Action<IClock> _wake;
 
     private readonly Lock _gate = new();
-    private readonly List<LoopTimer> _timers = [];
+    private readonly List<ClockTimer> _timers = [];
 
     // How many timers follow each clock: it is listened to while there is one
     private readonly Dictionary<IClock, int> _clocks = new(ReferenceEqualityComparer.Instance);
 
     // The timers to run in this call. A list apart: the callbacks run outside the lock and may add timers
-    private readonly List<(LoopTimer Timer, double Elapsed)> _due = [];
+    private readonly List<(ClockTimer Timer, double Elapsed)> _due = [];
+
+    /// <inheritdoc/>
+    public IClock Clock { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MaintainedTimers"/> class.
     /// </summary>
     /// <param name="maintainer">Who calls it.</param>
+    /// <param name="clock">The clock of the timers scheduled without one.</param>
     /// <param name="catcher">Reports what the callbacks throw.</param>
     /// <param name="control">The control of the engine.</param>
     /// <param name="machine">The time source that goes with the machine: a timer on it sleeps until it is due. A clock
     /// of any other source is looked at every 10 ms; without this one, every clock is.</param>
-    public MaintainedTimers(IMaintainer maintainer, Catcher catcher, EngineControl control, ITimeSource? machine = null)
+    public MaintainedTimers(
+        IMaintainer maintainer, IClock clock, Catcher catcher, EngineControl control, ITimeSource? machine = null)
     {
         ArgumentNullException.ThrowIfNull(maintainer);
+        ArgumentNullException.ThrowIfNull(clock);
 
+        Clock = clock;
         _maintainer = maintainer;
         _control = control;
         _machine = machine;
@@ -59,7 +66,7 @@ public sealed class MaintainedTimers
     }
 
     // Seconds of the machine until a timer is worth looking at; infinity while its clock stands
-    private double Left(LoopTimer timer)
+    private double Left(ClockTimer timer)
     {
         double rate = timer.Clock.Rate;
         if (rate <= 0)
@@ -111,7 +118,7 @@ public sealed class MaintainedTimers
         lock (_gate)
         {
             DropEnded();
-            foreach (LoopTimer timer in _timers)
+            foreach (ClockTimer timer in _timers)
             {
                 double elapsed = timer.Clock.Elapsed;
                 if (elapsed >= timer.DueElapsed)
@@ -122,7 +129,7 @@ public sealed class MaintainedTimers
         }
     }
 
-    private void Run(LoopTimer timer, double elapsed)
+    private void Run(ClockTimer timer, double elapsed)
     {
         try
         {
@@ -146,7 +153,7 @@ public sealed class MaintainedTimers
         lock (_gate)
         {
             DropEnded();
-            foreach (LoopTimer timer in _timers)
+            foreach (ClockTimer timer in _timers)
             {
                 left = Math.Min(left, Left(timer));
             }
@@ -164,7 +171,7 @@ public sealed class MaintainedTimers
     {
         FindDue();
 
-        foreach ((LoopTimer timer, double elapsed) in _due)
+        foreach ((ClockTimer timer, double elapsed) in _due)
         {
             // One before it may have canceled it
             if (timer.IsActive)
@@ -178,28 +185,20 @@ public sealed class MaintainedTimers
         return default;
     }
 
-    /// <summary>
-    /// Schedules work on a clock. It runs on the main thread.
-    /// </summary>
-    /// <param name="clock">The clock.</param>
-    /// <param name="delay">The seconds of the clock before it runs.</param>
-    /// <param name="callback">The work. A failure that must stop it cancels this timer, the others go on.</param>
-    /// <param name="period">Seconds of the clock between two runs, or 0 to run once.</param>
-    /// <returns>The timer.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown for a negative time, or not a number.</exception>
-    public ITimer Schedule(IClock clock, double delay, Action callback, double period = 0)
+    /// <inheritdoc/>
+    /// <remarks>It runs on the main thread. A failure that must stop it cancels this timer, the others go on.</remarks>
+    public ITimer Schedule(double delay, Action callback, IClock? clock = null, double period = 0)
     {
-        ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(callback);
         if (!(delay >= 0))
         {
             throw new ArgumentOutOfRangeException(nameof(delay));
         }
 
-        var timer = new LoopTimer(clock, delay, period, callback);
+        var timer = new ClockTimer(clock ?? Clock, delay, period, callback);
         lock (_gate)
         {
-            Follow(clock);
+            Follow(timer.Clock);
             _timers.Add(timer);
         }
 

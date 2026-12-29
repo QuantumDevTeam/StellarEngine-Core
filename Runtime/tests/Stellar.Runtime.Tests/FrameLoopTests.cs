@@ -1,6 +1,7 @@
 using System.Diagnostics;
 
 using Stellar.Core.Timing;
+using Stellar.Kernel.Configuration;
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Loops;
@@ -110,6 +111,7 @@ public sealed class FrameLoopTests : IDisposable
 
             return default;
         }) { Meta = { TargetFrameRate = 0.001 } };
+        _main.Start();
         _maintainer.Start(loop);
         await Task.Delay(30);
         second.Task.IsCompleted.Should().BeFalse();
@@ -130,6 +132,7 @@ public sealed class FrameLoopTests : IDisposable
             return default;
         }) { Meta = { TargetFrameRate = 500, PaceClock = clock } };
         clock.Pause();
+        _main.Start();
         _maintainer.Start(loop);
 
         await Task.Delay(60);
@@ -138,6 +141,55 @@ public sealed class FrameLoopTests : IDisposable
         clock.Resume();
         SpinWait.SpinUntil(() => Volatile.Read(ref frames) > 3, Long).Should().BeTrue();
         await _maintainer.StopAsync(loop).WaitAsync(Long);
+    }
+
+    [Fact]
+    public void ThePaceClock_CountsTheFrames_AtItsOwnRate()
+    {
+        IClock clock = new TimingSystem().CreateClock("pace", scale: 0.5);
+        var loop = new TestFrames(_ => default)
+            { Meta = { TargetFrameRate = 50, PaceClock = clock, MaxFrames = 4 } };
+
+        var watch = Stopwatch.StartNew();
+        RunToTheEnd(loop);
+
+        // Three waits of 20 ms of the clock, 40 ms of the machine
+        watch.Elapsed.TotalMilliseconds.Should().BeGreaterThan(100);
+    }
+
+    [Fact]
+    public async Task ARemovedPaceClock_LeavesTheMachine()
+    {
+        var timing = new TimingSystem();
+        IClock clock = timing.CreateClock("pace");
+        clock.Pause();
+        int frames = 0;
+        var loop = new TestFrames(_ =>
+        {
+            Interlocked.Increment(ref frames);
+            return default;
+        }) { Meta = { TargetFrameRate = 500, PaceClock = clock } };
+        _main.Start();
+        _maintainer.Start(loop);
+        await Task.Delay(30);
+
+        timing.Remove(clock);
+
+        SpinWait.SpinUntil(() => Volatile.Read(ref frames) > 3, Long).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TheSettingsOfTheApplication_AreTaken_AndTheRestStays()
+    {
+        var meta = new FrameLoopMeta("main") { TargetFrameRate = 30, MaxFrames = 7 };
+
+        meta.Read(new RuntimeConfiguration
+        {
+            Settings = new Dictionary<string, string> { ["targetFrameRate"] = "120" }
+        });
+
+        meta.TargetFrameRate.Should().Be(120);
+        meta.MaxFrames.Should().Be(7);
     }
 
     [Fact]
@@ -159,6 +211,7 @@ public sealed class FrameLoopTests : IDisposable
     public void ALoop_CountsItsFramesAgain_OnEveryRun()
     {
         var loop = new TestFrames(_ => default) { Meta = { MaxFrames = 2 } };
+        _main.Start();
 
         for (int run = 0; run < 2; run++)
         {

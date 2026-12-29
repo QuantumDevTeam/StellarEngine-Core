@@ -2,10 +2,10 @@ using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
-/// The list of everything a loop calls, sorted, and the same list for each phase.
+/// The list of everything the phases call, sorted, and the same list for each phase.
 /// </summary>
 /// <remarks>
 /// <para>Objects are added and removed from any thread, also in the middle of a frame, but only noted down then. The
@@ -59,12 +59,26 @@ internal sealed class Participants
     private long _sequence;
 
     /// <summary>
-    /// Gets everyone who takes part in the current frame, sorted. For the thread of the loop only.
+    /// Gets everyone who takes part in the current frame, sorted. For the caller of the phases only.
     /// </summary>
     public List<Participant> Items => _items;
 
     /// <summary>
-    /// Gets those who have code for a phase, sorted. For the thread of the loop only.
+    /// Gets whether there is anybody, those not in the lists yet included. From any thread.
+    /// </summary>
+    public bool Any
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _items.Count > 0 || _pending.Exists(change => change.Added is not null);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets those who have code for a phase, sorted. For the caller of the phases only.
     /// </summary>
     /// <param name="phase">The phase.</param>
     public Participant[] In(FramePhase phase)
@@ -117,8 +131,8 @@ internal sealed class Participants
     }
 
     /// <summary>
-    /// Carries out the changes noted since the last frame, and sorts the lists again if there were any. The loop calls
-    /// it at the start of a frame.
+    /// Carries out the changes noted since the last frame, and sorts the lists again if there were any.
+    /// <see cref="Phases.Begin"/> calls it.
     /// </summary>
     public void Apply()
     {

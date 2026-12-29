@@ -47,7 +47,8 @@ public interface IMaintainer
     TimeSpan StopTimeout { get; set; }
 
     /// <summary>
-    /// Starts a loop where its <see cref="ILoopMeta.Placement"/> says.
+    /// Starts a loop where its <see cref="ILoopMeta.Placement"/> says. A loop started while the engine itself starts
+    /// waits until every module and the application are up.
     /// </summary>
     /// <param name="loop">The loop.</param>
     /// <exception cref="ArgumentException">Thrown if it runs already, or another loop with its name does.</exception>

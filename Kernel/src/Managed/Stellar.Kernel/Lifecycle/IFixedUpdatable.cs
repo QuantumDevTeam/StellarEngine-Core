@@ -3,7 +3,7 @@ using Stellar.Kernel.Quantization;
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
-/// Takes part in the fixed steps of a main loop: physics, a deterministic simulation.
+/// Takes part in the fixed steps: physics, a deterministic simulation.
 /// </summary>
 /// <remarks>
 /// <para>An update like <see cref="IUpdatable.Update"/>, but at the pace of a clock instead of the frames: one step
@@ -12,7 +12,7 @@ namespace Stellar.Kernel.Lifecycle;
 /// none.</para>
 /// <para>Everyone on a clock makes a step before anyone makes the next one. The steps of different clocks go in the
 /// order of their moments.</para>
-/// <para>The number of steps per frame is limited (<see cref="MainLoopOptions.MaxFixedSteps"/>), so that a slow frame
+/// <para>The number of steps per frame is limited (<see cref="IPhases.MaxFixedSteps"/>), so that a slow frame
 /// does not make the next one slower. The time beyond is dropped: the steps fall behind the clock, but none of their
 /// numbers is skipped.</para>
 /// </remarks>

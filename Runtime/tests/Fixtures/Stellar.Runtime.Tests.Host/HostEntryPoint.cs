@@ -26,7 +26,7 @@ public sealed class HostEntryPoint(RuntimeConfiguration configuration)
     public override int Run<TContext>(ref readonly TContext context)
     {
         Events.Add($"host:run control={Services.Find<IEngineControl>() is not null} "
-                   + $"loop={Services.Find<IMainLoop>() is not null}");
+                   + $"phases={Services.Find<IPhases>() is not null}");
         Services.Set<IFailureSystem>(new Recorder());
 
         if (AppContext.GetData(NoClocksKey) is null)

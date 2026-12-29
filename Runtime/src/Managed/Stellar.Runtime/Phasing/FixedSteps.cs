@@ -3,17 +3,17 @@ using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Profiling;
 using Stellar.Kernel.Timing;
 
-namespace Stellar.Runtime.Loop;
+namespace Stellar.Runtime.Phasing;
 
 /// <summary>
-/// The fixed steps of a loop. They follow the clocks: whoever calls <see cref="CatchUp"/> says what time it is, and the
+/// The fixed steps of the participants. They follow the clocks: whoever calls <see cref="CatchUp"/> says what time it is, and the
 /// steps due by then are made, in the order of their moments.
 /// </summary>
-/// <param name="loop">The loop.</param>
-/// <param name="participants">The participants of the loop.</param>
+/// <param name="owner">The phases.</param>
+/// <param name="participants">The participants.</param>
 /// <param name="jobs">Waits for the jobs a step needs.</param>
 /// <param name="phases">Calls the participants.</param>
-internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJobs jobs, LoopPhases phases)
+internal sealed class FixedSteps(Phases owner, Participants participants, PhaseJobs jobs, PhaseCalls phases)
 {
     /// <summary>
     /// How much time the steps dropped so far, in microseconds.
@@ -26,7 +26,7 @@ internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJ
     private readonly List<StepClock> _clocks = [];
 
     /// <summary>
-    /// The participants <see cref="_clocks"/> were made for. The loop gives another array after a change.
+    /// The participants <see cref="_clocks"/> were made for. There is another array after a change.
     /// </summary>
     private Participant[] _known = [];
 
@@ -70,7 +70,7 @@ internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJ
         StepClock? next = null;
         foreach (StepClock clock in _clocks)
         {
-            if (clock.Made < loop.MaxFixedSteps
+            if (clock.Made < owner.MaxFixedSteps
                 && clock.IsDue
                 && (next is null || clock.IsBefore(next)))
             {
@@ -89,7 +89,7 @@ internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJ
     /// <param name="profiler">The recording, or <c>null</c>.</param>
     private void Finish(StepClock clock, IProfilerSession? profiler)
     {
-        if (clock.Made >= loop.MaxFixedSteps)
+        if (clock.Made >= owner.MaxFixedSteps)
         {
             clock.DropRest();
         }
@@ -108,17 +108,17 @@ internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJ
     /// <param name="clock">The clock.</param>
     /// <param name="scheduler">The scheduler of jobs, or <c>null</c> when there is no job system.</param>
     /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
-    /// <returns><c>false</c> when the loop was asked to stop: the step was not made.</returns>
+    /// <returns><c>false</c> when a stop was asked for: the step was not made.</returns>
     private bool RunStep(StepClock clock, IJobScheduler? scheduler, IProfilerSession? profiler)
     {
-        if (loop.IsStopRequested)
+        if (owner.IsStopRequested)
         {
             return false;
         }
 
         jobs.WaitBefore(scheduler, FramePhase.FixedUpdate, profiler);
 
-        if (loop.IsStopRequested)
+        if (owner.IsStopRequested)
         {
             return false;
         }
@@ -157,7 +157,7 @@ internal sealed class FixedSteps(MainLoop loop, Participants participants, LoopJ
     }
 
     /// <summary>
-    /// Lets the steps due by a moment go by without making them: the loop is paused.
+    /// Lets the steps due by a moment go by without making them: the phases are paused.
     /// </summary>
     /// <param name="moments">What time it is.</param>
     public void Skip(FrameMoments moments)

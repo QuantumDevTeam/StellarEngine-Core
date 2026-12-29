@@ -152,6 +152,7 @@ public sealed class LoopMaintainerTests : IDisposable
     public async Task ALoopWithoutAThread_CannotHoldOne()
     {
         var thrown = new TaskCompletionSource<Exception?>();
+        _main.Start();
         _maintainer.Start(new TestLoop(context =>
         {
             thrown.SetResult(Record.Exception(() => context.Wait(TimeSpan.Zero)));
@@ -261,6 +262,7 @@ public sealed class LoopMaintainerTests : IDisposable
     public async Task ACancellationByTheStop_IsAUsualEnd()
     {
         var loop = new TestLoop(async context => await Task.Delay(Timeout.Infinite, context.StopToken));
+        _main.Start();
         _maintainer.Start(loop);
 
         await _maintainer.StopAsync(loop).WaitAsync(Long);
@@ -287,6 +289,7 @@ public sealed class LoopMaintainerTests : IDisposable
         });
         _maintainer.Main = isMain ? loop : null;
         _maintainer.Start(loop);
+        _main.Start();
 
         (await asked.Task.WaitAsync(Long)).Should().Be(stopsLoop);
         if (stopsEngine)
@@ -295,20 +298,67 @@ public sealed class LoopMaintainerTests : IDisposable
         }
 
         _control.IsStopRequested.Should().Be(stopsEngine);
+    }
+
+    [Theory]
+    [InlineData(LoopPlacement.Thread)]
+    [InlineData(LoopPlacement.MainThread)]
+    [InlineData(LoopPlacement.Async)]
+    public void ALoopStartedBeforeTheEngineRuns_WaitsForIt(LoopPlacement placement)
+    {
+        bool isUp = false;
+        bool wasUp = false;
+        var loop = new TestLoop(_ =>
+        {
+            wasUp = Volatile.Read(ref isUp);
+            return default;
+        }, placement);
+        _maintainer.Main = loop;
+
+        _maintainer.Start(loop);
+        Thread.Sleep(30);
+        _dispatcher.HasWork.Should().BeFalse();
+        loop.Meta.State.Should().Be(LoopState.Created);
+
+        Volatile.Write(ref isUp, true);
         _main.Start();
+        EndsByItself();
+        wasUp.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ALoopStoppedBeforeTheEngineRuns_NeverRuns()
+    {
+        int ran = 0;
+        var loop = new TestLoop(_ =>
+        {
+            ran++;
+            return default;
+        });
+        _maintainer.Start(loop);
+
+        _maintainer.StopAsync(loop).IsCompleted.Should().BeTrue();
+        _main.Start();
+        Stop();
+
+        ran.Should().Be(0);
+        loop.Meta.State.Should().Be(LoopState.Stopped);
     }
 
     [Fact]
     public void ALoopThatDoesNotEnd_DoesNotKeepTheEngine()
     {
         using var release = new ManualResetEventSlim();
+        using var runs = new ManualResetEventSlim();
         _maintainer.StopTimeout = TimeSpan.FromMilliseconds(50);
         _maintainer.Start(new TestLoop(_ =>
         {
+            runs.Set();
             release.Wait(Long);
             return default;
         }));
         _main.Start();
+        runs.Wait(Long).Should().BeTrue();
 
         Stop();
 
@@ -320,12 +370,15 @@ public sealed class LoopMaintainerTests : IDisposable
     public void AStoppingLoop_MayStillNeedTheMainThread()
     {
         bool saved = false;
+        using var runs = new ManualResetEventSlim();
         _maintainer.Start(new TestLoop(async context =>
         {
+            runs.Set();
             await context.WaitAsync(Timeout.InfiniteTimeSpan);
             await _dispatcher.InvokeAsync(() => saved = true);
         }));
         _main.Start();
+        runs.Wait(Long).Should().BeTrue();
 
         Stop();
 
