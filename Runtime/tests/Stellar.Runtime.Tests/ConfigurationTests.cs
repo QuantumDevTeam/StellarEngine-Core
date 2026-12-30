@@ -1,6 +1,7 @@
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Modules;
+using Stellar.Kernel.Loops;
 using Stellar.Runtime.Configuration;
 using Stellar.Runtime.Modules;
 
@@ -116,6 +117,19 @@ public class ConfigurationTests
         settings.Problems.Should().HaveCount(4);
         settings.Problems.Should().Contain("FixedTimeStep is \"0,02\", expected a number, 0 or more");
         settings.TimeSource.Should().Be("System");
+    }
+
+    [Theory]
+    [InlineData("timer", WakeMode.Timer, 0)]
+    [InlineData("Clock", WakeMode.Clock, 0)]
+    [InlineData("1", WakeMode.Timer, 1)]
+    [InlineData("Alarm", WakeMode.Clock, 1)]
+    public void WakeMode_IsReadByItsName(string value, WakeMode expected, int problems)
+    {
+        var settings = RuntimeSettings.Create(null, [$"--stellar:WakeMode={value}"]);
+
+        settings.WakeMode.Should().Be(expected);
+        settings.Problems.Should().HaveCount(problems);
     }
 
     [Fact]

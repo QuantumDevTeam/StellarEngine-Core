@@ -7,6 +7,7 @@ using Stellar.Kernel.Loops;
 using Stellar.Runtime.Lifecycle;
 using Stellar.Runtime.Loops;
 using Stellar.Runtime.Threading;
+using Stellar.Runtime.Threading.Precise;
 
 namespace Stellar.Runtime.Tests;
 
@@ -202,6 +203,285 @@ public sealed class LoopMaintainerTests : IDisposable
 
         again.Should().Throw<ArgumentException>().WithMessage("*test*runs already*");
         _main.Start();
+    }
+
+    [Fact]
+    public async Task TheMainThread_HasOneLoop_AndAnotherOnceItHasEnded()
+    {
+        var first = new TestLoop(async context => await context.WaitAsync(Timeout.InfiniteTimeSpan),
+            LoopPlacement.MainThread, "Main");
+        var ran = new TaskCompletionSource();
+        var second = new TestLoop(_ =>
+        {
+            ran.SetResult();
+            return default;
+        }, LoopPlacement.MainThread, "Editor");
+        _maintainer.Start(first);
+
+        Action start = () => _maintainer.Start(second);
+
+        start.Should().Throw<InvalidOperationException>("the engine does not have to run for that")
+            .WithMessage("*Editor*Main runs there*");
+        _main.Start();
+        start.Should().Throw<InvalidOperationException>();
+        _maintainer.Loops.Should().Equal(first);
+        second.Meta.State.Should().NotBe(LoopState.Running);
+
+        await _maintainer.StopAsync(first).WaitAsync(Long);
+        _maintainer.Start(second);
+        await ran.Task.WaitAsync(Long);
+    }
+
+    [Fact]
+    public void TheMaintainer_CannotWakeItself()
+    {
+        Action set = () => _maintainer.Idle = IdleMode.Maintainer;
+
+        _maintainer.Idle.Should().Be(IdleMode.Both);
+        set.Should().Throw<ArgumentException>();
+        _maintainer.Idle.Should().Be(IdleMode.Both);
+    }
+
+    [Theory]
+    [InlineData(IdleMode.Maintainer)]
+    [InlineData(IdleMode.Wait)]
+    [InlineData(IdleMode.Both)]
+    [InlineData(IdleMode.Spin)]
+    public async Task ALoopWithAThread_NeverWaitsLessThanAsked_AndTakesWorkMeanwhile(IdleMode idle)
+    {
+        var time = TimeSpan.FromMilliseconds(5);
+        var shortest = new TaskCompletionSource<TimeSpan>();
+        var context = new TaskCompletionSource<ILoopContext>();
+        var loop = new TestLoop(running =>
+        {
+            TimeSpan least = TimeSpan.MaxValue;
+            for (int index = 0; index < 10; index++)
+            {
+                long before = Stopwatch.GetTimestamp();
+                running.Wait(time);
+                TimeSpan took = Stopwatch.GetElapsedTime(before);
+                least = took < least ? took : least;
+            }
+
+            shortest.SetResult(least);
+            context.SetResult(running);
+            running.Wait(Timeout.InfiniteTimeSpan);
+            return default;
+        });
+        loop.Meta.Idle = idle;
+        _main.Start();
+        _maintainer.Start(loop);
+
+        (await shortest.Task.WaitAsync(Long)).Should().BeGreaterThanOrEqualTo(time - TimeSpan.FromMilliseconds(0.01));
+        await (await context.Task).Dispatcher!.InvokeAsync(() => { }).WaitAsync(Long);
+        await _maintainer.StopAsync(loop).WaitAsync(Long);
+    }
+
+    [Theory]
+    [InlineData(IdleMode.Maintainer, true)]
+    [InlineData(IdleMode.Wait, false)]
+    public async Task TheMaintainer_KnowsWhenToWakeALoop_OnlyIfItIsAsked(IdleMode idle, bool isAsked)
+    {
+        var context = new TaskCompletionSource<ILoopContext>();
+        var loop = new TestLoop(running =>
+        {
+            context.SetResult(running);
+            running.Wait(TimeSpan.FromSeconds(100));
+            return default;
+        });
+        loop.Meta.Idle = idle;
+        _main.Start();
+        _maintainer.Start(loop);
+        await context.Task.WaitAsync(Long);
+
+        SpinWait.SpinUntil(() => _maintainer.NextWake != Moment.Never, isAsked ? Long : TimeSpan.FromMilliseconds(50))
+            .Should().Be(isAsked);
+
+        await _maintainer.StopAsync(loop).WaitAsync(Long);
+        _maintainer.NextWake.Should().Be(Moment.Never);
+    }
+
+    // How late 30 waits of 5 ms end, in milliseconds. The middle one: a loaded computer may hold up a few. A usual sleep
+    // of Windows ends 10 ms late here
+    private async Task<double> MeasureLateness()
+    {
+        const int Waits = 30;
+        var time = TimeSpan.FromMilliseconds(5);
+        var late = new TaskCompletionSource<double[]>();
+        _maintainer.Start(new TestLoop(running =>
+        {
+            var times = new double[Waits];
+            for (int index = 0; index < Waits; index++)
+            {
+                long before = Stopwatch.GetTimestamp();
+                running.Wait(time);
+                times[index] = (Stopwatch.GetElapsedTime(before) - time).TotalMilliseconds;
+            }
+
+            late.SetResult(times);
+            return default;
+        }));
+
+        double[] measured = await late.Task.WaitAsync(Long);
+        measured.Min().Should().BeGreaterThan(-0.01, "never early");
+        return measured.Order().ElementAt(Waits / 2);
+    }
+
+    // One work that holds the main thread until the end of the test
+    private async Task Occupy(ManualResetEventSlim release)
+    {
+        var busy = new TaskCompletionSource();
+        _dispatcher.Post(() =>
+        {
+            busy.SetResult();
+            release.Wait(Long);
+        });
+        await busy.Task.WaitAsync(Long);
+    }
+
+    [Fact]
+    public async Task ByTheClock_ManyWorks_MakeNoLoopLate_AndRunInOrder()
+    {
+        const int Works = 4000;
+        var ran = new List<int>();
+        var all = new TaskCompletionSource();
+        for (int index = 0; index < Works; index++)
+        {
+            int number = index;
+            _dispatcher.Post(() =>
+            {
+                // 0.1 ms each: together they last longer than the loop waits
+                long until = Moment.In(TimeSpan.FromMilliseconds(0.1));
+                while (Moment.Now < until)
+                {
+                    Thread.SpinWait(8);
+                }
+
+                ran.Add(number);
+                if (number == Works - 1)
+                {
+                    all.SetResult();
+                }
+            });
+        }
+
+        _main.Start();
+        double late = await MeasureLateness();
+        bool wasBusy = !all.Task.IsCompleted;
+
+        late.Should().BeLessThan(3);
+        wasBusy.Should().BeTrue("otherwise nothing was measured");
+        await all.Task.WaitAsync(Long);
+        ran.Should().Equal(Enumerable.Range(0, Works));
+    }
+
+    [Fact]
+    public async Task ByTheClock_AWorkRunsAfterEveryWake_HoweverEarlyTheMaintainerIsReady()
+    {
+        _maintainer.WakeAhead = TimeSpan.FromSeconds(1); // The next wake is always nearer than that
+        _main.Start();
+        _maintainer.Start(new TestLoop(running =>
+        {
+            while (running.Wait(TimeSpan.FromMilliseconds(2)))
+            {
+            }
+
+            return default;
+        }));
+
+        for (int index = 0; index < 20; index++)
+        {
+            await _dispatcher.InvokeAsync(() => { }).WaitAsync(Long);
+        }
+    }
+
+    [Fact]
+    public async Task ByTheClock_ALoopWakesByItself_WhenAWorkDoesNotEnd()
+    {
+        using var release = new ManualResetEventSlim();
+        _main.Start();
+        await Occupy(release);
+
+        await MeasureLateness();
+
+        release.Set();
+    }
+
+    [Fact]
+    public async Task ByTheTimer_TheMainThread_MakesNoLoopLate()
+    {
+        using PreciseTimer? timer = PreciseTimer.TryCreate();
+        if (timer is null)
+        {
+            return; // This system has none
+        }
+
+        using var release = new ManualResetEventSlim();
+        _maintainer.WakeMode = WakeMode.Timer;
+        _main.Start();
+        await Occupy(release);
+
+        double late = await MeasureLateness();
+
+        release.Set();
+        late.Should().BeLessThan(3);
+        _maintainer.NextWake.Should().Be(Moment.Never, "the maintainer has no part in it");
+    }
+
+    [Fact]
+    public async Task ByTheTimer_PostedWork_EndsTheWait()
+    {
+        _maintainer.WakeMode = WakeMode.Timer;
+        _main.Start();
+        var context = new TaskCompletionSource<ILoopContext>();
+        var loop = new TestLoop(running =>
+        {
+            context.SetResult(running);
+            running.Wait(TimeSpan.FromSeconds(100));
+            return default;
+        });
+        _maintainer.Start(loop);
+
+        ILoopContext running = await context.Task.WaitAsync(Long);
+        await running.Dispatcher!.InvokeAsync(() => { }).WaitAsync(Long);
+        await _maintainer.StopAsync(loop).WaitAsync(Long);
+    }
+
+    [Fact]
+    public async Task ALoopThatCannotKeepItsRate_NeverSleeps_AndAsksNobodyToWakeIt()
+    {
+        int sleeps = 0;
+        _maintainer.TimerFactory = () =>
+        {
+            Interlocked.Increment(ref sleeps);
+            return PreciseTimer.TryCreate();
+        };
+        _maintainer.WakeMode = WakeMode.Timer;
+        var loop = new SlowFrames();
+        _main.Start();
+        _maintainer.Start(loop);
+
+        await loop.Ended.Task.WaitAsync(Long);
+        await _maintainer.StopAsync(loop).WaitAsync(Long);
+
+        loop.Meta.FrameIndex.Should().Be(20);
+        sleeps.Should().Be(0, "every frame is late already when it ends");
+    }
+
+    [Fact]
+    public async Task WithoutATimer_TheClockWakes_AndOneWarningSaysSo()
+    {
+        _maintainer.TimerFactory = () => null;
+        _maintainer.WakeMode = WakeMode.Timer;
+        _main.Start();
+
+        for (int index = 0; index < 2; index++)
+        {
+            (await MeasureLateness()).Should().BeLessThan(3);
+            await Task.WhenAll(_maintainer.Loops.Select(_maintainer.StopAsync)).WaitAsync(Long);
+        }
+
+        _failures.Should().ContainSingle().Which.Level.Should().Be(FailureLevel.Warning);
     }
 
     [Fact]
@@ -432,10 +712,10 @@ public sealed class LoopMaintainerTests : IDisposable
     }
 
     [Theory]
-    [InlineData(MaintainerIdle.Wait)]
-    [InlineData(MaintainerIdle.Spin)]
-    [InlineData(MaintainerIdle.Both)]
-    public async Task Work_WokenForLater_IsNeverCalledEarly(MaintainerIdle idle)
+    [InlineData(IdleMode.Wait)]
+    [InlineData(IdleMode.Both)]
+    [InlineData(IdleMode.Spin)]
+    public async Task Work_WokenForLater_IsNeverCalledEarly(IdleMode idle)
     {
         _maintainer.Idle = idle;
         var delay = TimeSpan.FromMilliseconds(30);
@@ -526,6 +806,29 @@ public sealed class LoopMaintainerTests : IDisposable
         public override ValueTask Run(ILoopContext context)
         {
             return run(context);
+        }
+    }
+
+    // Aims at 1000 frames per second, and takes 3 ms for each
+    private sealed class SlowFrames()
+        : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("slow") { TargetFrameRate = 1000, MaxFrames = 20 })
+    {
+        public TaskCompletionSource Ended { get; } = new();
+
+        protected override ValueTask Frame(ILoopContext context)
+        {
+            long until = Moment.In(TimeSpan.FromMilliseconds(3));
+            while (Moment.Now < until)
+            {
+                Thread.SpinWait(8);
+            }
+
+            if (Meta.FrameIndex == 19)
+            {
+                Ended.SetResult();
+            }
+
+            return default;
         }
     }
 

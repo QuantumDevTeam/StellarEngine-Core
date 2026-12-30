@@ -73,6 +73,17 @@ public sealed class RuntimeHostTests : IDisposable
     }
 
     [Fact]
+    public void Run_WithEveryLoopOnAThread_LeavesTheMainThreadFree_AndStopsInReverse()
+    {
+        Run("threads").Should().Be(RuntimeExitCodes.Success, _output.ToString());
+
+        _events.Where(e => e.StartsWith("app:thread")).Should().HaveCount(3)
+            .And.OnlyContain(e => e == "app:thread update=False posted=True");
+        _events.Should().EndWith(["app:stop Regular", "app:dispose", "host:stop Regular", "host:dispose"]);
+        _events.Should().NotContain(e => e.StartsWith("report:"));
+    }
+
+    [Fact]
     public void Run_AFailingFrame_IsReported_AndTheLoopGoesOn()
     {
         Run("throw-update").Should().Be(RuntimeExitCodes.Success, _output.ToString());

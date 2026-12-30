@@ -199,9 +199,13 @@ public sealed class MaintainerTimersTests : IDisposable
     {
         public ILoop? Main { get; set; }
 
-        public MaintainerIdle Idle { get; set; }
+        public IdleMode Idle { get; set; }
 
         public TimeSpan SpinWindow { get; set; }
+
+        public WakeMode WakeMode { get; set; }
+
+        public TimeSpan WakeAhead { get; set; }
 
         public TimeSpan StopTimeout { get; set; }
 

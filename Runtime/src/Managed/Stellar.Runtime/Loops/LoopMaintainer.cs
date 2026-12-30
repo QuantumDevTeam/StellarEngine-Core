@@ -3,6 +3,7 @@ using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Loops;
 using Stellar.Runtime.Lifecycle;
 using Stellar.Runtime.Threading;
+using Stellar.Runtime.Threading.Precise;
 
 namespace Stellar.Runtime.Loops;
 
@@ -26,8 +27,14 @@ public sealed class LoopMaintainer
     private readonly Action<Action> _runPosted;
 
     private ILoop? _main;
-    private volatile MaintainerIdle _idle = MaintainerIdle.Wait;
+    private volatile IdleMode _idle = IdleMode.Both;
     private long _spinWindow = TimeSpan.FromMilliseconds(16).Ticks;
+    private volatile WakeMode _wakeMode = WakeMode.Clock;
+    private long _wakeAhead = TimeSpan.FromMilliseconds(0.5).Ticks;
+
+    // When the first loop has to be woken, ready to be looked at
+    private long _nextWake = Moment.Never;
+    private int _hasWarnedOfTimer;
     private long _stopTimeout = TimeSpan.FromSeconds(10).Ticks;
 
     // When a stopping engine gives up waiting; never while it does not stop
@@ -41,11 +48,16 @@ public sealed class LoopMaintainer
     }
 
     /// <inheritdoc/>
-    public MaintainerIdle Idle
+    public IdleMode Idle
     {
         get => _idle;
         set
         {
+            if (value == IdleMode.Maintainer)
+            {
+                throw new ArgumentException("The maintainer cannot wake itself: choose another mode", nameof(value));
+            }
+
             _idle = value;
             Dispatcher.Wake();
         }
@@ -60,6 +72,24 @@ public sealed class LoopMaintainer
             ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
             Volatile.Write(ref _spinWindow, value.Ticks);
             Dispatcher.Wake();
+        }
+    }
+
+    /// <inheritdoc/>
+    public WakeMode WakeMode
+    {
+        get => _wakeMode;
+        set => _wakeMode = value;
+    }
+
+    /// <inheritdoc/>
+    public TimeSpan WakeAhead
+    {
+        get => new(Volatile.Read(ref _wakeAhead));
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
+            Volatile.Write(ref _wakeAhead, value.Ticks);
         }
     }
 
@@ -90,7 +120,11 @@ public sealed class LoopMaintainer
         Dispatcher = dispatcher;
         _control = control;
         _failures = new MaintainerFailures(catcher, control);
-        _runPosted = action => _failures.RunPosted(action, this);
+        _runPosted = action =>
+        {
+            _failures.RunPosted(action, this);
+            WakeOnTime();
+        };
     }
 
     /// <inheritdoc/>
@@ -108,6 +142,16 @@ public sealed class LoopMaintainer
             }
         }
     }
+
+    /// <summary>
+    /// Gets when the first of the loops that sleep has to be woken. May be too early, never too late.
+    /// </summary>
+    internal long NextWake => Volatile.Read(ref _nextWake);
+
+    /// <summary>
+    /// Gets or sets what makes the timers of <see cref="Stellar.Kernel.Loops.WakeMode.Timer"/>.
+    /// </summary>
+    internal Func<PreciseTimer?> TimerFactory { get; set; } = PreciseTimer.TryCreate;
 
     // What got out of the loop, or null
     private static async Task<Exception?> Call(LoopContext context)
@@ -140,6 +184,7 @@ public sealed class LoopMaintainer
         {
             context.End(failure);
             _loops.Remove(context);
+            WakeLoops(); // Nobody comes back for this one
         }
 
         if (ReferenceEquals(context.Loop, Main))
@@ -167,11 +212,12 @@ public sealed class LoopMaintainer
             context.Drain();
             if (!run.IsCompleted)
             {
-                dispatcher.WaitForWork(Timeout.InfiniteTimeSpan);
+                context.BeIdle(Moment.Never);
             }
         }
 
         context.Drain();
+        context.LeaveThread();
         End(context, run.Result);
         dispatcher.Dispose();
     }
@@ -295,11 +341,94 @@ public sealed class LoopMaintainer
         }
     }
 
+    private bool LowerNextWake(long due)
+    {
+        long next = NextWake;
+        while (due < next)
+        {
+            long seen = Interlocked.CompareExchange(ref _nextWake, due, next);
+            if (seen == next)
+            {
+                return true;
+            }
+
+            next = seen;
+        }
+
+        return false;
+    }
+
+    // Wakes the loops that are due, and finds the next one. Who asks meanwhile lowers _nextWake after it was cleared, or
+    // is seen here
+    private void WakeLoops()
+    {
+        lock (_gate)
+        {
+            Interlocked.Exchange(ref _nextWake, Moment.Never);
+
+            long now = Moment.Now;
+            long next = Moment.Never;
+            foreach (LoopContext context in _loops)
+            {
+                context.WakeIfDue(now);
+                next = Math.Min(next, context.WakeDue);
+            }
+
+            LowerNextWake(next);
+        }
+    }
+
+    // Between two works. Costs one read when no loop waits, and a look at the clock when one does
+    private void WakeOnTime()
+    {
+        long next = NextWake;
+        if (next == Moment.Never || next - Moment.Now > Volatile.Read(ref _wakeAhead) * Moment.PerTick)
+        {
+            return;
+        }
+
+        while (Moment.Now < next)
+        {
+            Thread.SpinWait(8);
+        }
+
+        WakeLoops();
+    }
+
     /// <summary>
-    /// Does everything there is to do now: the posted work, then the maintained work that is due.
+    /// Asks to wake a loop, which has written down when (<see cref="LoopContext.WakeDue"/>).
+    /// </summary>
+    /// <param name="due">The moment.</param>
+    internal void AskToWake(long due)
+    {
+        // Not the earliest: the maintainer comes back before that anyway
+        if (LowerNextWake(due))
+        {
+            Dispatcher.Wake();
+        }
+    }
+
+    /// <summary>
+    /// Makes an exact timer for a loop; warns the first time there is none.
+    /// </summary>
+    internal PreciseTimer? CreateTimer()
+    {
+        PreciseTimer? timer = TimerFactory();
+        if (timer is null && Interlocked.Exchange(ref _hasWarnedOfTimer, 1) == 0)
+        {
+            _failures.Warn("There is no exact timer on this system: WakeMode.Timer works as WakeMode.Clock");
+        }
+
+        return timer;
+    }
+
+    /// <summary>
+    /// Does everything there is to do now: the posted work, then the maintained work that is due. Between them it wakes the
+    /// loops on time.
     /// </summary>
     internal void Turn()
     {
+        WakeOnTime();
         Dispatcher.Drain(_runPosted);
 
         long now = Moment.Now;
@@ -307,6 +436,7 @@ public sealed class LoopMaintainer
         {
             // A call that waits comes back to this thread through the dispatcher
             _ = Maintain(entry);
+            WakeOnTime();
         }
     }
 
@@ -315,8 +445,8 @@ public sealed class LoopMaintainer
     /// </summary>
     internal void BeIdle(long until)
     {
-        long due = Math.Min(until, Math.Min(_works.NextDue, Volatile.Read(ref _stopDue)));
-        IdleWait.Until(Dispatcher, due, Idle, SpinWindow);
+        long due = Math.Min(Math.Min(until, NextWake), Math.Min(_works.NextDue, Volatile.Read(ref _stopDue)));
+        IdleWait.Until(Dispatcher, due, Idle == IdleMode.Spin ? IdleMode.Spin : IdleMode.Both, SpinWindow);
     }
 
     /// <inheritdoc/>
@@ -345,6 +475,16 @@ public sealed class LoopMaintainer
                     ReferenceEquals(other.Loop, loop) || other.Loop.Meta.Label.Name == loop.Meta.Label.Name))
             {
                 throw new ArgumentException($"A loop named {loop.Meta.Label.Name} runs already", nameof(loop));
+            }
+
+            if (placement == LoopPlacement.MainThread
+                && _loops.Find(other => other.Placement == LoopPlacement.MainThread) is { } first)
+            {
+                string name = first.Loop.Meta.Label.Name;
+                throw new InvalidOperationException(
+                    $"The loop {loop.Meta.Label.Name} cannot have the main thread: {name} runs there. Give it "
+                    + $"{nameof(LoopPlacement)}.{nameof(LoopPlacement.Thread)} or {nameof(LoopPlacement.Async)}, or stop "
+                    + $"{name} first");
             }
 
             _loops.Add(context);

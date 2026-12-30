@@ -22,6 +22,7 @@ public sealed class Game(RuntimeConfiguration configuration)
 
     private IEngineControl? _engine;
     private int _frames;
+    private IMainThreadDispatcher? _dispatcher;
 
     private static string Behavior => AppContext.GetData(BehaviorKey) as string ?? string.Empty;
 
@@ -51,10 +52,17 @@ public sealed class Game(RuntimeConfiguration configuration)
         }
         else if (context.Services?.Find<IPipeline>() is { } pipeline)
         {
-            var loop = new GameLoop(pipeline);
+            bool hasThread = Behavior == "threads";
+            var loop = new GameLoop("Main", pipeline, hasThread ? LoopPlacement.Thread : LoopPlacement.MainThread);
             loop.Meta.Read(RuntimeConfiguration);
             context.Engine!.Maintainer.Main = loop;
             context.Engine!.Maintainer.Start(loop);
+            if (hasThread)
+            {
+                _dispatcher = context.Engine!.Dispatcher;
+                context.Engine!.Maintainer.Start(
+                    new GameLoop("Preview", context.Engine!.CreatePipeline("Preview"), LoopPlacement.Thread));
+            }
         }
 
         return Behavior switch
@@ -69,6 +77,13 @@ public sealed class Game(RuntimeConfiguration configuration)
     {
         _frames++;
         Events.Add($"app:update {context.RunIndex}");
+        if (_dispatcher is { } dispatcher)
+        {
+            // Blocks on purpose: it would never end if the main thread were not free
+            bool isMain = dispatcher.InvokeAsync(() => dispatcher.IsMainThread).GetAwaiter().GetResult();
+            Events.Add($"app:thread update={dispatcher.IsMainThread} posted={isMain}");
+        }
+
         if (Behavior == "add-source" && _frames == 1)
         {
             Events.Add($"app:time {context.Time}");
@@ -100,8 +115,8 @@ public sealed class Game(RuntimeConfiguration configuration)
         Events.Add("app:dispose");
     }
 
-    private sealed class GameLoop(IPipeline pipeline)
-        : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("Main", LoopPlacement.MainThread))
+    private sealed class GameLoop(string name, IPipeline pipeline, LoopPlacement placement)
+        : FrameLoop<FrameLoopMeta>(new FrameLoopMeta(name, placement))
     {
         protected override async ValueTask Frame(ILoopContext context)
         {

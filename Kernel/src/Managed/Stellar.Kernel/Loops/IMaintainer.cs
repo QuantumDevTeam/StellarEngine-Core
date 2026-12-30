@@ -29,15 +29,33 @@ public interface IMaintainer
     ILoop? Main { get; set; }
 
     /// <summary>
-    /// Gets or sets what the maintainer does while there is nothing to do.
+    /// Gets or sets what the maintainer does while there is nothing to do; <see cref="IdleMode.Both"/> by default.
     /// </summary>
-    MaintainerIdle Idle { get; set; }
+    /// <exception cref="ArgumentException">
+    /// Thrown for <see cref="IdleMode.Maintainer"/>: it cannot wake itself.
+    /// </exception>
+    IdleMode Idle { get; set; }
 
     /// <summary>
-    /// Gets or sets how long before something is due <see cref="MaintainerIdle.Both"/> stops sleeping.
+    /// Gets or sets how long before something is due the maintainer stops sleeping; zero to sleep to the end, and
+    /// maybe be late. Nothing to <see cref="IdleMode.Spin"/>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown for a negative time.</exception>
     TimeSpan SpinWindow { get; set; }
+
+    /// <summary>
+    /// Gets or sets who wakes the loops that sleep with <see cref="IdleMode.Maintainer"/>;
+    /// <see cref="Stellar.Kernel.Loops.WakeMode.Clock"/> by default. A change counts from the next wait of a loop.
+    /// </summary>
+    WakeMode WakeMode { get; set; }
+
+    /// <summary>
+    /// Gets or sets how long before a loop is due the maintainer starts no other work, so as to wake it on time; 0.5 ms by
+    /// default. Only for <see cref="Stellar.Kernel.Loops.WakeMode.Clock"/>.
+    /// </summary>
+    /// <remarks>After every wake at least one work runs, however long this is.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown for a negative time.</exception>
+    TimeSpan WakeAhead { get; set; }
 
     /// <summary>
     /// Gets or sets how long a stopping engine waits for its loops and for the work it maintains. Counted from the
@@ -52,7 +70,9 @@ public interface IMaintainer
     /// </summary>
     /// <param name="loop">The loop.</param>
     /// <exception cref="ArgumentException">Thrown if it runs already, or another loop with its name does.</exception>
-    /// <exception cref="InvalidOperationException">Thrown if the engine is stopping.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown if the engine is stopping, or another loop has the main thread already.
+    /// </exception>
     void Start(ILoop loop);
 
     /// <summary>

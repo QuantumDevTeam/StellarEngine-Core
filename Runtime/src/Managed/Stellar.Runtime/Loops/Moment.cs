@@ -10,6 +10,9 @@ internal static class Moment
     /// <summary>The moment that never comes.</summary>
     public const long Never = long.MaxValue;
 
+    /// <summary>How much of a moment a tick of <see cref="TimeSpan"/> is.</summary>
+    public static readonly double PerTick = (double)Stopwatch.Frequency / TimeSpan.TicksPerSecond;
+
     /// <summary>Gets the moment now.</summary>
     public static long Now => Stopwatch.GetTimestamp();
 

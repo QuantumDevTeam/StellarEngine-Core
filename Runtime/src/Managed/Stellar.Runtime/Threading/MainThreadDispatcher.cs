@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Threading;
 using Stellar.Runtime.Failures;
+using Stellar.Runtime.Threading.Precise;
 
 namespace Stellar.Runtime.Threading;
 
@@ -34,7 +35,7 @@ public sealed class MainThreadDispatcher
     public bool HasWork => !_queue.IsEmpty;
 
     /// <summary>
-    /// Ends the wait of the thread (<see cref="WaitForWork"/>), or the next one if it does not wait now.
+    /// Ends the wait of the thread (<see cref="WaitForWork(TimeSpan)"/>), or the next one if it does not wait now.
     /// </summary>
     public void Wake()
     {
@@ -89,6 +90,62 @@ public sealed class MainThreadDispatcher
                 completion.SetException(exception);
             }
         });
+
+        return completion.Task;
+    }
+
+    private static async Task Complete<T>(Func<Task<T>> work, TaskCompletionSource<T> completion)
+    {
+        try
+        {
+            completion.SetResult(await work());
+        }
+        catch (OperationCanceledException exception)
+        {
+            completion.SetCanceled(exception.CancellationToken);
+        }
+        catch (Exception exception)
+        {
+            completion.SetException(exception);
+        }
+    }
+
+    /// <inheritdoc/>
+    public Task<T> InvokeAsync<T>(Func<T> function)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+
+        return InvokeAsync(() => Task.FromResult(function()));
+    }
+
+    /// <inheritdoc/>
+    public Task InvokeAsync(Func<Task> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+
+        return InvokeAsync(async () =>
+        {
+            await work();
+            return true;
+        });
+    }
+
+    /// <inheritdoc/>
+    public Task<T> InvokeAsync<T>(Func<Task<T>> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+
+        // Whoever waits for it goes on elsewhere, not inside the work of the main thread
+        var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        if (IsMainThread)
+        {
+            _ = Complete(work, completion);
+        }
+        else
+        {
+            Post(() => _ = Complete(work, completion));
+        }
 
         return completion.Task;
     }
@@ -149,6 +206,17 @@ public sealed class MainThreadDispatcher
     public bool WaitForWork(TimeSpan timeout)
     {
         return HasWork || _signal.WaitOne(timeout);
+    }
+
+    /// <summary>
+    /// Waits as <see cref="WaitForWork(TimeSpan)"/>, and ends on time.
+    /// </summary>
+    /// <param name="timer">The timer of the calling thread.</param>
+    /// <param name="time">The longest wait, above zero.</param>
+    /// <returns><c>true</c> if the wait ended before that.</returns>
+    internal bool WaitForWork(PreciseTimer timer, TimeSpan time)
+    {
+        return HasWork || timer.Sleep(_signal, time);
     }
 
     /// <inheritdoc/>

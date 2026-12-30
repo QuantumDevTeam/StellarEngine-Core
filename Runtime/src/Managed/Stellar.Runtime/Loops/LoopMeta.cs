@@ -11,6 +11,8 @@ public class LoopMeta
     : ILoopMeta
 {
     private volatile LoopPlacement _placement;
+    private volatile IdleMode _idle = IdleMode.Maintainer;
+    private long _spinWindow = TimeSpan.FromMilliseconds(16).Ticks;
     private volatile LoopState _state;
     private volatile Failure? _failure;
 
@@ -25,6 +27,24 @@ public class LoopMeta
     {
         get => _placement;
         set => _placement = value;
+    }
+
+    /// <inheritdoc/>
+    public IdleMode Idle
+    {
+        get => _idle;
+        set => _idle = value;
+    }
+
+    /// <inheritdoc/>
+    public TimeSpan SpinWindow
+    {
+        get => new(Volatile.Read(ref _spinWindow));
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
+            Volatile.Write(ref _spinWindow, value.Ticks);
+        }
     }
 
     /// <inheritdoc/>

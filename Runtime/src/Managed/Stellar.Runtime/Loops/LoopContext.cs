@@ -2,6 +2,7 @@ using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Loops;
 using Stellar.Kernel.Threading;
 using Stellar.Runtime.Threading;
+using Stellar.Runtime.Threading.Precise;
 
 namespace Stellar.Runtime.Loops;
 
@@ -19,6 +20,13 @@ internal sealed class LoopContext(
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly bool _isOnMainThread = ReferenceEquals(dispatcher, maintainer.Dispatcher);
+
+    // When the maintainer has to wake the thread of the loop; never while it does not ask for that
+    private long _wakeDue = Moment.Never;
+
+    // Only the thread of the loop touches them
+    private PreciseTimer? _timer;
+    private bool _hasAskedForTimer;
 
     // Asked to stop, or ended already: there is nothing to ask any more. Guarded by _gate
     private bool _isLeaving;
@@ -40,6 +48,9 @@ internal sealed class LoopContext(
 
     /// <summary>Gets the loop.</summary>
     public ILoop Loop => loop;
+
+    /// <summary>Gets when the maintainer has to wake the thread of the loop.</summary>
+    public long WakeDue => Volatile.Read(ref _wakeDue);
 
     /// <summary>Gets the task that completes when the loop has ended.</summary>
     public Task Ended => _ended.Task;
@@ -82,6 +93,62 @@ internal sealed class LoopContext(
         dispatcher!.Drain(_runPosted);
     }
 
+    /// <summary>Wakes the thread of the loop if the moment it asked for has come.</summary>
+    /// <param name="now">The moment now.</param>
+    public void WakeIfDue(long now)
+    {
+        long due = WakeDue;
+
+        // Not a plain write: the loop may have asked for another moment meanwhile
+        if (due <= now && Interlocked.CompareExchange(ref _wakeDue, Moment.Never, due) == due)
+        {
+            dispatcher!.Wake();
+        }
+    }
+
+    // The timer of the loop, made when it is needed for the first time; null where the system has none
+    private PreciseTimer? FindTimer()
+    {
+        if (!_hasAskedForTimer)
+        {
+            _hasAskedForTimer = true;
+            _timer = maintainer.CreateTimer();
+        }
+
+        return _timer;
+    }
+
+    /// <summary>Waits on the own thread of the loop, as its settings say. May come back early.</summary>
+    /// <param name="until">The moment.</param>
+    public void BeIdle(long until)
+    {
+        IdleMode idle = loop.Meta.Idle;
+        if (idle != IdleMode.Maintainer || until == Moment.Never)
+        {
+            IdleWait.Until(dispatcher!, until, idle, loop.Meta.SpinWindow);
+            return;
+        }
+
+        if (maintainer.WakeMode == WakeMode.Timer && FindTimer() is { } timer)
+        {
+            IdleWait.Until(dispatcher!, until, timer);
+            return;
+        }
+
+        // Exchange, not a write: the maintainer has to see it before the loop looks at what the maintainer waits for
+        Interlocked.Exchange(ref _wakeDue, until);
+        maintainer.AskToWake(until);
+        IdleWait.Until(dispatcher!, until, idle, TimeSpan.Zero);
+        Volatile.Write(ref _wakeDue, Moment.Never);
+    }
+
+    /// <summary>Lets go of what the thread of the loop waited with. Called there, once the loop has ended.</summary>
+    public void LeaveThread()
+    {
+        _timer?.Dispose();
+        _timer = null;
+    }
+
     /// <inheritdoc/>
     public bool Wait(TimeSpan time)
     {
@@ -115,7 +182,7 @@ internal sealed class LoopContext(
             }
             else
             {
-                IdleWait.Until(dispatcher, until, MaintainerIdle.Wait, TimeSpan.Zero);
+                BeIdle(until);
             }
         }
 

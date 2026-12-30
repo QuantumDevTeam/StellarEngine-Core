@@ -1,3 +1,5 @@
+using System;
+
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Quantization;
 
@@ -14,6 +16,22 @@ public interface ILoopMeta
     /// Gets or sets where the loop runs. Read when the loop starts: a change counts from the next start.
     /// </summary>
     LoopPlacement Placement { get; set; }
+
+    /// <summary>
+    /// Gets or sets how the thread of the loop waits; <see cref="IdleMode.Maintainer"/> by default. A change counts from
+    /// the next wait.
+    /// </summary>
+    /// <remarks>
+    /// Only for <see cref="LoopPlacement.Thread"/>. On the main thread the maintainer waits, by its own
+    /// <see cref="IMaintainer.Idle"/>, and a loop without a thread has nothing to wait with.
+    /// </remarks>
+    IdleMode Idle { get; set; }
+
+    /// <summary>
+    /// Gets or sets how long before the moment <see cref="IdleMode.Both"/> stops sleeping.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown for a negative time.</exception>
+    TimeSpan SpinWindow { get; set; }
 
     /// <summary>
     /// Gets what the loop is doing.

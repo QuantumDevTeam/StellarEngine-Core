@@ -13,6 +13,7 @@ public enum LoopPlacement
     /// <summary>
     /// On the main thread of the engine, in turns with the maintainer: the maintainer works while the loop waits
     /// (<see cref="ILoopContext.Wait"/>, or an <c>await</c>). A loop that never waits holds up the whole main thread.
+    /// One loop at a time.
     /// </summary>
     MainThread,
 
