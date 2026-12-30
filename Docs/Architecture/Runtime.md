@@ -208,14 +208,13 @@ a game has one:
 public sealed class MainLoop(IPipeline pipeline)
     : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("Main", LoopPlacement.MainThread))
 {
-    protected override ValueTask Frame(ILoopContext context)
+    protected override async ValueTask Frame(ILoopContext context)
     {
         pipeline.Begin(context.StopToken);
-        pipeline.Run(PipelineStage.FixedUpdate);
-        pipeline.Run(PipelineStage.Update);
-        pipeline.Run(PipelineStage.Render);
+        await pipeline.Run(pipeline.FixedUpdate);
+        await pipeline.Run(pipeline.Update);
+        await pipeline.Run(pipeline.Render);
         pipeline.End();
-        return default;
     }
 }
 ```
@@ -234,36 +233,96 @@ of the pipeline and no loop, it warns that nobody calls it.
 ## The pipeline
 
 A pipeline (`IPipeline`) calls everything that takes part in it, stage by stage. Each loop has its own;
-`IEngineInstance.MainPipeline` is that of the main loop, and the entry points of the engine modules are participants there like the game, ordered before it. A pipeline has no pace and no thread: whoever owns
-it says when a run begins and which stages it has. It knows nothing of the maintainer, nor the maintainer of it.
+`IEngineInstance.MainPipeline` is that of the main loop. A pipeline has no pace and no thread: whoever owns it says when a run begins and which stages it has. It knows nothing of the maintainer, nor the maintainer of it.
 
-A participant is added with a clock (the engine clock by default) and an order:
+Nobody is in a pipeline by itself, an entry point neither: it adds its participants, or itself, in `Run`:
+
+```csharp
+public override int Run<TContext>(ref readonly TContext context)
+{
+    context.Engine!.MainPipeline.Add(this);   // the entry point is an IUpdatable here
+    return 0;
+}
+```
+
+The runtime takes an entry point out of `MainPipeline` when it stops; other participants are removed by the one who added
+them. A participant is added with a clock (the engine clock by default) and an order. A module that has to run before the
+application takes `ParticipantOrder.Engine`:
 
 ```csharp
 var simulation = engine.Timing.CreateClock("Simulation");
 pipeline.Add(world, simulation);           // stops when the simulation is paused
 pipeline.Add(hud);                         // the engine clock
 pipeline.Add(physics, simulation, -100);   // lower runs first
+pipeline.Add(input, order: ParticipantOrder.Engine); // a module: before the application
 pipeline.Schedule(2.5, Spawn, simulation); // in 2.5 seconds of simulation time
 ```
 
 - **`Begin`** takes the participants added or removed meanwhile, reads the clocks once, so that every participant gets the
   step of its own clock, and runs the timers that are due. A repeating timer that missed runs makes one for all of them
   and stays on its grid: with a period of 1 it runs at 1, at 3.5 after a long frame, then at 4.
-- **`Run`** calls the participants of one stage, skipping those whose clock is paused. The usual order is `PreUpdate`,
+- **`Run`** waits for [what the stage needs](#what-a-stage-waits-for), then calls the participants of the stage, skipping
+  those whose clock is paused. Await it before the next one. The usual order is `PreUpdate`,
   `FixedUpdate` (the [fixed steps](#fixed-steps) that are due), `Update`, `PostUpdate`, `PreRender`, `Render`, `PostRender`;
   any of them may be left out. A participant is not called for a stage it has only the empty default of (`PreUpdate`,
   `PostUpdate`, `PreRender`, `PostRender`).
 - **`End`** raises `Ended`, for what comes after everyone.
 
 A stage gets a `StageContext` (`in`): the stage, the number of the run (`RunIndex`), the clock of the participant, its time
-and its step (`DeltaTime`), the real step (`UnscaledDeltaTime`), and how far it is to the next fixed step (`FixedAlpha`). An
-entry point that is `IUpdatable`, `IFixedUpdatable` or `IRenderable` joins `MainPipeline` when it starts and leaves
-it when it stops. Adding, removing, scheduling and pausing are safe from any thread. `IsPaused` skips the stages; the runs
+and its step (`DeltaTime`), the real step (`UnscaledDeltaTime`), and how far it is to the next fixed step (`FixedAlpha`).
+Adding, removing, scheduling and pausing are safe from any thread. `IsPaused` skips the stages; the runs
 and the timers go on.
 
-Any other loop makes a pipeline of its own, with its own participants and timers: `engine.CreatePipeline("Preview", clock)`. Only
-`MainPipeline` keeps the deadlines of jobs.
+Any other loop makes a pipeline of its own, with its own participants, stages and timers:
+`engine.CreatePipeline("Preview", clock)`.
+
+### Stages of your own
+
+A stage calls one method of an interface derived from `IParticipant`: `void`, with an `in StageContext`, under any name.
+
+```csharp
+public interface IPhysics : IParticipant
+{
+    void Step(in StageContext context);
+}
+
+IStage physics = pipeline.Create<IPhysics>("Physics");
+pipeline.Add(body);              // takes part in every stage it has the contract of
+
+await pipeline.Run(physics);     // in the loop, where it belongs
+```
+
+- An interface with several such methods needs the name of one:
+  `pipeline.Create<IMy>("Early", nameof(IMy.Early))`.
+- The order of adding does not matter: a new stage gets those added before from the next `Begin`. `Add` refuses an object
+  that no stage calls yet.
+- The method is looked up once, when the stage is made; a call costs a delegate. A method left with the empty default of
+  the interface is not called.
+- The profiler shows a stage as `Loop.<pipeline>.<stage>`: `Loop.Main.Update`.
+- A stage belongs to one pipeline, and its name is one of a kind there. `pipeline.Stages` lists them all;
+  `context.Stage` and `Failure.Stage` say which one it was.
+
+### What a stage waits for
+
+A stage can wait for jobs and tasks. They know nothing about it.
+
+```csharp
+pipeline.Render.WaitFor(job);        // before the next Render
+pipeline.Render.WaitFor(task);
+pipeline.Next.WaitFor(job);          // before whatever stage comes next
+pipeline.Between(pipeline.Update, pipeline.Render, job); // given after Update, over before Render
+```
+
+- Each is for one time: the first run of that stage from now on. If the stage has already run in this frame, that is the
+  one of the next frame.
+- The thread helps with the jobs first, as `IJobScheduler.WaitForOnly` does. Then it is free until they have ended: posted
+  work, `IEngineInstance.Timers` and other loops may run on it between two stages.
+- The stage runs after a job or a task that failed, too. The failure of a task is reported.
+- `FixedUpdate` waits before each step. A frame without steps does not wait, and the job is left for the next step.
+- A stop of the engine or of the loop ends the wait, and the stage is not run.
+- `Between` promises the end, not the beginning: the job starts once the stage has run, when the job system gets to it.
+  What must come after another job belongs in `IJob.Dependencies`.
+- Without a job system the stages do not wait for jobs, and `Between` throws.
 
 ## The maintainer
 
@@ -391,12 +450,12 @@ at any frame rate.
 
 - **Order.** Everyone on a clock makes a step before anyone makes the next one. The steps of different clocks go in the
   order of their moments; at the same moment, the clock whose participant is called first goes first.
-- **Jobs.** Each step waits for the jobs due before it (`JobDeadline.FixedUpdate`, `NextPhase`). A frame without steps
-  does not wait for them.
+- **Jobs.** Each step waits for what was given to `pipeline.FixedUpdate.WaitFor` or `pipeline.Next.WaitFor` before it.
+  A frame without steps does not wait.
 - **Pause.** A clock paused inside a step does not make the next one. A paused pipeline makes no steps and saves none for
   later.
 - **Too slow.** A clock makes at most `MaxFixedSteps` steps in a frame. The time beyond is dropped: the steps fall behind
-  the clock, their numbers go on without a gap. The counter `Loop.FixedDropped` of the profiler shows how much, in
+  the clock, their numbers go on without a gap. The counter `Loop.<pipeline>.FixedDropped` of the profiler shows how much, in
   microseconds.
 - **Failures.** A participant that throws in a step stops neither the others nor its own next step.
 
@@ -484,9 +543,9 @@ Once a module has published an `IJobSystem`, the next levels start as its jobs (
 turns it on, and how many run at once is up to the threads of the job system. A module that fails cancels the ones that
 start after it.
 
-Before each stage, and before each fixed step, `MainPipeline` waits for the jobs that must end by then
-(`IJob.Deadline`), if there is a job system (`IJobScheduler.WaitForDeadline`), and helps with them. It asks ten times a
-second whether the engine stops, so a job that does not end holds the frame, not the engine. The time is the marker `Loop.Jobs` of the profiler.
+Before a stage a pipeline waits for [what the stage needs](#what-a-stage-waits-for), if there is a job system for the jobs.
+It looks often whether the engine stops, so a job that does not end holds the frame, not the engine. The time is the marker
+`Loop.<pipeline>.Jobs` of the profiler.
 
 ## Settings
 

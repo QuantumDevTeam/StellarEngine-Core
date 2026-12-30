@@ -6,9 +6,9 @@ What changed for the code that uses the core, from 0.12. Not released yet: the l
 
 | Component | 0.12 | 0.13 | Why |
 |---|---|---|---|
-| Kernel | 0.11.0 | 0.12.0 | Breaking: `IFixedUpdatable.FixedUpdate` gets a `FixedContext`; `IStageContext` gained `FixedAlpha` (see [Fixed steps](#fixed-steps)); `ITimeSystem` is `ITimingSystem`, `IClock` and `ITimingSystem` gained members (see [Clocks and timers](#clocks-and-timers)); `IMainLoop` and `IMainLoops` are gone, for `IMaintainer`, `IPipeline` and `ITimers` (see [The main loop](#the-main-loop)). Also the deadlines of jobs (`IJob.Deadline`) |
+| Kernel | 0.11.0 | 0.12.0 | Breaking: `IFixedUpdatable.FixedUpdate` gets a `FixedContext`; `IStageContext` gained `FixedAlpha` (see [Fixed steps](#fixed-steps)); `ITimeSystem` is `ITimingSystem`, `IClock` and `ITimingSystem` gained members (see [Clocks and timers](#clocks-and-timers)); `IMainLoop` and `IMainLoops` are gone, for `IMaintainer`, `IPipeline` and `ITimers` (see [The main loop](#the-main-loop)). Also stages of your own, and stages that wait for jobs (`IPipeline.Create`, `IStageGate.WaitFor`) |
 | Core | 0.10.1 | 0.10.2 | Compatible: gives the clocks of the engine (`Stellar.Core.Timing`), which were in the runtime |
-| Runtime | 0.11.0 | 0.12.0 | Breaking: the fixed steps follow their clocks, not the frames; `FixedTimeStep` 0 turns them off; the clocks are no longer here; the engine has no loop of its own, the application starts one; a setting that cannot be read stops the start. Also modules start as jobs once there is a job system, and the loop keeps the deadlines of jobs |
+| Runtime | 0.11.0 | 0.12.0 | Breaking: the fixed steps follow their clocks, not the frames; `FixedTimeStep` 0 turns them off; the clocks are no longer here; the engine has no loop of its own, the application starts one; a setting that cannot be read stops the start. Also modules start as jobs once there is a job system, and the stages of a pipeline wait for jobs |
 | Stellar.Sdk | 0.4.3 | 0.4.4 | A game names its modules in its `.stellar.project` |
 | `stellar` (CLI) | 0.2.5 | 0.2.6 | `stellar tool`: tools of your own |
 
@@ -46,7 +46,9 @@ engine.Maintainer.Start(loop);
 | `MainLoopThreading.Dedicated` | a loop with `LoopPlacement.Thread` and a pipeline of `IEngineInstance.CreatePipeline` |
 | `MainLoopThreading.Attached` | the loop runs both pipelines, one after the other |
 | `FrameContext`, `IFrameContext` | `StageContext`, `IStageContext`; `FrameIndex` of it is `RunIndex` |
-| `FramePhase`; `Phase` of the context and of `Failure` | `PipelineStage`; `Stage` |
+| `FramePhase`; `Phase` of the context and of `Failure` | `IStage`: `pipeline.Update` and the others; `Stage` |
+| `loop.Add(IQuant)` | `pipeline.Add(IParticipant)`: `IUpdatable`, `IFixedUpdatable` and `IRenderable` are ones |
+| an entry point that is `IUpdatable`, `IFixedUpdatable` or `IRenderable` joined the loop by itself | it adds itself in `Run`: `context.Engine!.MainPipeline.Add(this)`. Without it nobody calls it. The entry point of a module gives `order: ParticipantOrder.Engine` to run before the application, as it did |
 | `FrameContext.Loop`, `FixedContext.Loop` | `Pipeline` |
 | an `IRenderable` added last, for the end of a frame | `IPipeline.Ended` |
 | `Stellar.Runtime.Loop.LoopTimer` | `Stellar.Runtime.Timing.ClockTimer` |
