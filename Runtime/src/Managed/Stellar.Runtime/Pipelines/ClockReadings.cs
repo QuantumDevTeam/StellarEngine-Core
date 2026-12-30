@@ -64,8 +64,8 @@ internal sealed class ClockReadings
             return reading;
         }
 
-        ITimeSource source = _sources.Read(clock, out double elapsed, out _);
-        reading = new ClockReading { Clock = clock, Source = source, Elapsed = elapsed };
+        ClockState state = _sources.Read(clock, clock.Source);
+        reading = new ClockReading { Clock = clock, Source = state.Source, Elapsed = state.Elapsed };
         _readings[clock] = reading;
         return reading;
     }
@@ -95,19 +95,19 @@ internal sealed class ClockReadings
         reading.Used = true;
 
         // The step is what the clock ran: a time or a source set meanwhile is not a step
-        ITimeSource source = _sources.Read(clock, out double elapsed, out double time);
-        double shrink = Shrink(source);
-        if (!ReferenceEquals(source, reading.Source))
+        ClockState state = _sources.Read(clock, reading.Source);
+        double shrink = Shrink(state.Source);
+        if (!ReferenceEquals(state.Source, reading.Source))
         {
             // It ran by the one before for a part of the step
             shrink = Math.Min(shrink, Shrink(reading.Source));
         }
 
-        reading.Delta = Math.Max(0, elapsed - reading.Elapsed) * shrink;
-        reading.Elapsed = elapsed;
-        reading.Time = time;
-        reading.Source = source;
-        reading.Running = clock.IsRunning;
+        reading.Delta = Math.Max(0, state.Elapsed - reading.Elapsed) * shrink;
+        reading.Elapsed = state.Elapsed;
+        reading.Time = state.Time;
+        reading.Source = state.Source;
+        reading.Running = state.IsRunning;
         reading.FixedAlpha = 0;
     }
 

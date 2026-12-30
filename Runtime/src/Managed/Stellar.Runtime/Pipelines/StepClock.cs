@@ -124,7 +124,7 @@ internal sealed class StepClock(IClock clock)
     /// <param name="sources">What time it is.</param>
     public void Read(SourceReadings sources)
     {
-        sources.Read(Clock, out _now, out _);
+        _now = sources.Read(Clock, Clock.Source).Elapsed;
         _rate = Clock.Rate;
         Made = 0;
 

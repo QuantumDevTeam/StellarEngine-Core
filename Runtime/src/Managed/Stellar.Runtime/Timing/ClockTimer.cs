@@ -41,8 +41,8 @@ public sealed class ClockTimer
     {
         get
         {
-            double now = Clock.Source.Now;
-            return Clock.TimeAt(now) + (DueElapsed - Clock.ElapsedAt(now));
+            ClockState state = Clock.StateAt(Clock.Source.Now);
+            return state.Time + (DueElapsed - state.Elapsed);
         }
     }
 

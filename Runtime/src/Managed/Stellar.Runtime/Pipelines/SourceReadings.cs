@@ -53,22 +53,17 @@ internal sealed class SourceReadings
     /// Reads a clock at the moment of the run.
     /// </summary>
     /// <param name="clock">The clock.</param>
-    /// <param name="elapsed">How long it has run.</param>
-    /// <param name="time">Its time.</param>
-    /// <returns>The source it goes by.</returns>
-    public ITimeSource Read(IClock clock, out double elapsed, out double time)
+    /// <param name="source">The source it went by the last time. If it has another one now, it is read once more.</param>
+    /// <returns>What it shows, and the source it goes by.</returns>
+    public ClockState Read(IClock clock, ITimeSource source)
     {
-        ITimeSource source;
-
-        do
+        ClockState state = clock.StateAt(Of(source));
+        while (!ReferenceEquals(state.Source, source))
         {
-            source = clock.Source;
-            double now = Of(source);
-            elapsed = clock.ElapsedAt(now);
-            time = clock.TimeAt(now);
+            source = state.Source;
+            state = clock.StateAt(Of(source));
         }
-        while (!ReferenceEquals(source, clock.Source)); // Another thread gave it another source meanwhile: once more
 
-        return source;
+        return state;
     }
 }

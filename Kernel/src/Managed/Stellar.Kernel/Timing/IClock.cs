@@ -137,4 +137,12 @@ public interface IClock
     /// <param name="now">The moment, as for <see cref="TimeAt"/>.</param>
     /// <returns>The seconds of the clock.</returns>
     double ElapsedAt(double now);
+
+    /// <summary>
+    /// Gets everything the clock shows at a moment of its <see cref="Source"/>, in one reading: another thread cannot
+    /// change the clock in the middle of it.
+    /// </summary>
+    /// <param name="now">The moment, as for <see cref="TimeAt"/>.</param>
+    /// <returns>What the clock shows, and the source it goes by: compare it with the one the moment is from.</returns>
+    ClockState StateAt(double now);
 }
