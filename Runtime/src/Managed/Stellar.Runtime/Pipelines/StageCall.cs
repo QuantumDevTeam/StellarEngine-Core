@@ -2,7 +2,6 @@ using Stellar.Kernel.Lifecycle;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The method of one participant that belongs to one stage.
 /// </summary>

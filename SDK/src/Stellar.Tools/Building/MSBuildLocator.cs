@@ -55,7 +55,9 @@ public static class MSBuildLocator
         string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
 
-        return output.Split('\r', '\n').Select(line => line.Trim())
+        return output
+            .Split('\r', '\n')
+            .Select(line => line.Trim())
             .FirstOrDefault(line => line.Length != 0 && File.Exists(line));
     }
 }

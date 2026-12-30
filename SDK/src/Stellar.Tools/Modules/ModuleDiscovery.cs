@@ -54,7 +54,8 @@ public static class ModuleDiscovery
             return;
         }
 
-        foreach (string child in Directory.GetDirectories(directory)
+        foreach (string child in Directory
+                     .GetDirectories(directory)
                      .OrderBy(path => path, System.StringComparer.Ordinal))
         {
             string name = Path.GetFileName(child);

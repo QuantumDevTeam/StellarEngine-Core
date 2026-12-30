@@ -3,7 +3,6 @@ using Stellar.Kernel.Profiling;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The stages of a pipeline. They are only added, from any thread.
 /// </summary>
@@ -27,7 +26,7 @@ internal sealed class StageList
         FixedUpdate = Add(nameof(IFixedUpdatable.FixedUpdate),
             new StageContract(typeof(IFixedUpdatable),
                 typeof(IFixedUpdatable).GetMethod(nameof(IFixedUpdatable.FixedUpdate))!),
-            ProfilerCategory.Update, isFixed: true);
+            ProfilerCategory.Update, true);
         Update = Add<IUpdatable>(nameof(IUpdatable.Update), ProfilerCategory.Update);
         PostUpdate = Add<IUpdatable>(nameof(IUpdatable.PostUpdate), ProfilerCategory.Update);
         PreRender = Add<IRenderable>(nameof(IRenderable.PreRender), ProfilerCategory.Render);

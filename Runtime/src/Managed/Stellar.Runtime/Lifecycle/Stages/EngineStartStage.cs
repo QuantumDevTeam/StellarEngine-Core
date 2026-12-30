@@ -28,7 +28,8 @@ public sealed class EngineStartStage
     // End points may depend on each other inside their level, so both lists count
     private static IEnumerable<string> StartsAfter(LoadedModule module)
     {
-        return module.Data.Dependencies
+        return module
+            .Data.Dependencies
             .Concat(module.Data.After)
             .Distinct();
     }
@@ -66,8 +67,10 @@ public sealed class EngineStartStage
             }
 
             // wait. Everyone first: nothing may still be starting when the engine stops because of a failure
-            await Task.WhenAll(jobs.Values.Select(job => job.Ready)).ConfigureAwait(
-                ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            await Task
+                .WhenAll(jobs.Values.Select(job => job.Ready))
+                .ConfigureAwait(
+                    ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
 
             // Then in order: WhenAll throws whichever ended first, perhaps a canceled module instead of the cause
             foreach (ModuleStartJob job in jobs.Values)
@@ -132,7 +135,8 @@ public sealed class EngineStartStage
     public async ValueTask StartAsync(RuntimeContext context)
     {
         // starting by groups
-        foreach (IGrouping<ModuleLevel, LoadedModule> level in context.Modules
+        foreach (IGrouping<ModuleLevel, LoadedModule> level in context
+                     .Modules
                      .GroupBy(module => module.Data.Level)
                      .OrderBy(group => group.Key))
         {
@@ -172,7 +176,8 @@ public sealed class EngineStartStage
     public ValueTask StopAsync(RuntimeContext context)
     {
         // stop in reverse order 1 by 1
-        foreach (LoadedModule module in context.Started
+        foreach (LoadedModule module in context
+                     .Started
                      .Where(module => !module.IsApplication)
                      .Reverse())
         {

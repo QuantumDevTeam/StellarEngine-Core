@@ -1,6 +1,5 @@
 namespace Stellar.Kernel.Lifecycle;
 
-// #<WIP>
 /// <summary>
 /// A stage of a pipeline: one method of a contract, called on everyone who implements it.
 /// </summary>

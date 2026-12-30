@@ -4,7 +4,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// One object called in the pipeline: the object itself, and what has to be known to call it.
 /// </summary>

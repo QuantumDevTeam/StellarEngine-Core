@@ -3,7 +3,6 @@ using Stellar.Runtime.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The timers of a pipeline: added from any thread, called at the start of a run, on the thread of the loop. The timers of
 /// the main thread are apart: <see cref="Loops.MaintainerTimers"/>.

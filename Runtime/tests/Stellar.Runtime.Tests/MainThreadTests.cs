@@ -95,7 +95,7 @@ public sealed class MainThreadTests
         int main = Environment.CurrentManagedThreadId;
         int before = 0;
         int after = 0;
-        Task work = Task.Run(() => _dispatcher.InvokeAsync(async () =>
+        var work = Task.Run(() => _dispatcher.InvokeAsync(async () =>
         {
             before = Environment.CurrentManagedThreadId;
             _dispatcher.Post(() => file.SetResult()); // The thread is free meanwhile
@@ -113,8 +113,8 @@ public sealed class MainThreadTests
     [Fact]
     public async Task Work_GivesItsResult_FromAnyThread()
     {
-        Task<int> plain = Task.Run(() => _dispatcher.InvokeAsync(() => Environment.CurrentManagedThreadId));
-        Task<string> waits = Task.Run(() => _dispatcher.InvokeAsync(async () =>
+        var plain = Task.Run(() => _dispatcher.InvokeAsync(() => Environment.CurrentManagedThreadId));
+        var waits = Task.Run(() => _dispatcher.InvokeAsync(async () =>
         {
             await Task.Yield();
             return "done";
@@ -142,12 +142,20 @@ public sealed class MainThreadTests
 
         // On the main thread its context has to be there: RunUntil sets it for the posted work
         Task late = isHere ? _dispatcher.InvokeAsync(fails) : Task.Run(() => _dispatcher.InvokeAsync(fails));
-        Task atOnce = isHere ? _dispatcher.InvokeAsync(failsAtOnce) : Task.Run(() => _dispatcher.InvokeAsync(failsAtOnce));
-        Task cancelled = isHere ? _dispatcher.InvokeAsync(isCancelled) : Task.Run(() => _dispatcher.InvokeAsync(isCancelled));
+        Task atOnce = isHere
+            ? _dispatcher.InvokeAsync(failsAtOnce)
+            : Task.Run(() => _dispatcher.InvokeAsync(failsAtOnce));
+        Task cancelled = isHere
+            ? _dispatcher.InvokeAsync(isCancelled)
+            : Task.Run(() => _dispatcher.InvokeAsync(isCancelled));
 
         RunUntil(Task.WhenAll(late, atOnce, cancelled));
 
-        (await Record.ExceptionAsync(() => late)).Should().BeOfType<InvalidDataException>().Which.Message.Should().Be("late");
+        (await Record.ExceptionAsync(() => late))
+            .Should()
+            .BeOfType<InvalidDataException>()
+            .Which.Message.Should()
+            .Be("late");
         (await Record.ExceptionAsync(() => atOnce)).Should().BeOfType<InvalidDataException>();
         cancelled.IsCanceled.Should().BeTrue();
     }

@@ -3,7 +3,6 @@ using Stellar.Kernel.Lifecycle;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The jobs that start once a stage has run (<see cref="IPipeline.Between"/>). Filled from any thread.
 /// </summary>

@@ -2,7 +2,6 @@ using Stellar.Kernel.Profiling;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// What a profiler sees of the runs of a pipeline: their span and index, and what they allocate and collect.
 /// </summary>

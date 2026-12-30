@@ -54,7 +54,8 @@ public sealed class CompileStellarResources
             compilers.AddFrom(Path.Combine(project.Directory, assembly), this);
         }
 
-        string outputRoot = Path.GetFullPath(Path.Combine(project.Directory, OutputDirectory))
+        string outputRoot = Path
+            .GetFullPath(Path.Combine(project.Directory, OutputDirectory))
             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
         ResourcePipelineResult result = new ResourcePipeline(compilers, this).Compile(sources, outputRoot);

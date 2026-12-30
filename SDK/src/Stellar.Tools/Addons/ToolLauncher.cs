@@ -48,8 +48,10 @@ public static class ToolLauncher
 
         if (ToolLibrary.IsLibrary(entry))
         {
-            return ToolLibrary.Load(entry).Run(new ToolContext(arguments, workingDirectory,
-                StellarInstallation.TryLocate(workingDirectory), logger));
+            return ToolLibrary
+                .Load(entry)
+                .Run(new ToolContext(arguments, workingDirectory,
+                    StellarInstallation.TryLocate(workingDirectory), logger));
         }
 
         bool assembly = entry.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);

@@ -37,7 +37,8 @@ public class InstallationRegistryTests
         registry.Find("0.9.0")!.Root.Should().Be(other.Root);
 
         string props = File.ReadAllText(registry.MSBuildFile);
-        props.Should()
+        props
+            .Should()
             .Contain("'$(StellarOrchesterVersion)' == '0.8.0'\">" + second.Root + Path.DirectorySeparatorChar);
         props.Should().Contain("'$(StellarOrchesterVersion)' == '0.9.0'\">" + other.Root + Path.DirectorySeparatorChar);
         props.Should().NotContain(first.Root + Path.DirectorySeparatorChar + "<");
@@ -52,9 +53,11 @@ public class InstallationRegistryTests
         var other = new StellarInstallation(Path.Combine(directory.Path, "other"));
 
         registry.Register("1.0.0", other);
-        File.WriteAllText(registry.File, File.ReadAllText(registry.File).Replace("\"Installations\": [",
-            $"\"Installations\": [ {{ \"OrchesterVersion\": \"0.8.0\", \"Root\": {Json(installation.Root)} }}, "
-            + $"{{ \"OrchesterVersion\": \"0.9.0\", \"Root\": {Json(installation.Root)} }},"));
+        File.WriteAllText(registry.File, File
+            .ReadAllText(registry.File)
+            .Replace("\"Installations\": [",
+                $"\"Installations\": [ {{ \"OrchesterVersion\": \"0.8.0\", \"Root\": {Json(installation.Root)} }}, "
+                + $"{{ \"OrchesterVersion\": \"0.9.0\", \"Root\": {Json(installation.Root)} }},"));
 
         registry.Unregister(installation).Should().BeEquivalentTo("0.8.0", "0.9.0");
         registry.List().Should().ContainSingle().Which.OrchesterVersion.Should().Be("1.0.0");
@@ -80,8 +83,11 @@ public class InstallationRegistryTests
         registry.Register("0.10.0", installation);
         registry.Register("0.11.0", installation);
 
-        registry.List().Select(entry => $"{entry.OrchesterVersion} {entry.Root}")
-            .Should().Equal($"0.11.0 {installation.Root}", $"0.9.0 {other.Root}");
+        registry
+            .List()
+            .Select(entry => $"{entry.OrchesterVersion} {entry.Root}")
+            .Should()
+            .Equal($"0.11.0 {installation.Root}", $"0.9.0 {other.Root}");
     }
 
     [Fact]
@@ -169,8 +175,10 @@ public class UninstallerTests
         }
 
         // The content of the user stays, and so do the folders that hold it
-        File.Exists(Path.Combine(installation.Modules, "Stellar.FileSystem", "Stellar.FileSystem.stellar.module"))
-            .Should().BeTrue();
+        File
+            .Exists(Path.Combine(installation.Modules, "Stellar.FileSystem", "Stellar.FileSystem.stellar.module"))
+            .Should()
+            .BeTrue();
         File.Exists(Path.Combine(installation.Projects, "MyGame", "MyGame.csproj")).Should().BeTrue();
         File.Exists(Path.Combine(installation.Tools, "StellarEditor", "README.md")).Should().BeTrue();
         installation.HasCoreSources.Should().BeTrue();

@@ -35,7 +35,9 @@ public class ModuleGraphTests
         ];
 
         IEnumerable<string> forward = ModuleGraph.Analyze(modules).LoadOrder.Select(module => module.Id);
-        IEnumerable<string> backward = ModuleGraph.Analyze(((IEnumerable<ModuleDescriptor>)modules).Reverse()).LoadOrder
+        IEnumerable<string> backward = ModuleGraph
+            .Analyze(((IEnumerable<ModuleDescriptor>)modules).Reverse())
+            .LoadOrder
             .Select(module => module.Id);
 
         string[] expectation = forward as string[] ?? [.. forward];
@@ -80,8 +82,12 @@ public class ModuleGraphTests
             Module("G", ModuleLevel.HighLevel)
         ]);
 
-        result.Errors.Should().ContainSingle("the runtime starts level by level: A would never wait for G")
-            .Which.Should().Contain("A").And.Contain("G");
+        result
+            .Errors.Should()
+            .ContainSingle("the runtime starts level by level: A would never wait for G")
+            .Which.Should()
+            .Contain("A")
+            .And.Contain("G");
     }
 
     [Fact]

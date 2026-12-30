@@ -8,7 +8,6 @@ using Stellar.Runtime.Lifecycle;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The run of a pipeline, from <see cref="Begin"/> to <see cref="End"/>: when it is, how long since the one before, and
 /// what is still to be done in it.

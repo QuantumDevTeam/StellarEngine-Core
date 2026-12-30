@@ -2,7 +2,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// What one clock shows in the current run. Everything on that clock sees the same numbers for the whole run.
 /// </summary>

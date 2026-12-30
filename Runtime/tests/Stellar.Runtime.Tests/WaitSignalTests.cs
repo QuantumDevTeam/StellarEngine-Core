@@ -55,7 +55,7 @@ public sealed class WaitSignalTests
     public async Task UsedAgainAndAgain_WhileAnotherThreadSets_NeverHangs()
     {
         using var stop = new CancellationTokenSource();
-        Task setter = Task.Run(() =>
+        var setter = Task.Run(() =>
         {
             while (!stop.IsCancellationRequested)
             {

@@ -147,7 +147,8 @@ public sealed class SolutionGenerator(string stellarRoot, IProjectReferenceReade
             return null;
         }
 
-        return path.Substring(_root.Length)
+        return path
+            .Substring(_root.Length)
             .StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             ? ModulesFolder
             : EngineFolder;

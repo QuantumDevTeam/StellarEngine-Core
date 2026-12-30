@@ -5,7 +5,6 @@ using Stellar.Kernel.Profiling;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// A stage of a pipeline: what it calls, on whom, what it waits for and what starts after it.
 /// </summary>
@@ -14,8 +13,7 @@ namespace Stellar.Runtime.Pipelines;
 /// <param name="number">Its place in <see cref="StageList"/>.</param>
 /// <param name="contract">What it calls.</param>
 /// <param name="category">Where the profiler shows it.</param>
-internal sealed class Stage(
-    IPipeline owner, string name, int number, StageContract contract, ProfilerCategory category)
+internal sealed class Stage(IPipeline owner, string name, int number, StageContract contract, ProfilerCategory category)
     : IStage
 {
     /// <inheritdoc/>

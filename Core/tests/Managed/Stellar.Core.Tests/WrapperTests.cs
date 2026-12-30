@@ -16,9 +16,11 @@ internal static class Build
 {
     private static string Metadata(string key)
     {
-        return typeof(Build).Assembly
+        return typeof(Build)
+                   .Assembly
                    .GetCustomAttributes<AssemblyMetadataAttribute>()
-                   .Single(attribute => attribute.Key == key).Value
+                   .Single(attribute => attribute.Key == key)
+                   .Value
                ?? string.Empty;
     }
 
@@ -71,7 +73,8 @@ public class ContractTests
     {
         new ContractVersion(major, minor)
             .Satisfies(new ContractVersion(requiredMajor, requiredMinor))
-            .Should().Be(expected);
+            .Should()
+            .Be(expected);
     }
 
     [Fact]
@@ -105,8 +108,11 @@ public class WrapperTests
     public void Identifier_HasTheBytesOfTheNativeCore()
     {
         // The vector of the native tests: the same text gives the same 16 bytes on both sides
-        Identifier.Parse("00112233-4455-6677-8899-aabbccddeeff").ToBytes()
-            .Should().Equal(
+        Identifier
+            .Parse("00112233-4455-6677-8899-aabbccddeeff")
+            .ToBytes()
+            .Should()
+            .Equal(
                 0x33, 0x22, 0x11, 0x00,
                 0x55, 0x44,
                 0x77, 0x66,
@@ -119,7 +125,9 @@ public class WrapperTests
     {
         Func<NativeHandle> load = () => CoreContext.Current.Modules.Load("no-such-module.dll");
 
-        load.Should().Throw<NativeCoreException>()
+        load
+            .Should()
+            .Throw<NativeCoreException>()
             .Where(exception => exception.Result == NativeResult.NotFound)
             .WithMessage("*no-such-module.dll*");
     }
@@ -131,7 +139,9 @@ public class WrapperTests
         CoreContext.Current.Modules.Unload(stale).Should().BeFalse();
 
         Func<string> getName = () => CoreContext.Current.Modules.GetName(stale);
-        getName.Should().Throw<NativeCoreException>()
+        getName
+            .Should()
+            .Throw<NativeCoreException>()
             .Where(exception => exception.Result == NativeResult.InvalidHandle);
     }
 }

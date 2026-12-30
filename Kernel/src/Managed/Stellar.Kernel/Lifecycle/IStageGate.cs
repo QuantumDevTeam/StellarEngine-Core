@@ -5,7 +5,6 @@ using Stellar.Kernel.JobSystem;
 
 namespace Stellar.Kernel.Lifecycle;
 
-// #<WIP>
 /// <summary>
 /// A place in a pipeline that is not passed until what it waits for has ended: a stage (<see cref="IStage"/>), or
 /// whatever stage comes next (<see cref="IPipeline.Next"/>).

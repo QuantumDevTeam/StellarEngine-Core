@@ -44,7 +44,7 @@ internal sealed class WindowsPreciseTimer
     /// Makes a timer.
     /// </summary>
     /// <returns>The timer, or <c>null</c> on a Windows without it.</returns>
-    public static new PreciseTimer? TryCreate()
+    public new static PreciseTimer? TryCreate()
     {
         SafeWaitHandle handle = CreateWaitableTimerExW(IntPtr.Zero, IntPtr.Zero, HighResolution, AllAccess);
         if (!handle.IsInvalid)

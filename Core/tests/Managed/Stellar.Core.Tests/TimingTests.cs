@@ -90,7 +90,7 @@ public class TimingTests
         var late = new Source { Now = 1000 };
         clock.Source = early;
         using var stop = new CancellationTokenSource();
-        Task changes = Task.Run(() =>
+        var changes = Task.Run(() =>
         {
             while (!stop.IsCancellationRequested)
             {
@@ -135,7 +135,7 @@ public class TimingTests
         IClock parent = time.CreateClock("Parent");
         IClock clock = time.CreateClock("Child", parent);
         using var stop = new CancellationTokenSource();
-        Task changes = Task.Run(() =>
+        var changes = Task.Run(() =>
         {
             for (int i = 0; !stop.IsCancellationRequested; i++)
             {
@@ -195,7 +195,9 @@ public class TimingTests
         _timing.Remove(game).Should().BeTrue();
         _timing.Find("World").Should().BeNull();
         _timing.Remove(_timing.Engine).Should().BeFalse();
-        _timing.Clocks.Select(clock => clock.Name).Should()
+        _timing
+            .Clocks.Select(clock => clock.Name)
+            .Should()
             .BeEquivalentTo(ITimingSystem.SystemClockName, ITimingSystem.EngineClockName);
     }
 

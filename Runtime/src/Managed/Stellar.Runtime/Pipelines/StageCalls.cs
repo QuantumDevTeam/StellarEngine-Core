@@ -3,7 +3,6 @@ using Stellar.Kernel.Profiling;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// Runs a stage: calls the participants that have code for it, each caught on its own.
 /// </summary>

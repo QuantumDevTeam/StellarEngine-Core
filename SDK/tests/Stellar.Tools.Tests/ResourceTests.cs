@@ -158,8 +158,9 @@ public class ResourcePipelineTests
         using var directory = new TempDirectory();
         string output = Path.Combine(directory.Path, "out");
 
-        ResourcePipelineResult result = Pipeline(new UpperCaseCompiler()).Compile(
-            [Source(directory, "src/a.txt", "abc"), Source(directory, "src/b.bin", "abc")], output);
+        ResourcePipelineResult result = Pipeline(new UpperCaseCompiler())
+            .Compile(
+                [Source(directory, "src/a.txt", "abc"), Source(directory, "src/b.bin", "abc")], output);
 
         result.Compiled.Should().Be(2);
 
@@ -264,8 +265,9 @@ public class ResourcePipelineTests
     {
         using var directory = new TempDirectory();
 
-        Func<ResourcePipelineResult> action = () => Pipeline(new ThrowingCompiler()).Compile(
-            [Source(directory, "broken.txt")], Path.Combine(directory.Path, "out"));
+        Func<ResourcePipelineResult> action = () => Pipeline(new ThrowingCompiler())
+            .Compile(
+                [Source(directory, "broken.txt")], Path.Combine(directory.Path, "out"));
 
         action.Should().Throw<ToolException>().WithMessage("*Test.Throwing*broken.txt*bad data*");
     }

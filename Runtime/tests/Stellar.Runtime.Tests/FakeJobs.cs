@@ -80,13 +80,21 @@ public class FakeJobs
         switch (method!.Name)
         {
             case "get_Scheduler": return _scheduler;
-            case "add_Ended": lock (_gate) { _handlers += (Action<JobState>)args![0]!; } return null;
-            case "remove_Ended": lock (_gate) { _handlers -= (Action<JobState>)args![0]!; } return null;
+            case "add_Ended":
+                lock (_gate) { _handlers += (Action<JobState>)args![0]!; }
+
+                return null;
+            case "remove_Ended":
+                lock (_gate) { _handlers -= (Action<JobState>)args![0]!; }
+
+                return null;
             case nameof(IJobScheduler.WaitForOnly): return _state!.Help((Identifier)args![0]!);
             case nameof(IJobScheduler.GetState):
                 var job = (Identifier)args![0]!;
                 return new JobState(job, job == _state!.Telling ? JobStatus.Completed : JobStatus.Running);
-            case nameof(IJobScheduler.Schedule): _state!.OnSchedule?.Invoke((IJob)args![0]!); return null;
+            case nameof(IJobScheduler.Schedule):
+                _state!.OnSchedule?.Invoke((IJob)args![0]!);
+                return null;
             default: throw new NotSupportedException(method.Name);
         }
     }

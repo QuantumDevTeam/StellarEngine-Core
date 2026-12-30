@@ -9,7 +9,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Kernel.Lifecycle;
 
-// #<WIP>
 /// <summary>
 /// Calls its participants stage by stage. It has no pace and no thread of its own: whoever owns it, usually a loop,
 /// says when a run begins, which stages it has and when it ends.

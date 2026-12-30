@@ -238,8 +238,10 @@ internal static class OptionFiller
             case OptionKind.Choice:
                 expected = $"one of {string.Join(", ", Enum.GetNames(type))}";
                 // Names only: Enum.TryParse alone takes any number, and lists of names
-                string? name = Enum.GetNames(type).FirstOrDefault(name =>
-                    string.Equals(name, text, StringComparison.OrdinalIgnoreCase));
+                string? name = Enum
+                    .GetNames(type)
+                    .FirstOrDefault(name =>
+                        string.Equals(name, text, StringComparison.OrdinalIgnoreCase));
                 if (name is null)
                 {
                     return false;

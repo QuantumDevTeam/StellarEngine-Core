@@ -30,7 +30,8 @@ public static class ModuleGraph
     /// </summary>
     private static IEnumerable<string> StartsAfter(ModuleDescriptor module, Dictionary<string, ModuleDescriptor> byId)
     {
-        return module.Dependencies
+        return module
+            .Dependencies
             .Concat(module.After)
             .Distinct()
             .Where(byId.ContainsKey);
@@ -137,7 +138,9 @@ public static class ModuleGraph
             return new ModuleGraphResult(order, []);
         }
 
-        IOrderedEnumerable<string> cycle = pendingDependencies.Where(pair => pair.Value > 0).Select(pair => pair.Key)
+        IOrderedEnumerable<string> cycle = pendingDependencies
+            .Where(pair => pair.Value > 0)
+            .Select(pair => pair.Key)
             .OrderBy(id => id, StringComparer.Ordinal);
         return new ModuleGraphResult(
             [],

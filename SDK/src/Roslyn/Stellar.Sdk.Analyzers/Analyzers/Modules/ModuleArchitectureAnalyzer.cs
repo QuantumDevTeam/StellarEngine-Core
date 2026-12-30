@@ -134,7 +134,7 @@ public sealed class ModuleArchitectureAnalyzer
         string id = Property("StellarModuleId") ?? context.Compilation.AssemblyName ?? string.Empty;
         bool isModule = string.Equals(Property("StellarIsModule"), "true", StringComparison.OrdinalIgnoreCase);
         ModuleLevel? level = ModuleLevels.Parse(Property("StellarModuleLevel"))
-                     ?? ModuleLevels.FromUsage(Property("StellarSdkUsage"));
+                             ?? ModuleLevels.FromUsage(Property("StellarSdkUsage"));
 
         if (level is null)
         {
@@ -143,7 +143,8 @@ public sealed class ModuleArchitectureAnalyzer
 
         HashSet<string> declared = new(
             (Property("StellarModuleDependencies") ?? string.Empty)
-            .Split([';'], StringSplitOptions.RemoveEmptyEntries).Select(name => name.Trim()),
+            .Split([';'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(name => name.Trim()),
             StringComparer.Ordinal);
 
         // Every referenced module, with what it says about itself

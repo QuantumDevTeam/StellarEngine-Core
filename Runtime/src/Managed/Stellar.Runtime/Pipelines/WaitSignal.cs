@@ -5,7 +5,6 @@ using Stellar.Kernel.JobSystem;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// Wakes the one who waits before a stage. One object for every wait of a pipeline, so waiting allocates nothing.
 /// </summary>

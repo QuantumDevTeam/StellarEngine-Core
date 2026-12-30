@@ -220,7 +220,9 @@ public sealed class LoopMaintainerTests : IDisposable
 
         Action start = () => _maintainer.Start(second);
 
-        start.Should().Throw<InvalidOperationException>("the engine does not have to run for that")
+        start
+            .Should()
+            .Throw<InvalidOperationException>("the engine does not have to run for that")
             .WithMessage("*Editor*Main runs there*");
         _main.Start();
         start.Should().Throw<InvalidOperationException>();
@@ -294,8 +296,10 @@ public sealed class LoopMaintainerTests : IDisposable
         _maintainer.Start(loop);
         await context.Task.WaitAsync(Long);
 
-        SpinWait.SpinUntil(() => _maintainer.NextWake != Moment.Never, isAsked ? Long : TimeSpan.FromMilliseconds(50))
-            .Should().Be(isAsked);
+        SpinWait
+            .SpinUntil(() => _maintainer.NextWake != Moment.Never, isAsked ? Long : TimeSpan.FromMilliseconds(50))
+            .Should()
+            .Be(isAsked);
 
         await _maintainer.StopAsync(loop).WaitAsync(Long);
         _maintainer.NextWake.Should().Be(Moment.Never);
@@ -310,7 +314,7 @@ public sealed class LoopMaintainerTests : IDisposable
         var late = new TaskCompletionSource<double[]>();
         _maintainer.Start(new TestLoop(running =>
         {
-            var times = new double[Waits];
+            double[] times = new double[Waits];
             for (int index = 0; index < Waits; index++)
             {
                 long before = Stopwatch.GetTimestamp();
@@ -410,7 +414,7 @@ public sealed class LoopMaintainerTests : IDisposable
     [Fact]
     public async Task ByTheTimer_TheMainThread_MakesNoLoopLate()
     {
-        using PreciseTimer? timer = PreciseTimer.TryCreate();
+        using var timer = PreciseTimer.TryCreate();
         if (timer is null)
         {
             return; // This system has none

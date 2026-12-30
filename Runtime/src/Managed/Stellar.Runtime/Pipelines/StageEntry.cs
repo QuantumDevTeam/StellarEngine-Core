@@ -1,5 +1,5 @@
 namespace Stellar.Runtime.Pipelines;
-// #<WIP>
+
 /// <summary>
 /// One participant in the list of a stage.
 /// </summary>

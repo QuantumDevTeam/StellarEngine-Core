@@ -2,7 +2,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The clocks somebody follows, read once at the start of a run: everything in the run sees one time of each.
 /// </summary>

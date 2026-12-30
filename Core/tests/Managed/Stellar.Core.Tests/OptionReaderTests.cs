@@ -133,8 +133,10 @@ public class OptionReaderTests
     [Fact]
     public void AKindThatCannotFit_IsAFaultOfTheCode()
     {
-        FluentActions.Invoking(() => OptionReader.Read<Wrong>(new Dictionary<string, string>()))
-            .Should().Throw<InvalidOperationException>();
+        FluentActions
+            .Invoking(() => OptionReader.Read<Wrong>(new Dictionary<string, string>()))
+            .Should()
+            .Throw<InvalidOperationException>();
     }
 
     [Fact]
@@ -142,11 +144,17 @@ public class OptionReaderTests
     {
         IReadOnlyList<OptionInfo> options = OptionReader.Describe<Sample>();
 
-        options.Should().Contain(option => option.Name == "Folder"
-                                           && option.Kind == OptionKind.Text
-                                           && Equals(option.Fallback, "logs"));
-        options.Single(option => option.Name == "Pool").Options.Should().ContainSingle()
-            .Which.Fallback.Should().Be(2u);
+        options
+            .Should()
+            .Contain(option => option.Name == "Folder"
+                               && option.Kind == OptionKind.Text
+                               && Equals(option.Fallback, "logs"));
+        options
+            .Single(option => option.Name == "Pool")
+            .Options.Should()
+            .ContainSingle()
+            .Which.Fallback.Should()
+            .Be(2u);
         options.Should().NotContain(option => option.Name == "NotAnOption");
     }
 }

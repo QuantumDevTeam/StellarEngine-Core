@@ -36,7 +36,9 @@ public static class RegistryTypes
                 }
             }
 
-            IOrderedEnumerable<Type> contracts = type.GetInterfaces().Where(IsMarked)
+            IOrderedEnumerable<Type> contracts = type
+                .GetInterfaces()
+                .Where(IsMarked)
                 .OrderBy(contract => contract.FullName, StringComparer.Ordinal);
             return [.. classes, .. contracts];
         });

@@ -3,7 +3,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The list of everything the pipeline calls, sorted, and the same list for each stage.
 /// </summary>

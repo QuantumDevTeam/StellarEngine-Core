@@ -61,7 +61,10 @@ public sealed class StageTests
 
         _pipeline.RunFrame();
 
-        _calls.Where(call => call.EndsWith("Physics")).Should().Equal("first Physics", "before Physics", "after Physics");
+        _calls
+            .Where(call => call.EndsWith("Physics"))
+            .Should()
+            .Equal("first Physics", "before Physics", "after Physics");
         _calls.Should().Contain("before Update");
         _pipeline.Stages.Should().EndWith(physics).And.HaveCount(8);
         physics.Pipeline.Should().BeSameAs(_pipeline);
@@ -99,14 +102,26 @@ public sealed class StageTests
     [Fact]
     public void AContractThatIsNotClear_IsRefused()
     {
-        _pipeline.Invoking(it => it.Create<ITwoSteps>("Steps")).Should().Throw<ArgumentException>()
+        _pipeline
+            .Invoking(it => it.Create<ITwoSteps>("Steps"))
+            .Should()
+            .Throw<ArgumentException>()
             .WithMessage("*Early, Late*");
-        _pipeline.Invoking(it => it.Create<ITwoSteps>("Steps", "Never")).Should().Throw<ArgumentException>()
+        _pipeline
+            .Invoking(it => it.Create<ITwoSteps>("Steps", "Never"))
+            .Should()
+            .Throw<ArgumentException>()
             .WithMessage("*Never*");
         _pipeline.Invoking(it => it.Create<IEmpty>("Empty")).Should().Throw<ArgumentException>();
-        _pipeline.Invoking(it => it.Create<Body>("Body")).Should().Throw<ArgumentException>()
+        _pipeline
+            .Invoking(it => it.Create<Body>("Body"))
+            .Should()
+            .Throw<ArgumentException>()
             .WithMessage("*not an interface*");
-        _pipeline.Invoking(it => it.Create<IPhysics>("Update")).Should().Throw<ArgumentException>()
+        _pipeline
+            .Invoking(it => it.Create<IPhysics>("Update"))
+            .Should()
+            .Throw<ArgumentException>()
             .WithMessage("*Update already*");
     }
 
@@ -116,11 +131,18 @@ public sealed class StageTests
         Pipeline other = Make("Other");
         _pipeline.Begin();
 
-        _pipeline.Invoking(it => it.RunStage(other.Update)).Should()
-            .Throw<ArgumentException>().WithMessage("*Main*");
-        _pipeline.Invoking(it => it.Between(it.Update, other.Render, FakeJobs.Job())).Should()
+        _pipeline
+            .Invoking(it => it.RunStage(other.Update))
+            .Should()
+            .Throw<ArgumentException>()
+            .WithMessage("*Main*");
+        _pipeline
+            .Invoking(it => it.Between(it.Update, other.Render, FakeJobs.Job()))
+            .Should()
             .Throw<ArgumentException>();
-        _pipeline.Invoking(it => it.Between(it.Update, other.Next, FakeJobs.Job())).Should()
+        _pipeline
+            .Invoking(it => it.Between(it.Update, other.Next, FakeJobs.Job()))
+            .Should()
             .Throw<ArgumentException>();
     }
 
@@ -137,8 +159,11 @@ public sealed class StageTests
         _calls.Should().BeEmpty();
 
         // Nothing else may be run meanwhile
-        _pipeline.Invoking(it => it.RunStage(it.Render)).Should()
-            .Throw<InvalidOperationException>().WithMessage("*await*");
+        _pipeline
+            .Invoking(it => it.RunStage(it.Render))
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*await*");
         _pipeline.Invoking(it => it.End()).Should().Throw<InvalidOperationException>();
 
         _jobs.End(job);
@@ -180,7 +205,7 @@ public sealed class StageTests
         _pipeline.Begin();
         Task update = _pipeline.Run(_pipeline.Update).AsTask();
 
-        _jobs.End(job, tell: false);
+        _jobs.End(job, false);
 
         await update.WaitAsync(Timeout);
     }
@@ -247,8 +272,11 @@ public sealed class StageTests
         _pipeline.Add(new Body("body", _calls));
         _pipeline.Update.WaitFor(FakeJobs.Job());
 
-        _pipeline.Invoking(it => it.Between(it.Update, it.Render, FakeJobs.Job())).Should()
-            .Throw<InvalidOperationException>().WithMessage("*no job system*");
+        _pipeline
+            .Invoking(it => it.Between(it.Update, it.Render, FakeJobs.Job()))
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*no job system*");
         _pipeline.RunFrame();
 
         _calls.Should().Equal("body Update");

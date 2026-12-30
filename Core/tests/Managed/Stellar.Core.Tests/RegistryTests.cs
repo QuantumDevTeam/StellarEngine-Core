@@ -52,7 +52,9 @@ public class RegistryTests
 
         registries.Of<Player>().Get(player.UID).Should().BeSameAs(player);
         registries.Of<IDamageable>().Get(player.UID).Should().BeSameAs(player);
-        player.Registrations.Should().HaveCount(3)
+        player
+            .Registrations.Should()
+            .HaveCount(3)
             .And.Contain([registries.Of<Actor>(), registries.Of<Player>(), registries.Of<IDamageable>()]);
     }
 
@@ -120,7 +122,9 @@ public class RegistryTests
     [Fact]
     public void ATypeWithoutRegistrableObjects_HasNoRegistry()
     {
-        FluentActions.Invoking(() => CoreEngine.Current.Registry.Of(typeof(string))).Should()
+        FluentActions
+            .Invoking(() => CoreEngine.Current.Registry.Of(typeof(string)))
+            .Should()
             .Throw<ArgumentException>();
     }
 

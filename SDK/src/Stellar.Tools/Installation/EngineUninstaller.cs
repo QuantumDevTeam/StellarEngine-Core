@@ -104,7 +104,8 @@ public static class EngineUninstaller
         {
             if (options.DryRun)
             {
-                report.Unregistered.AddRange(registry.List()
+                report.Unregistered.AddRange(registry
+                    .List()
                     .Where(entry => SamePath(entry.Root, installation.Root))
                     .Select(entry => entry.OrchesterVersion));
             }
@@ -223,7 +224,8 @@ public static class EngineUninstaller
         // On a dry run nothing was removed yet: a folder counts as empty if all it holds would go
         List<string> remaining =
         [
-            .. Directory.EnumerateFileSystemEntries(directory)
+            .. Directory
+                .EnumerateFileSystemEntries(directory)
                 .Where(entry => !options.DryRun || !report.Removed.Contains(entry, PathComparer))
         ];
         if (remaining.Count != 0)
@@ -304,8 +306,10 @@ public static class EngineUninstaller
     private static bool IsInside(string path, string directory)
     {
         string prefix = Path.GetFullPath(directory).TrimEnd('/', '\\') + Path.DirectorySeparatorChar;
-        return Path.GetFullPath(path).StartsWith(prefix,
-            Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        return Path
+            .GetFullPath(path)
+            .StartsWith(prefix,
+                Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
     private static string Normalize(string text)

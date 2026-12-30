@@ -2,7 +2,6 @@ using Stellar.Kernel.JobSystem;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// One thing a stage waits for: a job or a task.
 /// </summary>

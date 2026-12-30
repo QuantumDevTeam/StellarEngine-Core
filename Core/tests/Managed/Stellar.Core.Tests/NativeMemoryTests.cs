@@ -266,7 +266,9 @@ public class ConcurrentNativeListTests
     public void TheHeader_HasTheLayoutOfTheNativeOne()
     {
         // StellarNativeList is 40 bytes on 64-bit
-        Marshal.SizeOf(typeof(NativeList<int>).Assembly.GetType("Stellar.Core.Memory.NativeListHeader")!).Should()
+        Marshal
+            .SizeOf(typeof(NativeList<int>).Assembly.GetType("Stellar.Core.Memory.NativeListHeader")!)
+            .Should()
             .Be(40);
     }
 }

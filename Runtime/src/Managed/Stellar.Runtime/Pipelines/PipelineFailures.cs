@@ -5,7 +5,6 @@ using Stellar.Runtime.Lifecycle;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// What happens to a failure in a stage: the failure system is told, and decides whether the engine stops.
 /// </summary>

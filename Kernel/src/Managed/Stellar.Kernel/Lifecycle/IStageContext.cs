@@ -3,7 +3,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Kernel.Lifecycle;
 
-// #<WIP>
 /// <summary>
 /// What a participant gets in a stage.
 /// </summary>

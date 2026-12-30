@@ -7,7 +7,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The fixed steps of the participants. They follow the clocks: whoever calls <see cref="CatchUp"/> says what time it is, and the
 /// steps due by then are made, in the order of their moments.

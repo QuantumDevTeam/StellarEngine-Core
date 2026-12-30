@@ -124,8 +124,9 @@ public sealed class FailureSystem
             catch (Exception exception)
             {
                 // A handler that fails is not a failure of the engine: it is told, and the others still hear
-                _logger()?.Log(LogLevel.Error,
-                    $"The failure handler {subscription.Handler.GetType().Name} failed: {exception}");
+                _logger()
+                    ?.Log(LogLevel.Error,
+                        $"The failure handler {subscription.Handler.GetType().Name} failed: {exception}");
             }
         }
 

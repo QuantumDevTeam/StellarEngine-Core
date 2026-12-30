@@ -7,7 +7,8 @@ public sealed class TempDirectory : IDisposable
 {
     public string Path { get; } =
         Directory.CreateDirectory(System.IO.Path.Combine(System.IO.Path.GetTempPath(),
-            $"stellar-tests-{Guid.NewGuid():N}")).FullName;
+                $"stellar-tests-{Guid.NewGuid():N}"))
+            .FullName;
 
     public string Write(string relativePath, string content = "content")
     {

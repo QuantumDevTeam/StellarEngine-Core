@@ -164,7 +164,8 @@ public sealed class FixedStepTests
     public void AStep_HasItsOwnNumberAndTime_WhateverTheFrame()
     {
         List<(ulong Step, double Time, double Delta)> steps = [];
-        _pipeline.Add(new Body((in FixedContext context) => steps.Add((context.Step, context.Time, context.DeltaTime))));
+        _pipeline.Add(new Body((in FixedContext context) =>
+            steps.Add((context.Step, context.Time, context.DeltaTime))));
 
         // One step in the second frame, two in the third, none of them at the moment of its frame
         Frames(10, 10 + 1.5 * Step, 10 + 3.75 * Step);

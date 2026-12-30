@@ -22,8 +22,13 @@ public sealed class ListModulesCommand
         ModuleSet set = ModuleSynchronizer.Load(StellarInstallation.Locate());
 
         Table table = new Table()
-            .AddColumn("#").AddColumn("Module").AddColumn("Version").AddColumn("Level")
-            .AddColumn("Source").AddColumn("Link").AddColumn("Dependencies");
+            .AddColumn("#")
+            .AddColumn("Module")
+            .AddColumn("Version")
+            .AddColumn("Level")
+            .AddColumn("Source")
+            .AddColumn("Link")
+            .AddColumn("Dependencies");
 
         for (int index = 0; index < set.LoadOrder.Count; index++)
         {
@@ -206,7 +211,9 @@ public sealed class AddModuleCommand
                 + $"'stellar modules reset {id}' forgets that folder, then add this one");
         }
 
-        ResolvedModule? discovered = ModuleResolver.Resolve(installation, manifest).Modules
+        ResolvedModule? discovered = ModuleResolver
+            .Resolve(installation, manifest)
+            .Modules
             .FirstOrDefault(module => module.Id == id && module.Source == ModuleSource.Discovered);
         if (discovered?.Directory is { } other && !SameDirectory(other, directory))
         {

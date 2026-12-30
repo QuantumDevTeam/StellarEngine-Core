@@ -69,7 +69,8 @@ internal static class AnalyzerHarness
         return compilation
             .WithAnalyzers([analyzer], options)
             .GetAnalyzerDiagnosticsAsync()
-            .GetAwaiter().GetResult();
+            .GetAwaiter()
+            .GetResult();
     }
 
     private sealed class InMemoryText(string path, string text) : AdditionalText

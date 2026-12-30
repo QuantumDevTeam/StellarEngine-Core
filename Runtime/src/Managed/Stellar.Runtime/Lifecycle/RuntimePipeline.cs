@@ -42,8 +42,10 @@ public sealed class RuntimePipeline(IReadOnlyList<IRuntimeStage> stages)
             Failure? failure;
             using (new ProfilerMarker($"Runtime.{stage.Name}", ProfilerCategory.Modules).Auto())
             {
-                failure = await context.Catchers[stage.CatchLevel].GuardAsync(
-                    () => stage.StartAsync(context), $"the stage {stage.Name}");
+                failure = await context
+                    .Catchers[stage.CatchLevel]
+                    .GuardAsync(
+                        () => stage.StartAsync(context), $"the stage {stage.Name}");
             }
 
             if (failure is null)

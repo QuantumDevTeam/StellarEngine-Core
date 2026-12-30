@@ -74,7 +74,9 @@ public static class SolutionFile
 
         List<string> folders =
         [
-            .. projects.Select(project => project.Folder).OfType<string>()
+            .. projects
+                .Select(project => project.Folder)
+                .OfType<string>()
                 .Distinct(StringComparer.Ordinal)
         ];
         var ids =

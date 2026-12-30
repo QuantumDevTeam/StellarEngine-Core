@@ -34,7 +34,8 @@ internal static class RoslynExtensions
     /// </summary>
     public static bool HasAttribute(this INamedTypeSymbol type, INamedTypeSymbol attributeType)
     {
-        return type.GetAttributes()
+        return type
+            .GetAttributes()
             .Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, attributeType));
     }
 }

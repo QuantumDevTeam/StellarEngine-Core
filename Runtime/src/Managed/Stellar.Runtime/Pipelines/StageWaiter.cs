@@ -7,7 +7,6 @@ using Stellar.Kernel.Profiling;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// Waits before a stage until everything the stage waits for has ended (<see cref="IStageGate"/>).
 /// </summary>

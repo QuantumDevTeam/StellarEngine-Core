@@ -89,7 +89,8 @@ public sealed class ModulePlan
     /// <returns>The groups, each in load order.</returns>
     public IEnumerable<IReadOnlyList<RuntimeModuleData>> ByLevel()
     {
-        return Modules.GroupBy(module => module.Level)
+        return Modules
+            .GroupBy(module => module.Level)
             .OrderBy(group => group.Key)
             .Select(group => (IReadOnlyList<RuntimeModuleData>)[.. group]);
     }

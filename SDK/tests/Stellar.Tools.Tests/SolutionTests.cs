@@ -50,7 +50,8 @@ public class SolutionFileTests
         string text = SolutionFile.Render(directory.Path,
             [new SolutionProject(managed, DependsOn: [native]), new SolutionProject(native)]);
 
-        text.Should()
+        text
+            .Should()
             .Contain(
                 $"Project(\"{{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}}\") = \"Lib.Native\", \"Lib\\src\\Native\\Lib.Native\\Lib.Native.vcxproj\", \"{guid}\"");
         text.Should().Contain($"{guid}.Debug|Any CPU.ActiveCfg = Debug|x64");
@@ -94,7 +95,9 @@ public class SolutionGeneratorTests
         IReadOnlyList<SolutionProject> projects = new SolutionGenerator(root, references, NullToolLogger.Instance)
             .Generate(solution, [new SolutionProject(game)]);
 
-        projects.Select(project => (Path.GetFileNameWithoutExtension(project.Path), project.Folder)).Should()
+        projects
+            .Select(project => (Path.GetFileNameWithoutExtension(project.Path), project.Folder))
+            .Should()
             .BeEquivalentTo(
             [
                 ("Demo", (string?)null), ("Stellar.Core", "Engine"), ("Stellar.FileSystem", "Modules"),
@@ -142,8 +145,9 @@ public class SolutionScaffolderTests
         using var directory = new TempDirectory();
         string output = Path.Combine(directory.Path, "Demo");
 
-        Scaffolder(directory).Create("Game", "Demo", output, Home,
-            references: new FakeReferences(new Dictionary<string, string[]> { ["Demo.csproj"] = [] }));
+        Scaffolder(directory)
+            .Create("Game", "Demo", output, Home,
+                references: new FakeReferences(new Dictionary<string, string[]> { ["Demo.csproj"] = [] }));
 
         File.Exists(Path.Combine(output, "Demo.sln")).Should().BeTrue();
         File.Exists(Path.Combine(output, "Demo.stellar.solution")).Should().BeTrue();
@@ -160,7 +164,10 @@ public class SolutionScaffolderTests
 
         Scaffolder(directory).Create("Game", "Demo", output, Home, true);
 
-        Directory.GetFileSystemEntries(output).Select(Path.GetFileName).Should()
+        Directory
+            .GetFileSystemEntries(output)
+            .Select(Path.GetFileName)
+            .Should()
             .BeEquivalentTo(["global.json", "Demo.csproj", "EntryPoint.cs"]);
     }
 
@@ -265,7 +272,8 @@ public class RunPlannerTests
         plan.Environment.Should().ContainKey("STELLAR_LOG");
         plan.Builds.Should().HaveCount(2);
         plan.Builds[0].Should().Equal("build", server, "-c", "Release", "-p:StellarNativeWrapper=Managed");
-        plan.Runs.Should()
+        plan
+            .Runs.Should()
             .AllSatisfy(run => run.Should().Contain("--no-build").And.ContainInOrder("--", "--port", "7777"));
     }
 
@@ -291,7 +299,10 @@ public class RunPlannerTests
         using var directory = new TempDirectory();
         string game = Path.GetFullPath(directory.Write("Game.csproj", Executable));
 
-        RunPlanner.Plan(directory.Path, configuration: "Release", noBuild: true).Runs.Single().Should()
+        RunPlanner
+            .Plan(directory.Path, configuration: "Release", noBuild: true)
+            .Runs.Single()
+            .Should()
             .Equal("run", "--project", game, "-c", "Release", "--no-build");
     }
 }
@@ -325,10 +336,14 @@ public class AddToSolutionTests
         scaffolder.Create("Library", "Physics", game, installation, references: new FakeReferences([]));
 
         File.Exists(Path.Combine(game, "Physics", "Physics.stellar.module")).Should().BeTrue();
-        File.Exists(Path.Combine(game, "Physics.stellar.solution")).Should()
+        File
+            .Exists(Path.Combine(game, "Physics.stellar.solution"))
+            .Should()
             .BeFalse("the library joins the solution of the game");
         File.Exists(Path.Combine(game, ".stellar", "stellar.modules.props")).Should().BeTrue();
-        File.ReadAllText(Path.Combine(game, "Demo.sln")).Should()
+        File
+            .ReadAllText(Path.Combine(game, "Demo.sln"))
+            .Should()
             .Contain(@"Physics\src\Managed\Physics\Physics.csproj");
     }
 

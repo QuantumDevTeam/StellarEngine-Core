@@ -105,8 +105,11 @@ public class ModuleArchitectureTests
     [Fact]
     public void NothingIsCheckedWithoutALevel()
     {
-        AnalyzerHarness.Run(new ModuleArchitectureAnalyzer(), new Dictionary<string, string>(),
-            [AnalyzerHarness.Module("Stellar.Graphic", "HighLevel")]).Should().BeEmpty();
+        AnalyzerHarness
+            .Run(new ModuleArchitectureAnalyzer(), new Dictionary<string, string>(),
+                [AnalyzerHarness.Module("Stellar.Graphic", "HighLevel")])
+            .Should()
+            .BeEmpty();
     }
 }
 
@@ -118,8 +121,11 @@ public class ConfigurationFileTests
     [InlineData("""{ "Runtime": { "Value": 1.5e3, "Flag": true, "Nothing": null, "Text": "a \" b" } }""")]
     public void WellFormedFilesPass(string json)
     {
-        AnalyzerHarness.Run(new ConfigurationFileAnalyzer(), new Dictionary<string, string>(),
-            additionalFiles: ("Demo.stellar.project", json)).Should().BeEmpty();
+        AnalyzerHarness
+            .Run(new ConfigurationFileAnalyzer(), new Dictionary<string, string>(),
+                additionalFiles: ("Demo.stellar.project", json))
+            .Should()
+            .BeEmpty();
     }
 
     [Theory]
@@ -139,7 +145,10 @@ public class ConfigurationFileTests
     [Fact]
     public void OtherFilesAreNotItsBusiness()
     {
-        AnalyzerHarness.Run(new ConfigurationFileAnalyzer(), new Dictionary<string, string>(),
-            additionalFiles: ("notes.json", "{ broken")).Should().BeEmpty();
+        AnalyzerHarness
+            .Run(new ConfigurationFileAnalyzer(), new Dictionary<string, string>(),
+                additionalFiles: ("notes.json", "{ broken"))
+            .Should()
+            .BeEmpty();
     }
 }

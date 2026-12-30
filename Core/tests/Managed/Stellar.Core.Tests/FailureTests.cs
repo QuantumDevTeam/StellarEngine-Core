@@ -19,7 +19,7 @@ public class FailureSystemTests
     {
         public List<(LogLevel Level, string Message)> Lines { get; } = [];
 
-        public Kernel.Identifier UID { get; } = Kernel.Identifier.New();
+        public Identifier UID { get; } = Identifier.New();
 
         public IMetaQuant Meta => throw new NotSupportedException();
 
@@ -263,10 +263,12 @@ public class CatcherTests
         using var catcher = new Catcher(FailureKind.Engine, FailureLevel.Warning);
 
         (await catcher.RunAsync(async () =>
-        {
-            await Task.Yield();
-            throw new InvalidOperationException("later");
-        })).Should().BeFalse();
+            {
+                await Task.Yield();
+                throw new InvalidOperationException("later");
+            }))
+            .Should()
+            .BeFalse();
 
         (await catcher.TryAsync(() => ValueTask.FromResult(5), 0)).Should().Be(5);
         catcher.HasFailed.Should().BeTrue();
@@ -277,7 +279,9 @@ public class CatcherTests
     {
         using var catcher = new Catcher();
 
-        catcher.Invoking(c => c.Run(() => throw new OperationCanceledException())).Should()
+        catcher
+            .Invoking(c => c.Run(() => throw new OperationCanceledException()))
+            .Should()
             .Throw<OperationCanceledException>();
         catcher.HasFailed.Should().BeFalse();
     }
@@ -290,7 +294,10 @@ public class CatcherTests
         catcher.Report(new InvalidOperationException("worse"), level: FailureLevel.NonCritical);
         catcher.Report("the worst", FailureLevel.Warning);
 
-        catcher.Invoking(c => c.ThrowIfFailed()).Should().Throw<FailureException>()
+        catcher
+            .Invoking(c => c.ThrowIfFailed())
+            .Should()
+            .Throw<FailureException>()
             .WithMessage("a placeholder was used");
     }
 

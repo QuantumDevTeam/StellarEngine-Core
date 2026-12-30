@@ -95,9 +95,14 @@ public sealed class PipelineTests
         int update = ProfilerMarkers.Register("Loop.Main.Update");
         int participant = ProfilerMarkers.Register(typeof(Participant).FullName!);
 
-        events.Where(e => e.Kind == ProfilerEventKind.Frame).Select(e => (e.Marker, e.Value)).Should()
+        events
+            .Where(e => e.Kind == ProfilerEventKind.Frame)
+            .Select(e => (e.Marker, e.Value))
+            .Should()
             .Equal((loop, 0L), (loop, 1L));
-        events.Count(e => e.Kind == ProfilerEventKind.Begin).Should()
+        events
+            .Count(e => e.Kind == ProfilerEventKind.Begin)
+            .Should()
             .Be(events.Count(e => e.Kind == ProfilerEventKind.End));
         events.Should().Contain(e => e.Marker == update && e.Kind == ProfilerEventKind.Begin);
         events.Should().Contain(e => e.Marker == participant && e.Kind == ProfilerEventKind.Begin);
@@ -121,11 +126,13 @@ public sealed class PipelineTests
 
         Frames(0, 0.5);
 
-        _calls.Should().Equal(
-            "a PreUpdate 0 0", "a Update 0 0", "a PostUpdate 0 0", "a PreRender 0 0",
-            "a Render 0 0", "a PostRender 0 0",
-            "a PreUpdate 1 0.5", "a FixedUpdate 1 0.5", "a Update 1 0.5", "a PostUpdate 1 0.5", "a PreRender 1 0.5",
-            "a Render 1 0.5", "a PostRender 1 0.5");
+        _calls
+            .Should()
+            .Equal(
+                "a PreUpdate 0 0", "a Update 0 0", "a PostUpdate 0 0", "a PreRender 0 0",
+                "a Render 0 0", "a PostRender 0 0",
+                "a PreUpdate 1 0.5", "a FixedUpdate 1 0.5", "a Update 1 0.5", "a PostUpdate 1 0.5", "a PreRender 1 0.5",
+                "a Render 1 0.5", "a PostRender 1 0.5");
         _pipeline.Index.Should().Be(2);
     }
 
@@ -249,11 +256,13 @@ public sealed class PipelineTests
         simulation.Resume();
         Frames(3);
 
-        _calls.Should().Equal(
-            "world Update 0 0", "hud Update 0 0",
-            "world Update 1 0.5", "hud Update 1 1",
-            "hud Update 2 1",
-            "world Update 3 0.5", "hud Update 3 1");
+        _calls
+            .Should()
+            .Equal(
+                "world Update 0 0", "hud Update 0 0",
+                "world Update 1 0.5", "hud Update 1 1",
+                "hud Update 2 1",
+                "world Update 3 0.5", "hud Update 3 1");
         simulation.Time.Should().Be(1);
     }
 
@@ -527,7 +536,11 @@ public sealed class PipelineTests
         _pipeline.Invoking(pipeline => pipeline.End()).Should().Throw<InvalidOperationException>();
 
         _pipeline.Begin();
-        _pipeline.Invoking(pipeline => pipeline.Begin()).Should().Throw<InvalidOperationException>().WithMessage("*Main*");
+        _pipeline
+            .Invoking(pipeline => pipeline.Begin())
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*Main*");
         _pipeline.End();
         _pipeline.Index.Should().Be(1);
     }
@@ -573,7 +586,7 @@ public sealed class PipelineTests
 
     // Writes down the time and the step of every update
     private sealed class Recorder(List<(double Time, double Delta)> frames)
-        : Core.Quantization.Quant<Core.Quantization.MetaQuant>(new Core.Quantization.MetaQuant()), IUpdatable
+        : Quant<MetaQuant>(new MetaQuant()), IUpdatable
     {
         public void Update(in StageContext context)
         {

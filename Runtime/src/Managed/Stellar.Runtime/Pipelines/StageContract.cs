@@ -5,7 +5,6 @@ using Stellar.Kernel.Lifecycle;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// What a stage calls: an interface and one method of it. The reflection is done here, once for a stage and once for a
 /// type of participants; a call needs none.
@@ -41,7 +40,8 @@ internal sealed class StageContract(Type type, MethodInfo method)
         }
 
         // Its own ones first: an interface may add a method to a contract it derives from
-        MethodInfo[] found = [.. type.GetMethods().Where(method => IsCall(method) && (name is null || method.Name == name))];
+        MethodInfo[] found =
+            [.. type.GetMethods().Where(method => IsCall(method) && (name is null || method.Name == name))];
         if (found.Length == 0)
         {
             found =

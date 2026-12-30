@@ -37,7 +37,9 @@ public class ModuleConfigurationTests
         jobs.Settings.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>("Threads", "3"));
         jobs.Settings.ContainsKey("threads").Should().BeTrue("names do not tell case apart");
 
-        ModuleConfiguration.For(application, Module("Game", true), new RuntimeConfigurationLocator())
-            .Should().BeSameAs(application);
+        ModuleConfiguration
+            .For(application, Module("Game", true), new RuntimeConfigurationLocator())
+            .Should()
+            .BeSameAs(application);
     }
 }

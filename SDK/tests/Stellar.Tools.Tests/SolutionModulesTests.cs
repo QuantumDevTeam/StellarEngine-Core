@@ -35,7 +35,10 @@ public class SolutionModulesTests
         Module(directory, "GameLib", "GameLib");
         directory.Write("GameLib/bin/Debug/Copy.stellar.module", """{ "Id": "Copy" }""");
 
-        ResolvedModule module = SolutionModules.Resolve(Solution(directory), Installed).Should().ContainSingle()
+        ResolvedModule module = SolutionModules
+            .Resolve(Solution(directory), Installed)
+            .Should()
+            .ContainSingle()
             .Subject;
 
         module.Id.Should().Be("GameLib");
@@ -54,7 +57,9 @@ public class SolutionModulesTests
 
         IReadOnlyList<ResolvedModule> modules = SolutionModules.Resolve(Solution(directory), Installed);
 
-        modules.Single(module => module.Id == "Weapons").Descriptor.Dependencies.Should()
+        modules
+            .Single(module => module.Id == "Weapons")
+            .Descriptor.Dependencies.Should()
             .Equal(["Physics"], "the core is implicit");
     }
 
@@ -133,9 +138,14 @@ public class SolutionModulesTests
         SolutionModules.Sync(solution, installation, NullToolLogger.Instance);
 
         string text = File.ReadAllText(catalog);
-        text.Should().Contain("Include=\"GameLib\"").And.Contain("LinkMode=\"Sources\"")
-            .And.Contain("Source=\"Solution\"").And.Contain("Level=\"EndPoint\"")
-            .And.Contain("stellar solution sync").And.Contain("$(MSBuildThisFileFullPath)");
+        text
+            .Should()
+            .Contain("Include=\"GameLib\"")
+            .And.Contain("LinkMode=\"Sources\"")
+            .And.Contain("Source=\"Solution\"")
+            .And.Contain("Level=\"EndPoint\"")
+            .And.Contain("stellar solution sync")
+            .And.Contain("$(MSBuildThisFileFullPath)");
 
         File.Delete(Path.Combine(directory.Path, "game", "GameLib", "GameLib.stellar.module"));
         SolutionModules.Sync(solution, installation, NullToolLogger.Instance);

@@ -2,7 +2,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The fixed steps of one clock: how many are made, when the next one is due, and who makes them.
 /// </summary>

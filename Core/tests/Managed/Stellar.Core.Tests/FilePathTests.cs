@@ -113,8 +113,11 @@ public class FilePathTests
     [Fact]
     public void WithDomain_KeepsThePath()
     {
-        FilePath.Parse("base://textures/hero.png").WithDomain("mods")
-            .Should().Be(FilePath.Parse("mods://textures/hero.png"));
+        FilePath
+            .Parse("base://textures/hero.png")
+            .WithDomain("mods")
+            .Should()
+            .Be(FilePath.Parse("mods://textures/hero.png"));
     }
 
     [Fact]

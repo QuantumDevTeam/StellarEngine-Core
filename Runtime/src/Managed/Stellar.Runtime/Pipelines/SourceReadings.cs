@@ -2,7 +2,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// The moments of one run: every time source is asked once, so the clocks of one source agree for the whole run.
 /// </summary>

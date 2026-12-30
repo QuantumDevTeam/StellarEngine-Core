@@ -11,7 +11,6 @@ using ITimer = Stellar.Kernel.Timing.ITimer;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// A pipeline: who takes part in it, its timers and its settings. See <see cref="IPipeline"/>.
 /// </summary>
@@ -155,7 +154,8 @@ public sealed class Pipeline
         if (!ReferenceEquals(before, _next))
         {
             _stages.Own(before as IStage
-                        ?? throw new ArgumentException($"Not a stage, nor {nameof(Next)} of {Label.Name}", nameof(before)));
+                        ?? throw new ArgumentException($"Not a stage, nor {nameof(Next)} of {Label.Name}",
+                            nameof(before)));
         }
 
         if (JobSystem?.Invoke() is null)

@@ -3,7 +3,6 @@ using Stellar.Kernel.Lifecycle;
 
 namespace Stellar.Runtime.Pipelines;
 
-// #<WIP>
 /// <summary>
 /// What a stage waits for before its next run. Filled from any thread; <see cref="StageWaiter"/> takes it.
 /// </summary>

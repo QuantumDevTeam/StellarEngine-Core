@@ -3,7 +3,6 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Kernel.Lifecycle;
 
-// #<WIP>
 /// <summary>
 /// What a participant gets in a stage. One concrete type, passed by reference: a call of a stage is a
 /// plain interface call, not a generic one, made for every participant of every run.

@@ -71,7 +71,8 @@ public sealed class MarkRepository
             string area = Path.GetDirectoryName(path)!;
             if (Directory.Exists(area))
             {
-                directories.AddRange(Directory.GetDirectories(area)
+                directories.AddRange(Directory
+                    .GetDirectories(area)
                     .Where(IsRepository)
                     .OrderBy(directory => directory, StringComparer.Ordinal));
             }
@@ -79,7 +80,8 @@ public sealed class MarkRepository
 
         return
         [
-            .. directories.Select(Open)
+            .. directories
+                .Select(Open)
                 .GroupBy(repository => repository.Root, StringComparer.OrdinalIgnoreCase)
                 .Select(same => same.First())
         ];
@@ -183,7 +185,8 @@ public sealed class MarkRepository
         string hooks = HooksDirectory();
         List<string> removed =
         [
-            .. HookNames.Select(name => Path.Combine(hooks, name))
+            .. HookNames
+                .Select(name => Path.Combine(hooks, name))
                 .Where(path => File.Exists(path) && IsOurs(path))
         ];
         removed.ForEach(File.Delete);
