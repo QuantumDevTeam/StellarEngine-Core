@@ -99,6 +99,8 @@ How they work: [Fixed steps](Architecture/Runtime.md#fixed-steps).
 New in the contracts:
 
 - `IClock.TimeAt(now)`: the time at a moment of the source of the clock. Clocks of one source, read at one moment, agree.
+- `IClock.StateAt(now)`: the source, the time, `Elapsed` and whether the clock runs, in one reading (`ClockState`). Another
+  thread cannot change the clock in the middle of it. A clock of your own has to implement it.
 - `IClock.Time` can be set, and `IClock.Elapsed` (`ElapsedAt`) is how long the clock has run whatever was set: see
   [Setting the time](Architecture/Runtime.md#setting-the-time).
 - `IClock.Source`: every clock has its own, to change at any moment. `ITimeSystem.Source` is gone: ask a clock. The
