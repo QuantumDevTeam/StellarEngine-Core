@@ -2,6 +2,7 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
+// #<WIP>
 /// <summary>
 /// What one clock shows in the current run. Everything on that clock sees the same numbers for the whole run.
 /// </summary>
@@ -12,6 +13,11 @@ namespace Stellar.Runtime.Pipelines;
 /// </remarks>
 internal sealed class ClockReading
 {
+    /// <summary>
+    /// The clock.
+    /// </summary>
+    public required IClock Clock;
+
     /// <summary>
     /// The time of the clock in this run, in seconds: <c>StageContext.Time</c>.
     /// </summary>
@@ -49,9 +55,4 @@ internal sealed class ClockReading
     /// shows <see cref="ClockReadings.End"/> which clocks nobody needs any more.
     /// </summary>
     public bool Used;
-
-    /// <summary>
-    /// Set when the clock was dropped. A participant that still holds this object has to take a new one.
-    /// </summary>
-    public bool Forgotten;
 }

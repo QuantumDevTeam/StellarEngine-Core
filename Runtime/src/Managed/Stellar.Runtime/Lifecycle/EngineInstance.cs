@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 
 using Stellar.Kernel.FailureSystem;
+using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Loops;
 using Stellar.Kernel.Services;
@@ -79,6 +80,11 @@ public sealed class EngineInstance
     /// <inheritdoc/>
     public IServiceCatalog? Services => _services();
 
+    private Pipeline MakePipeline(string name, IClock clock)
+    {
+        return new Pipeline(name, clock, _catcher, _control) { JobSystem = () => Services?.Find<IJobSystem>() };
+    }
+
     /// <summary>
     /// Gives the engine its clocks, once the module that owns the services has started, and makes the pipeline and the
     /// timers on them.
@@ -90,7 +96,7 @@ public sealed class EngineInstance
         timing.Sources.TryGet(ITimingSystem.SystemSourceName, out ITimeSource? machine);
 
         _timing = timing;
-        _pipeline = new Pipeline("Main", timing.Engine, _catcher, _control);
+        _pipeline = MakePipeline("Main", timing.Engine);
         _timers = new MaintainerTimers(Maintainer, timing.Engine, _catcher, _control, machine);
         Maintainer.Add(_timers);
         return _pipeline;
@@ -99,7 +105,7 @@ public sealed class EngineInstance
     /// <inheritdoc/>
     public IPipeline CreatePipeline(string name, IClock? clock = null)
     {
-        return new Pipeline(name, clock ?? Timing.Engine, _catcher, _control);
+        return MakePipeline(name, clock ?? Timing.Engine);
     }
 
     /// <inheritdoc/>

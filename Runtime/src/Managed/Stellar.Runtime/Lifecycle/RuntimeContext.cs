@@ -2,7 +2,6 @@
 
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.FailureSystem;
-using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.LoggingSystem;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Services;
@@ -168,8 +167,6 @@ public sealed class RuntimeContext
         MainPipeline = Engine.SetTiming(timing);
         MainPipeline.MaxDeltaTime = Settings.MaxDeltaTime;
         MainPipeline.MaxFixedSteps = Settings.MaxFixedSteps;
-
-        MainPipeline.JobSystem = () => Services?.Find<IJobSystem>();
     }
 
     /// <summary>

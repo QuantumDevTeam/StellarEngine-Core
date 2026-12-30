@@ -3,6 +3,7 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Kernel.Lifecycle;
 
+// #<WIP>
 /// <summary>
 /// What a participant gets in a stage. One concrete type, passed by reference: a call of a stage is a
 /// plain interface call, not a generic one, made for every participant of every run.
@@ -17,7 +18,7 @@ namespace Stellar.Kernel.Lifecycle;
 /// <param name="fixedAlpha">How far that clock is between two fixed steps.</param>
 public readonly ref struct StageContext(
     IPipeline pipeline,
-    PipelineStage stage,
+    IStage stage,
     ulong runIndex,
     IClock clock,
     double time,
@@ -32,7 +33,7 @@ public readonly ref struct StageContext(
     public IPipeline Pipeline { get; } = pipeline;
 
     /// <inheritdoc/>
-    public PipelineStage Stage { get; } = stage;
+    public IStage Stage { get; } = stage;
 
     /// <inheritdoc/>
     public ulong RunIndex { get; } = runIndex;

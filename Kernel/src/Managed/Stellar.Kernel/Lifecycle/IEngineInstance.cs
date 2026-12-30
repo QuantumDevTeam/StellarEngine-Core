@@ -39,8 +39,8 @@ public interface IEngineInstance
     IMaintainer Maintainer { get; }
 
     /// <summary>
-    /// Gets the pipeline of the main loop. The entry points that take part in it are here; they are called only when a loop
-    /// runs it. Any other loop has a pipeline of its own: <see cref="CreatePipeline"/>.
+    /// Gets the pipeline of the main loop. Modules and the application add their participants here, in the start of the
+    /// entry point; they are called only when a loop runs it. Any other loop has a pipeline of its own: <see cref="CreatePipeline"/>.
     /// </summary>
     /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
     IPipeline MainPipeline { get; }
@@ -68,7 +68,6 @@ public interface IEngineInstance
     /// <param name="name">The name, for people.</param>
     /// <param name="clock">The clock of the participants added without one; the engine clock by default.</param>
     /// <returns>The pipeline.</returns>
-    /// <remarks>It waits for no jobs: only <see cref="MainPipeline"/> keeps the deadlines.</remarks>
     /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
     IPipeline CreatePipeline(string name, IClock? clock = null);
 }

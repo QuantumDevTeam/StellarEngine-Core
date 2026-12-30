@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Profiling;
@@ -6,15 +8,16 @@ using Stellar.Runtime.Lifecycle;
 
 namespace Stellar.Runtime.Pipelines;
 
+// #<WIP>
 /// <summary>
 /// The run of a pipeline, from <see cref="Begin"/> to <see cref="End"/>: when it is, how long since the one before, and
 /// what is still to be done in it.
 /// </summary>
 /// <remarks>
-/// <para>One object for every run of a pipeline, so a run allocates nothing. Only the caller of the pipeline touches it;
+/// <para>One object for every run of a pipeline, so a run that waits for nothing allocates nothing. Only the caller of the pipeline touches it;
 /// <see cref="Index"/> is for any thread.</para>
 /// <para>It holds the order of the steps; each is a class of its own: <see cref="ClockReadings"/>,
-/// <see cref="PipelineTimers"/>, <see cref="StageJobs"/>, <see cref="StageCalls"/>, <see cref="FixedSteps"/>. A failing
+/// <see cref="PipelineTimers"/>, <see cref="StageWaiter"/>, <see cref="StageCalls"/>, <see cref="FixedSteps"/>. A failing
 /// participant does not take down the others: the failure system decides whether the engine stops.</para>
 /// </remarks>
 internal sealed class PipelineRun
@@ -28,18 +31,21 @@ internal sealed class PipelineRun
 
     private readonly SourceReadings _sources = new();
     private readonly ClockReadings _clocks = new();
-    private readonly StageJobs _jobs;
+    private readonly StageWaiter _waiter;
     private readonly StageCalls _calls;
     private readonly FixedSteps _fixedSteps;
 
     // 1 between Begin and End
     private int _isOpen;
 
+    // Whether a stage waits, or makes its fixed steps: nothing else may be run meanwhile
+    private bool _isBusy;
+
     private ulong _index;
     private CancellationToken _stop;
     private bool _isSkipped;
     private double _delta;
-    private IJobScheduler? _scheduler;
+    private IJobSystem? _jobs;
     private IProfilerSession? _profiler;
     private ProfilerScope _span;
 
@@ -58,11 +64,14 @@ internal sealed class PipelineRun
     /// </summary>
     /// <param name="owner">The pipeline.</param>
     /// <param name="participants">Whom it calls.</param>
+    /// <param name="stages">Its stages.</param>
+    /// <param name="next">What whatever stage comes next waits for.</param>
     /// <param name="timers">Its timers.</param>
     /// <param name="failures">Takes what they throw.</param>
     /// <param name="control">The control of the engine.</param>
     public PipelineRun(
         Pipeline owner, Participants participants,
+        StageList stages, StageWaits next,
         PipelineTimers timers, PipelineFailures failures,
         EngineControl control)
     {
@@ -72,19 +81,21 @@ internal sealed class PipelineRun
         _timers = timers;
         _failures = failures;
         _profile = new PipelineProfile(owner.Label.Name);
-        _jobs = new StageJobs(this, failures);
-        _calls = new StageCalls(owner, participants, failures);
-        _fixedSteps = new FixedSteps(owner, this, participants, _jobs, _calls);
+        _waiter = new StageWaiter(owner.Label.Name, this, next, failures);
+        _calls = new StageCalls(owner, failures);
+        _fixedSteps = new FixedSteps(owner, this, stages.FixedUpdate, _waiter, _calls, failures);
     }
 
     // The clocks of the participants and of the timers; the others are forgotten
-    private void ReadClocks()
+    private void ReadClocks(bool changed)
     {
         _clocks.Begin(_sources, _owner.MaxDeltaTime);
-        foreach (Participant participant in _participants.Items)
+        if (changed)
         {
-            _clocks.Follow(participant);
+            _clocks.Regroup(_participants.Items);
         }
+
+        _clocks.ReadFollowed();
 
         _timers.Follow(_clocks);
         _clocks.End();
@@ -109,6 +120,44 @@ internal sealed class PipelineRun
             throw new InvalidOperationException(
                 $"The pipeline {_owner.Label.Name} has not begun: call {nameof(Begin)} first");
         }
+
+        if (_isBusy)
+        {
+            throw new InvalidOperationException(
+                $"A stage of the pipeline {_owner.Label.Name} has not ended: await what {nameof(Run)} returns");
+        }
+    }
+
+    private void Call(Stage stage)
+    {
+        _calls.Run(stage, _index, _delta, _profiler);
+        stage.Followers.Start(stage, _jobs, _failures);
+    }
+
+    // The slow way: there is something to wait for, or the stage has steps
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    private async ValueTask RunSlowly(Stage stage)
+    {
+        _isBusy = true;
+        try
+        {
+            // The fixed steps have a pace of their own, and each waits by itself
+            if (stage.IsFixed)
+            {
+                await _fixedSteps.CatchUp(_sources, _jobs, _profiler);
+                return;
+            }
+
+            await _waiter.Before(stage, _jobs, _profiler);
+            if (!IsStopRequested)
+            {
+                Call(stage);
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
     }
 
     /// <summary>
@@ -130,10 +179,9 @@ internal sealed class PipelineRun
         // Read once a run: null while nobody records, and then nothing below costs more than a check
         _profiler = Profiler.Current;
         _span = _profile.Begin(_profiler, _index);
-        _scheduler = _owner.JobSystem?.Invoke()?.Scheduler;
+        _jobs = _owner.JobSystem?.Invoke();
 
-        _participants.Apply();
-        ReadClocks();
+        ReadClocks(_participants.Apply());
         _timers.Run(_clocks, _profiler);
 
         // After the timers: one of them may have paused the pipeline
@@ -148,27 +196,25 @@ internal sealed class PipelineRun
     /// Runs a stage: see <see cref="IPipeline.Run"/>.
     /// </summary>
     /// <param name="stage">The stage.</param>
-    /// <exception cref="InvalidOperationException">Thrown if no run has begun.</exception>
-    public void Run(PipelineStage stage)
+    /// <returns>A task that has completed already if there was nothing to wait for.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown if no run has begun, or another stage has not ended.
+    /// </exception>
+    public ValueTask Run(Stage stage)
     {
         CheckOpen();
         if (_isSkipped || IsStopRequested)
         {
-            return;
+            return default;
         }
 
-        // The fixed steps have a pace of their own, and each waits for its jobs
-        if (stage == PipelineStage.FixedUpdate)
+        if (stage.IsFixed || _waiter.IsNeeded(stage))
         {
-            _fixedSteps.CatchUp(_sources, _scheduler, _profiler);
-            return;
+            return RunSlowly(stage);
         }
 
-        _jobs.WaitBefore(_scheduler, stage, _profiler);
-        if (!IsStopRequested)
-        {
-            _calls.Run(stage, _index, _delta, _profiler);
-        }
+        Call(stage);
+        return default;
     }
 
     /// <summary>

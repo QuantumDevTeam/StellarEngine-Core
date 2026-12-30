@@ -1,9 +1,9 @@
 using Stellar.Kernel.Lifecycle;
-using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
+// #<WIP>
 /// <summary>
 /// The list of everything the pipeline calls, sorted, and the same list for each stage.
 /// </summary>
@@ -14,13 +14,9 @@ namespace Stellar.Runtime.Pipelines;
 /// </para>
 /// <para>The order: <see cref="Participant.Order"/> first, then the order of arrival.</para>
 /// </remarks>
-internal sealed class Participants
+/// <param name="stages">The stages: each gets the list of those it calls (<see cref="Stage.Entries"/>).</param>
+internal sealed class Participants(StageList stages)
 {
-    /// <summary>
-    /// How many stages a run has.
-    /// </summary>
-    private static readonly int StageCount = Enum.GetValues<PipelineStage>().Length;
-
     /// <summary>
     /// Guards <see cref="_pending"/> and every change of the lists. The walk over them needs no lock.
     /// </summary>
@@ -35,18 +31,12 @@ internal sealed class Participants
     /// The changes noted since the last <see cref="Apply"/>, in order: an object with its new participant when added,
     /// with <c>null</c> when removed.
     /// </summary>
-    private readonly List<(IQuant Quant, Participant? Added)> _pending = [];
+    private readonly List<(IParticipant Quant, Participant? Added)> _pending = [];
 
     /// <summary>
-    /// For each <see cref="PipelineStage"/>, those of <see cref="_items"/> that have code for it. Built anew after a
-    /// change, so a stage does not look at objects it would not call.
+    /// The stages that have their lists. There is another array once a stage was made.
     /// </summary>
-    private Participant[][] _stages =
-    [
-        .. Enumerable
-            .Range(0, StageCount)
-            .Select(_ => Array.Empty<Participant>())
-    ];
+    private Stage[] _known = [];
 
     /// <summary>
     /// Whether there are changes to apply: read every run without the lock.
@@ -54,7 +44,7 @@ internal sealed class Participants
     private volatile bool _hasPending;
 
     /// <summary>
-    /// The next <see cref="Participant.Sequence"/>.
+    /// The last <see cref="Participant.Sequence"/>.
     /// </summary>
     private long _sequence;
 
@@ -78,25 +68,19 @@ internal sealed class Participants
     }
 
     /// <summary>
-    /// Gets those who have code for a stage, sorted. For the caller of the pipeline only.
-    /// </summary>
-    /// <param name="stage">The stage.</param>
-    public Participant[] In(PipelineStage stage)
-    {
-        return _stages[(int)stage];
-    }
-
-    /// <summary>
     /// Notes an object to be added: it is called from the next run on. From any thread.
     /// </summary>
     /// <param name="quant">The object.</param>
     /// <param name="clock">The clock it lives by.</param>
     /// <param name="order">Its place: lower is called earlier.</param>
-    public void Add(IQuant quant, IClock clock, int order)
+    public void Add(IParticipant quant, IClock clock, int order)
     {
+        var added = new Participant(quant, clock, order, Interlocked.Increment(ref _sequence));
+        added.Prepare(stages.All);
+
         lock (_gate)
         {
-            _pending.Add((quant, new Participant(quant, clock, order, _sequence++)));
+            _pending.Add((quant, added));
             _hasPending = true;
         }
     }
@@ -106,13 +90,13 @@ internal sealed class Participants
     /// </summary>
     /// <param name="quant">The object.</param>
     /// <returns>Whether it was there, or was about to be.</returns>
-    public bool Remove(IQuant quant)
+    public bool Remove(IParticipant quant)
     {
         lock (_gate)
         {
             bool present = _items.Exists(item => ReferenceEquals(item.Quant, quant));
 
-            foreach ((IQuant pending, Participant? added) in _pending)
+            foreach ((IParticipant pending, Participant? added) in _pending)
             {
                 if (ReferenceEquals(pending, quant))
                 {
@@ -130,54 +114,64 @@ internal sealed class Participants
         }
     }
 
-    /// <summary>
-    /// Carries out the changes noted since the last run, and sorts the lists again if there were any.
-    /// <see cref="PipelineRun.Begin"/> calls it.
-    /// </summary>
-    public void Apply()
+    // The changes noted, then the order. Under the lock
+    private void ApplyPending()
     {
-        if (!_hasPending)
+        // The last change of each participant is the one that counts
+        Dictionary<IParticipant, Participant?> changes = new(ReferenceEqualityComparer.Instance);
+        foreach ((IParticipant quant, Participant? added) in _pending)
         {
-            return;
+            changes[quant] = added;
+        }
+
+        _items.RemoveAll(item => changes.ContainsKey(item.Quant));
+        foreach (Participant? added in changes.Values)
+        {
+            if (added is not null)
+            {
+                _items.Add(added);
+            }
+        }
+
+        _pending.Clear();
+        _hasPending = false;
+        _items.Sort(static (left, right) => left.Order != right.Order
+            ? left.Order.CompareTo(right.Order)
+            : left.Sequence.CompareTo(right.Sequence));
+    }
+
+    /// <summary>
+    /// Carries out the changes noted since the last run, and makes the lists of the stages again if there were any, or a
+    /// stage was made. <see cref="PipelineRun.Begin"/> calls it.
+    /// </summary>
+    /// <returns>Whether anything changed.</returns>
+    public bool Apply()
+    {
+        Stage[] all = stages.All;
+        if (!_hasPending && ReferenceEquals(all, _known))
+        {
+            return false;
         }
 
         lock (_gate)
         {
-            if (_pending.Count == 0)
+            if (_pending.Count > 0)
             {
-                return;
+                ApplyPending();
             }
 
-            // The last change of each participant is the one that counts
-            Dictionary<IQuant, Participant?> changes = new(ReferenceEqualityComparer.Instance);
-            foreach ((IQuant quant, Participant? added) in _pending)
+            foreach (Stage stage in all)
             {
-                changes[quant] = added;
+                stage.Entries =
+                [
+                    .. _items
+                        .Where(item => stage.Contract.HasCode(item.Quant))
+                        .Select(item => new StageEntry(item, stage.IsFixed ? null : item.CallIn(stage)))
+                ];
             }
 
-            _items.RemoveAll(item => changes.ContainsKey(item.Quant));
-            foreach (Participant? added in changes.Values)
-            {
-                if (added is not null)
-                {
-                    _items.Add(added);
-                }
-            }
-
-            _pending.Clear();
-            _hasPending = false;
-            _items.Sort(static (left, right) => left.Order != right.Order
-                ? left.Order.CompareTo(right.Order)
-                : left.Sequence.CompareTo(right.Sequence));
-
-            var stages = new Participant[StageCount][];
-            for (int stage = 0; stage < StageCount; stage++)
-            {
-                int p = stage;
-                stages[stage] = [.. _items.Where(item => item.TakesPartIn((PipelineStage)p))];
-            }
-
-            _stages = stages;
+            _known = all;
+            return true;
         }
     }
 }

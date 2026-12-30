@@ -1,3 +1,4 @@
+using Stellar.Core.Quantization;
 using Stellar.Core.Timing;
 using Stellar.Kernel;
 using Stellar.Kernel.EntryPoint;
@@ -52,48 +53,11 @@ public sealed class PipelineTests
     }
 
     [Fact]
-    public void TheJobsDueBeforeAStage_AreWaitedForRightBeforeIt()
-    {
-        _pipeline.Add(new Participant("game", _calls, Groups.Update));
-        _pipeline.JobSystem = () => RecordingScheduler.System(stage =>
-        {
-            _calls.Add($"jobs of {stage}");
-            return true;
-        });
-
-        Frames(0);
-
-        _calls.Should().Equal("jobs of PreUpdate", "jobs of Update", "game Update 0 0", "jobs of PostUpdate",
-            "jobs of PreRender", "jobs of Render", "jobs of PostRender");
-    }
-
-    [Fact]
-    public void AJobThatDoesNotEnd_DoesNotKeepTheEngineFromStopping()
-    {
-        _pipeline.Add(new Participant("game", _calls, Groups.Update));
-        int asked = 0;
-        _pipeline.JobSystem = () => RecordingScheduler.System(_ =>
-        {
-            if (++asked == 3)
-            {
-                _control.RequestStop(StopReason.Regular);
-            }
-
-            return false;
-        });
-
-        Frames(0);
-
-        asked.Should().Be(3);
-        _calls.Should().BeEmpty("the stage needs the job, so it does not run without it");
-    }
-
-    [Fact]
     public void ATimerAddedWhileAFrameRuns_OnAClockItDoesNotKnow_WaitsForTheNextFrame()
     {
         // Another thread may add it between the reading of the clocks and the run of the timers
         IClock clock = _timing.CreateClock("late");
-        var timers = new PipelineTimers(new PipelineFailures(_pipeline, _catcher, _control));
+        var timers = new PipelineTimers("Main", new PipelineFailures(_pipeline, _catcher, _control));
         var clocks = new ClockReadings();
         var moments = new SourceReadings();
         moments.Begin();
@@ -114,19 +78,6 @@ public sealed class PipelineTests
     }
 
     [Fact]
-    public void AFailedWait_IsReported_AndTheFrameGoesOn()
-    {
-        _pipeline.Add(new Participant("game", _calls, Groups.Update));
-        _pipeline.JobSystem = () => RecordingScheduler.System(stage =>
-            stage == PipelineStage.Update ? throw new InvalidOperationException("broken wait") : true);
-
-        Frames(0);
-
-        _calls.Should().Equal("game Update 0 0");
-        _output.ToString().Should().Contain("broken wait");
-    }
-
-    [Fact]
     public void ARecording_MarksFramesAndStages_AndParticipantsOnDemand()
     {
         var engine = new RecordedEngine();
@@ -141,7 +92,7 @@ public sealed class PipelineTests
 
         IReadOnlyList<ProfilerEvent> events = session.Events;
         int loop = ProfilerMarkers.Register("Loop.Main");
-        int update = ProfilerMarkers.Register("Loop.Update");
+        int update = ProfilerMarkers.Register("Loop.Main.Update");
         int participant = ProfilerMarkers.Register(typeof(Participant).FullName!);
 
         events.Where(e => e.Kind == ProfilerEventKind.Frame).Select(e => (e.Marker, e.Value)).Should()
@@ -188,6 +139,32 @@ public sealed class PipelineTests
         Frames(0);
 
         _calls.Should().Equal("engine Update 0 0", "game Update 0 0", "late Update 0 0");
+    }
+
+    [Fact]
+    public void ParticipantsOfSeveralClocksMixed_GetEachTheirOwnTime()
+    {
+        IClock half = _timing.CreateClock("half");
+        half.Scale = 0.5;
+        List<(string Clock, double Step)> seen = [];
+        _pipeline.Add(new Watcher(seen));
+        _pipeline.Add(new Watcher(seen), half);
+        _pipeline.Add(new Watcher(seen));
+
+        Frames(0, 1);
+
+        seen.TakeLast(3).Should().Equal((_timing.Engine.Name, 1), ("half", 0.5), (_timing.Engine.Name, 1));
+    }
+
+    [Fact]
+    public void TheOrderOfTheEngine_IsBeforeTheApplication()
+    {
+        _pipeline.Add(new Participant("application", _calls));
+        _pipeline.Add(new Participant("module", _calls), order: ParticipantOrder.Engine);
+
+        Frames(0);
+
+        _calls.First(call => call.Contains(" Update ")).Should().StartWith("module");
     }
 
     [Fact]
@@ -505,8 +482,8 @@ public sealed class PipelineTests
         _pipeline.Add(new Participant("a", _calls));
 
         _pipeline.Begin();
-        _pipeline.Run(PipelineStage.Render);
-        _pipeline.Run(PipelineStage.Update);
+        _pipeline.RunStage(_pipeline.Render);
+        _pipeline.RunStage(_pipeline.Update);
         _pipeline.End();
 
         _calls.Should().Equal("a Render 0 0", "a Update 0 0");
@@ -534,8 +511,8 @@ public sealed class PipelineTests
         _pipeline.Add(new Participant("b", _calls, Groups.Render));
 
         _pipeline.Begin(stop.Token);
-        _pipeline.Run(PipelineStage.Update);
-        _pipeline.Run(PipelineStage.Render);
+        _pipeline.RunStage(_pipeline.Update);
+        _pipeline.RunStage(_pipeline.Render);
         _pipeline.End();
         _calls.Should().Equal("a Update 0 0");
 
@@ -546,7 +523,7 @@ public sealed class PipelineTests
     [Fact]
     public void ARun_HasOneCaller_AndABeginning()
     {
-        _pipeline.Invoking(pipeline => pipeline.Run(PipelineStage.Update)).Should().Throw<InvalidOperationException>();
+        _pipeline.Invoking(pipeline => pipeline.RunStage(pipeline.Update)).Should().Throw<InvalidOperationException>();
         _pipeline.Invoking(pipeline => pipeline.End()).Should().Throw<InvalidOperationException>();
 
         _pipeline.Begin();
@@ -562,6 +539,15 @@ public sealed class PipelineTests
         Fixed = 2,
         Render = 4,
         All = Update | Fixed | Render
+    }
+
+    private sealed class Watcher(List<(string Clock, double Step)> seen)
+        : Quant<MetaQuant>(new MetaQuant()), IUpdatable
+    {
+        public void Update(in StageContext context)
+        {
+            seen.Add((context.Clock.Name, context.DeltaTime));
+        }
     }
 
     private sealed class ManualTimeSource : ITimeSource
@@ -595,7 +581,7 @@ public sealed class PipelineTests
         }
     }
 
-    private sealed class NotAParticipant : IQuant
+    private sealed class NotAParticipant : IParticipant
     {
         public Identifier UID => throw new NotSupportedException();
 
@@ -678,12 +664,12 @@ public sealed class PipelineTests
                 return;
             }
 
-            if (group == Groups.Update && context.Stage != PipelineStage.Update && groups != Groups.All)
+            if (group == Groups.Update && context.Stage.Label.Name != "Update" && groups != Groups.All)
             {
                 return;
             }
 
-            calls.Add($"{name} {context.Stage} {context.RunIndex} {context.DeltaTime:0.###}");
+            calls.Add($"{name} {context.Stage.Label.Name} {context.RunIndex} {context.DeltaTime:0.###}");
         }
     }
 

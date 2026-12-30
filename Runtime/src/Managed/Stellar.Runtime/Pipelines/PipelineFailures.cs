@@ -5,6 +5,7 @@ using Stellar.Runtime.Lifecycle;
 
 namespace Stellar.Runtime.Pipelines;
 
+// #<WIP>
 /// <summary>
 /// What happens to a failure in a stage: the failure system is told, and decides whether the engine stops.
 /// </summary>
@@ -31,7 +32,7 @@ internal sealed class PipelineFailures(IPipeline owner, Catcher catcher, EngineC
     /// <param name="exception">The exception.</param>
     /// <param name="what">What threw it, without the name of the pipeline.</param>
     /// <param name="stage">The stage.</param>
-    public void Report(Exception exception, string what, PipelineStage stage)
+    public void Report(Exception exception, string what, IStage stage)
     {
         Decide(catcher.Report(exception, $"{what} in {owner.Label.Name}", sender: owner, stage: stage));
     }

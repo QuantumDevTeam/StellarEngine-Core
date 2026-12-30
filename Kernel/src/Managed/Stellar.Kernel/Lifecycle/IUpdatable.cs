@@ -1,12 +1,10 @@
-using Stellar.Kernel.Quantization;
-
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
 /// A quant that takes part in the update stages.
 /// </summary>
 public interface IUpdatable
-    : IQuant
+    : IParticipant
 {
     /// <summary>
     /// Called before <see cref="Update"/>. Does nothing by default.

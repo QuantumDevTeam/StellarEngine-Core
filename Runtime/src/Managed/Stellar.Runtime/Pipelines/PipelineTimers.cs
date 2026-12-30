@@ -3,17 +3,19 @@ using Stellar.Runtime.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
+// #<WIP>
 /// <summary>
 /// The timers of a pipeline: added from any thread, called at the start of a run, on the thread of the loop. The timers of
 /// the main thread are apart: <see cref="Loops.MaintainerTimers"/>.
 /// </summary>
+/// <param name="name">The name of the pipeline.</param>
 /// <param name="failures">Takes what the callbacks throw.</param>
-internal sealed class PipelineTimers(PipelineFailures failures)
+internal sealed class PipelineTimers(string name, PipelineFailures failures)
 {
     /// <summary>
     /// The span of the timers in the profiler.
     /// </summary>
-    private static readonly ProfilerMarker Marker = new("Loop.Timers", ProfilerCategory.Loop);
+    private readonly ProfilerMarker _marker = new($"Loop.{name}.Timers", ProfilerCategory.Loop);
 
     /// <summary>
     /// Guards <see cref="_timers"/>: timers are added from any thread.
@@ -90,7 +92,7 @@ internal sealed class PipelineTimers(PipelineFailures failures)
     /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
     public void Run(ClockReadings clocks, IProfilerSession? profiler)
     {
-        using ProfilerScope scope = Marker.Auto(profiler);
+        using ProfilerScope scope = _marker.Auto(profiler);
         FindDue(clocks);
 
         try

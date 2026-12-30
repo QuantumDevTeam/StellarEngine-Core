@@ -1,6 +1,7 @@
 using Stellar.Core.Timing;
 using Stellar.Kernel;
 using Stellar.Kernel.EntryPoint;
+using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Timing;
@@ -55,17 +56,21 @@ public sealed class FixedStepTests
         return fps > 0 ? 1 / fps : 0.001 + random.NextDouble() * 0.1;
     }
 
-    private void RecordJobs()
+    private void AddStepsThatNeedJobs()
     {
-        _pipeline.JobSystem = () => RecordingScheduler.System(stage =>
+        (IJobSystem system, FakeJobs jobs) = FakeJobs.Make();
+        jobs.OnHelp = _ =>
         {
-            if (stage == PipelineStage.FixedUpdate)
-            {
-                _calls.Add("jobs");
-            }
-
+            _calls.Add("jobs");
             return true;
-        });
+        };
+        _pipeline.JobSystem = () => system;
+        _pipeline.FixedUpdate.WaitFor(FakeJobs.Job());
+        _pipeline.Add(new Body((in FixedContext context) =>
+        {
+            _calls.Add("step");
+            context.Pipeline.FixedUpdate.WaitFor(FakeJobs.Job());
+        }));
     }
 
     [Theory]
@@ -124,8 +129,7 @@ public sealed class FixedStepTests
     [Fact]
     public void AFrameWithoutSteps_DoesNotWaitForTheirJobs()
     {
-        _pipeline.Add(new Body((in FixedContext _) => _calls.Add("step")));
-        RecordJobs();
+        AddStepsThatNeedJobs();
 
         Frames(0, Step / 4, Step / 2);
 
@@ -135,8 +139,7 @@ public sealed class FixedStepTests
     [Fact]
     public void EachStep_WaitsForItsJobs()
     {
-        _pipeline.Add(new Body((in FixedContext _) => _calls.Add("step")));
-        RecordJobs();
+        AddStepsThatNeedJobs();
 
         Frames(0, 3 * Step);
 

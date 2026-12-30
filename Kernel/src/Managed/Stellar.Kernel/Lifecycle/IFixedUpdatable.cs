@@ -1,5 +1,3 @@
-using Stellar.Kernel.Quantization;
-
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
@@ -8,7 +6,7 @@ namespace Stellar.Kernel.Lifecycle;
 /// <remarks>
 /// <para>An update like <see cref="IUpdatable.Update"/>, but at the pace of a clock instead of the frames: one step
 /// each <see cref="Timing.IClock.EffectiveFixedStep"/> seconds of it. A frame runs the steps that are due right before
-/// <see cref="PipelineStage.Update"/>: none, one or several. A clock that is paused, or has no fixed step, makes
+/// <see cref="IPipeline.Update"/>: none, one or several. A clock that is paused, or has no fixed step, makes
 /// none.</para>
 /// <para>Everyone on a clock makes a step before anyone makes the next one. The steps of different clocks go in the
 /// order of their moments.</para>
@@ -17,7 +15,7 @@ namespace Stellar.Kernel.Lifecycle;
 /// numbers is skipped.</para>
 /// </remarks>
 public interface IFixedUpdatable
-    : IQuant
+    : IParticipant
 {
     /// <summary>
     /// Runs one fixed step.

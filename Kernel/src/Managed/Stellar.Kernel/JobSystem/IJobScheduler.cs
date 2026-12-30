@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.JobSystem;
@@ -93,19 +92,6 @@ public interface IJobScheduler
     bool WaitForOnly(Identifier job, double maxTime = double.PositiveInfinity)
     {
         return WaitFor(job, maxTime);
-    }
-
-    /// <summary>
-    /// Blocks the calling thread until every job that must end before a stage (<see cref="IJob.Deadline"/>) has ended,
-    /// helping with them as <see cref="WaitForOnly"/> does. The pipeline of the main loop calls it before each one.
-    /// </summary>
-    /// <param name="stage">The stage about to run.</param>
-    /// <param name="maxTime">Maximum time to wait, in seconds; <see cref="double.PositiveInfinity"/> for ever.</param>
-    /// <returns>Whether they have ended; <c>false</c> when the time ran out first, and they are still waited for.</returns>
-    /// <remarks>By default, there are no deadlines, and nothing is waited for.</remarks>
-    bool WaitForDeadline(PipelineStage stage, double maxTime = double.PositiveInfinity)
-    {
-        return true;
     }
 
     /// <summary>

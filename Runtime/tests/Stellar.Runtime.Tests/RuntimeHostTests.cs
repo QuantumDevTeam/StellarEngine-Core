@@ -142,6 +142,15 @@ public sealed class RuntimeHostTests : IDisposable
     }
 
     [Fact]
+    public void Run_AnEntryPointThatDidNotAddItself_IsNotCalled()
+    {
+        Run("not-added", ["--stellar:MaxFrames=3"]).Should().Be(RuntimeExitCodes.Success, _output.ToString());
+
+        _events.Should().NotContain(e => e.StartsWith("app:update") || e.StartsWith("app:render"));
+        _events.Should().Contain(e => e.StartsWith("app:stop"));
+    }
+
+    [Fact]
     public void Run_WithoutClocks_SaysWhoGivesThem()
     {
         AppContext.SetData(NoClocksKey, true);

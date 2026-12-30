@@ -39,7 +39,7 @@ namespace Stellar.Kernel.FailureSystem;
 /// <para>Outside any engine, and with no system given, a catcher stands alone: it records its failures with the
 /// default reactions, and that is all. Cancellation (<see cref="OperationCanceledException"/>) is never a failure: it
 /// goes through.</para>
-/// <para><see cref="Guard"/> and <see cref="Report(Exception,string,FailureLevel?,FailureKind?,IQuantumObject,PipelineStage?)"/>
+/// <para><see cref="Guard"/> and <see cref="Report(Exception,string,FailureLevel?,FailureKind?,IQuantumObject,IStage?)"/>
 /// never throw: they report and give the failure back, for code that decides itself what a failure means, such as the
 /// loops of the engine.</para>
 /// </remarks>
@@ -204,7 +204,7 @@ public sealed class Catcher
 
     private Failure? Handle(
         Exception exception, string? operation, FailureLevel? level, FailureKind? kind,
-        IQuantumObject? sender, PipelineStage? stage)
+        IQuantumObject? sender, IStage? stage)
     {
         foreach (Rule rule in Volatile.Read(ref _rules))
         {
@@ -426,7 +426,7 @@ public sealed class Catcher
     public Failure? Guard(
         Action action, string? operation = null,
         FailureKind? kind = null,
-        IQuantumObject? sender = null, PipelineStage? stage = null)
+        IQuantumObject? sender = null, IStage? stage = null)
     {
         if (action is null)
         {
@@ -483,7 +483,7 @@ public sealed class Catcher
     public Failure? Report(
         Exception exception, string? operation = null, FailureLevel? level = null,
         FailureKind? kind = null,
-        IQuantumObject? sender = null, PipelineStage? stage = null)
+        IQuantumObject? sender = null, IStage? stage = null)
     {
         return exception is null
             ? throw new ArgumentNullException(nameof(exception))

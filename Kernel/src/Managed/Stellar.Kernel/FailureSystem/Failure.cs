@@ -41,7 +41,7 @@ public sealed class Failure
     public IQuantumObject? Sender { get; }
 
     /// <summary>Gets the stage of the pipeline it happened in, if any.</summary>
-    public PipelineStage? Stage { get; }
+    public IStage? Stage { get; }
 
     /// <summary>Gets when it happened.</summary>
     public DateTime TimeUtc { get; } = DateTime.UtcNow;
@@ -63,7 +63,7 @@ public sealed class Failure
     /// <param name="stage">The stage of the pipeline it happened in, if any.</param>
     public Failure(
         FailureKind kind, FailureLevel level, string message, Exception? exception = null,
-        IQuantumObject? sender = null, PipelineStage? stage = null)
+        IQuantumObject? sender = null, IStage? stage = null)
     {
         Kind = kind;
         Level = level;
@@ -85,7 +85,7 @@ public sealed class Failure
     /// <returns>The failure.</returns>
     public static Failure From(
         Exception exception, FailureKind kind, FailureLevel level, IQuantumObject? sender = null,
-        string? operation = null, PipelineStage? stage = null)
+        string? operation = null, IStage? stage = null)
     {
         if (exception is null)
         {

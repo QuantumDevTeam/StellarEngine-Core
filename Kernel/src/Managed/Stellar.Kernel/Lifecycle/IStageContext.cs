@@ -3,6 +3,7 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Kernel.Lifecycle;
 
+// #<WIP>
 /// <summary>
 /// What a participant gets in a stage.
 /// </summary>
@@ -16,7 +17,7 @@ public interface IStageContext
     /// <summary>
     /// Gets the stage being executed.
     /// </summary>
-    PipelineStage Stage { get; }
+    IStage Stage { get; }
 
     /// <summary>
     /// Gets the number of the current run (<see cref="IPipeline.Index"/>).
@@ -44,7 +45,7 @@ public interface IStageContext
     /// Gets how far the clock of the participant is between its last fixed step and the next one, from 0 to 1. What
     /// moves in fixed steps is drawn smoothly at <c>previous + (current - previous) * FixedAlpha</c>.
     /// </summary>
-    /// <value>0 in <see cref="PipelineStage.PreUpdate"/>, before the steps of the run, and when nobody makes fixed steps
+    /// <value>0 in <see cref="IPipeline.PreUpdate"/>, before the steps of the run, and when nobody makes fixed steps
     /// on that clock.</value>
     double FixedAlpha { get; }
 

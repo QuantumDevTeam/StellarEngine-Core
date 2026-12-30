@@ -2,6 +2,7 @@ using Stellar.Kernel.Profiling;
 
 namespace Stellar.Runtime.Pipelines;
 
+// #<WIP>
 /// <summary>
 /// What a profiler sees of the runs of a pipeline: their span and index, and what they allocate and collect.
 /// </summary>
@@ -29,6 +30,11 @@ internal sealed class PipelineProfile(string name)
     private long _allocated;
 
     /// <summary>
+    /// The thread the run began on.
+    /// </summary>
+    private int _thread;
+
+    /// <summary>
     /// Marks the start of a run.
     /// </summary>
     /// <param name="profiler">The recording, or <c>null</c>.</param>
@@ -42,6 +48,7 @@ internal sealed class PipelineProfile(string name)
         }
 
         profiler.Write(ProfilerEvent.Now(_frame.Id, ProfilerEventKind.Frame, (long)runIndex));
+        _thread = Environment.CurrentManagedThreadId;
         _allocated = GC.GetAllocatedBytesForCurrentThread();
         return _frame.Auto(profiler);
     }
@@ -57,7 +64,12 @@ internal sealed class PipelineProfile(string name)
             return;
         }
 
-        Allocated.Set(profiler, GC.GetAllocatedBytesForCurrentThread() - _allocated);
+        // A loop without a thread of its own may end a run on another one: the difference would mean nothing
+        if (_thread == Environment.CurrentManagedThreadId)
+        {
+            Allocated.Set(profiler, GC.GetAllocatedBytesForCurrentThread() - _allocated);
+        }
+
         Collections.Set(profiler, GC.CollectionCount(0));
     }
 }

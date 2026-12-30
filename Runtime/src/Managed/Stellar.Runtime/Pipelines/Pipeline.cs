@@ -2,7 +2,7 @@ using Stellar.Kernel;
 using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Lifecycle;
-using Stellar.Kernel.Quantization;
+using Stellar.Kernel.Profiling;
 using Stellar.Kernel.Timing;
 using Stellar.Runtime.Lifecycle;
 using Stellar.Runtime.Timing;
@@ -11,6 +11,7 @@ using ITimer = Stellar.Kernel.Timing.ITimer;
 
 namespace Stellar.Runtime.Pipelines;
 
+// #<WIP>
 /// <summary>
 /// A pipeline: who takes part in it, its timers and its settings. See <see cref="IPipeline"/>.
 /// </summary>
@@ -20,7 +21,9 @@ namespace Stellar.Runtime.Pipelines;
 public sealed class Pipeline
     : IPipeline
 {
-    private readonly Participants _participants = new();
+    private readonly StageList _stages;
+    private readonly StageWaits _next = new();
+    private readonly Participants _participants;
     private readonly PipelineTimers _timers;
     private readonly PipelineRun _run;
 
@@ -34,8 +37,8 @@ public sealed class Pipeline
     internal bool HasParticipants => _participants.Any;
 
     /// <summary>
-    /// Gets or sets where to find the job system whose deadlines are kept (<see cref="IJob.Deadline"/>); asked once a
-    /// run. <c>null</c>: no job is waited for. The engine sets it for the pipeline of the main loop only.
+    /// Gets or sets where to find the job system whose jobs the stages wait for; asked once a run. <c>null</c>: no job
+    /// is waited for.
     /// </summary>
     public Func<IJobSystem?>? JobSystem { get; set; }
 
@@ -82,6 +85,33 @@ public sealed class Pipeline
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<IStage> Stages => _stages.All;
+
+    /// <inheritdoc/>
+    public IStageGate Next => _next;
+
+    /// <inheritdoc/>
+    public IStage PreUpdate => _stages.PreUpdate;
+
+    /// <inheritdoc/>
+    public IStage FixedUpdate => _stages.FixedUpdate;
+
+    /// <inheritdoc/>
+    public IStage Update => _stages.Update;
+
+    /// <inheritdoc/>
+    public IStage PostUpdate => _stages.PostUpdate;
+
+    /// <inheritdoc/>
+    public IStage PreRender => _stages.PreRender;
+
+    /// <inheritdoc/>
+    public IStage Render => _stages.Render;
+
+    /// <inheritdoc/>
+    public IStage PostRender => _stages.PostRender;
+
+    /// <inheritdoc/>
     public event Action? Ended;
 
     /// <summary>
@@ -99,22 +129,52 @@ public sealed class Pipeline
         Clock = clock;
 
         var failures = new PipelineFailures(this, catcher, control);
-        _timers = new PipelineTimers(failures);
-        _run = new PipelineRun(this, _participants, _timers, failures, control);
+        _timers = new PipelineTimers(Label.Name, failures);
+        _stages = new StageList(this);
+        _participants = new Participants(_stages);
+        _run = new PipelineRun(this, _participants, _stages, _next, _timers, failures, control);
     }
 
     /// <inheritdoc/>
     public Identifier UID => Label.UID;
 
     /// <inheritdoc/>
-    public void Add(IQuant participant, IClock? clock = null, int order = 0)
+    public IStage Create<TParticipant>(string name, string? method = null)
+        where TParticipant : class, IParticipant
+    {
+        return _stages.Add(name, StageContract.Find(typeof(TParticipant), method), ProfilerCategory.Update);
+    }
+
+    /// <inheritdoc/>
+    public void Between(IStage after, IStageGate before, IJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(before);
+
+        Stage first = _stages.Own(after);
+        if (!ReferenceEquals(before, _next))
+        {
+            _stages.Own(before as IStage
+                        ?? throw new ArgumentException($"Not a stage, nor {nameof(Next)} of {Label.Name}", nameof(before)));
+        }
+
+        if (JobSystem?.Invoke() is null)
+        {
+            throw new InvalidOperationException("The engine has no job system: there is nobody to run the job");
+        }
+
+        first.Followers.Add(job, before);
+    }
+
+    /// <inheritdoc/>
+    public void Add(IParticipant participant, IClock? clock = null, int order = 0)
     {
         ArgumentNullException.ThrowIfNull(participant);
 
-        if (!Participant.TakesPart(participant))
+        if (!Array.Exists(_stages.All, stage => stage.Contract.Fits(participant)))
         {
             throw new ArgumentException(
-                $"{participant.GetType().FullName} takes part in no stage: it is not updatable, fixed updatable or renderable",
+                $"{participant.GetType().FullName} takes part in no stage of {Label.Name}: {string.Join(", ", _stages.All.AsEnumerable())}",
                 nameof(participant));
         }
 
@@ -122,7 +182,7 @@ public sealed class Pipeline
     }
 
     /// <inheritdoc/>
-    public bool Remove(IQuant participant)
+    public bool Remove(IParticipant participant)
     {
         return _participants.Remove(participant);
     }
@@ -148,9 +208,9 @@ public sealed class Pipeline
     }
 
     /// <inheritdoc/>
-    public void Run(PipelineStage stage)
+    public ValueTask Run(IStage stage)
     {
-        _run.Run(stage);
+        return _run.Run(_stages.Own(stage));
     }
 
     /// <inheritdoc/>

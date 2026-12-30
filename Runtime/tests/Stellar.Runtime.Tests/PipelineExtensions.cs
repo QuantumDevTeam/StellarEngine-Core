@@ -7,12 +7,20 @@ namespace Stellar.Runtime.Tests;
 /// </summary>
 internal static class PipelineExtensions
 {
+    /// <summary>
+    /// Runs one stage and holds the thread until it has ended.
+    /// </summary>
+    public static void RunStage(this IPipeline pipeline, IStage stage)
+    {
+        pipeline.Run(stage).AsTask().GetAwaiter().GetResult();
+    }
+
     public static void RunFrame(this IPipeline pipeline, CancellationToken stop = default)
     {
         pipeline.Begin(stop);
-        foreach (PipelineStage stage in Enum.GetValues<PipelineStage>())
+        foreach (IStage stage in pipeline.Stages)
         {
-            pipeline.Run(stage);
+            pipeline.RunStage(stage);
         }
 
         pipeline.End();

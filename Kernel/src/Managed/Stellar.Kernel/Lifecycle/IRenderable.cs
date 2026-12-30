@@ -1,12 +1,10 @@
-using Stellar.Kernel.Quantization;
-
 namespace Stellar.Kernel.Lifecycle;
 
 /// <summary>
 /// A quant that takes part in the render stages.
 /// </summary>
 public interface IRenderable
-    : IQuant
+    : IParticipant
 {
     /// <summary>
     /// Called before <see cref="Render"/>. Does nothing by default.

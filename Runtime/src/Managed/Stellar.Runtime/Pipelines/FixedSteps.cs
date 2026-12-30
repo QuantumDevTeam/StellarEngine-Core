@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Stellar.Kernel.JobSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Profiling;
@@ -5,22 +7,24 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
+// #<WIP>
 /// <summary>
 /// The fixed steps of the participants. They follow the clocks: whoever calls <see cref="CatchUp"/> says what time it is, and the
 /// steps due by then are made, in the order of their moments.
 /// </summary>
 /// <param name="owner">The pipeline.</param>
 /// <param name="run">The run: a stop asked for ends the steps.</param>
-/// <param name="participants">The participants.</param>
-/// <param name="jobs">Waits for the jobs a step needs.</param>
+/// <param name="stage">The stage of the fixed steps.</param>
+/// <param name="waiter">Waits for what a step needs.</param>
+/// <param name="failures">Takes the failures.</param>
 /// <param name="calls">Calls the participants.</param>
 internal sealed class FixedSteps(
-    Pipeline owner, PipelineRun run, Participants participants, StageJobs jobs, StageCalls calls)
+    Pipeline owner, PipelineRun run, Stage stage, StageWaiter waiter, StageCalls calls, PipelineFailures failures)
 {
     /// <summary>
     /// How much time the steps dropped so far, in microseconds.
     /// </summary>
-    private static readonly ProfilerCounter Dropped = new("Loop.FixedDropped", ProfilerCategory.Loop);
+    private readonly ProfilerCounter _dropped = new($"Loop.{owner.Label.Name}.FixedDropped", ProfilerCategory.Loop);
 
     /// <summary>
     /// The clocks somebody makes fixed steps on, in the order their first participants are called.
@@ -28,16 +32,16 @@ internal sealed class FixedSteps(
     private readonly List<StepClock> _clocks = [];
 
     /// <summary>
-    /// The participants <see cref="_clocks"/> were made for. There is another array after a change.
+    /// The list <see cref="_clocks"/> were made for. There is another array after a change.
     /// </summary>
-    private Participant[] _known = [];
+    private StageEntry[] _known = [];
 
     /// <summary>
     /// Sorts the participants by their clocks again, if some came or left. A clock that stays keeps its steps.
     /// </summary>
     private void Regroup()
     {
-        Participant[] current = participants.In(PipelineStage.FixedUpdate);
+        StageEntry[] current = stage.Entries;
         if (ReferenceEquals(current, _known))
         {
             return;
@@ -53,6 +57,7 @@ internal sealed class FixedSteps(
 
         _clocks.Clear();
         foreach (IGrouping<IClock, Participant> group in current
+                     .Select(entry => entry.Participant)
                      .GroupBy<Participant, IClock>(participant => participant.Clock,
                          ReferenceEqualityComparer.Instance))
         {
@@ -98,27 +103,31 @@ internal sealed class FixedSteps(
 
         if (profiler is not null && clock.Dropped > 0)
         {
-            Dropped.Set(profiler, (long)(clock.Dropped * 1_000_000));
+            _dropped.Set(profiler, (long)(clock.Dropped * 1_000_000));
         }
 
         clock.Participants[0].Reading!.FixedAlpha = clock.Alpha;
     }
 
     /// <summary>
-    /// Makes one step of a clock, once the jobs it needs have ended.
+    /// Makes one step of a clock, once what it needs has ended.
     /// </summary>
     /// <param name="clock">The clock.</param>
-    /// <param name="scheduler">The scheduler of jobs, or <c>null</c> when there is no job system.</param>
+    /// <param name="jobs">The job system, or <c>null</c> when there is none.</param>
     /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
     /// <returns><c>false</c> when a stop was asked for: the step was not made.</returns>
-    private bool RunStep(StepClock clock, IJobScheduler? scheduler, IProfilerSession? profiler)
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    private async ValueTask<bool> RunStep(StepClock clock, IJobSystem? jobs, IProfilerSession? profiler)
     {
         if (run.IsStopRequested)
         {
             return false;
         }
 
-        jobs.WaitBefore(scheduler, PipelineStage.FixedUpdate, profiler);
+        if (waiter.IsNeeded(stage))
+        {
+            await waiter.Before(stage, jobs, profiler);
+        }
 
         if (run.IsStopRequested)
         {
@@ -126,7 +135,8 @@ internal sealed class FixedSteps(
         }
 
         clock.Advance();
-        calls.RunStep(clock, profiler);
+        calls.RunStep(stage, clock, profiler);
+        stage.Followers.Start(stage, jobs, failures);
         return true;
     }
 
@@ -134,9 +144,10 @@ internal sealed class FixedSteps(
     /// Makes every step due by a moment.
     /// </summary>
     /// <param name="sources">What time it is.</param>
-    /// <param name="scheduler">The scheduler of jobs, or <c>null</c> when there is no job system.</param>
+    /// <param name="jobs">The job system, or <c>null</c> when there is none.</param>
     /// <param name="profiler">The recording, or <c>null</c> when nobody records.</param>
-    public void CatchUp(SourceReadings sources, IJobScheduler? scheduler, IProfilerSession? profiler)
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    public async ValueTask CatchUp(SourceReadings sources, IJobSystem? jobs, IProfilerSession? profiler)
     {
         Regroup();
         foreach (StepClock clock in _clocks)
@@ -146,7 +157,7 @@ internal sealed class FixedSteps(
 
         while (FindNext() is { } next)
         {
-            if (!RunStep(next, scheduler, profiler))
+            if (!await RunStep(next, jobs, profiler))
             {
                 return;
             }

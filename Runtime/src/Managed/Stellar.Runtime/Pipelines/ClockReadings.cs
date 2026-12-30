@@ -2,11 +2,12 @@ using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Pipelines;
 
+// #<WIP>
 /// <summary>
 /// The clocks somebody follows, read once at the start of a run: everything in the run sees one time of each.
 /// </summary>
 /// <remarks>
-/// A run calls <see cref="Begin"/>, then <c>Follow</c> for whatever needs a clock, then <see cref="End"/>, which
+/// A run calls <see cref="Begin"/>, then <see cref="ReadFollowed"/> and <see cref="Follow"/> for whatever needs a clock, then <see cref="End"/>, which
 /// forgets the clocks nobody follows any more. Only the caller of the pipeline touches it.
 /// </remarks>
 internal sealed class ClockReadings
@@ -20,6 +21,11 @@ internal sealed class ClockReadings
     /// The clocks <see cref="End"/> is about to forget. Kept between runs only to allocate nothing.
     /// </summary>
     private readonly List<IClock> _unused = [];
+
+    /// <summary>
+    /// The clocks of the participants, each once.
+    /// </summary>
+    private readonly List<ClockReading> _followed = [];
 
     /// <summary>
     /// What time it is in the run: <c>sources</c> of <see cref="Begin"/>.
@@ -59,7 +65,7 @@ internal sealed class ClockReadings
         }
 
         ITimeSource source = _sources.Read(clock, out double elapsed, out _);
-        reading = new ClockReading { Source = source, Elapsed = elapsed };
+        reading = new ClockReading { Clock = clock, Source = source, Elapsed = elapsed };
         _readings[clock] = reading;
         return reading;
     }
@@ -106,19 +112,30 @@ internal sealed class ClockReadings
     }
 
     /// <summary>
-    /// Reads the clock of a participant and gives it the result (<see cref="Participant.Reading"/>). The participant
-    /// keeps it, so the next runs need no lookup.
+    /// Finds the clocks of the participants again: some came or left. Between two changes each clock is read once a run,
+    /// however many participants it has.
     /// </summary>
-    /// <param name="participant">The participant.</param>
-    public void Follow(Participant participant)
+    /// <param name="participants">Everyone in the pipeline.</param>
+    public void Regroup(List<Participant> participants)
     {
-        ClockReading? reading = participant.Reading;
-        if (reading is null || reading.Forgotten)
+        foreach (Participant participant in participants)
         {
-            participant.Reading = reading = ReadingOf(participant.Clock);
+            participant.Reading = ReadingOf(participant.Clock);
         }
 
-        Read(participant.Clock, reading);
+        _followed.Clear();
+        _followed.AddRange(participants.Select(participant => participant.Reading!).Distinct());
+    }
+
+    /// <summary>
+    /// Reads the clocks of the participants.
+    /// </summary>
+    public void ReadFollowed()
+    {
+        foreach (ClockReading reading in _followed)
+        {
+            Read(reading.Clock, reading);
+        }
     }
 
     /// <summary>
@@ -150,10 +167,7 @@ internal sealed class ClockReadings
 
         foreach (IClock clock in _unused)
         {
-            if (_readings.Remove(clock, out ClockReading? reading))
-            {
-                reading.Forgotten = true;
-            }
+            _readings.Remove(clock);
         }
 
         _unused.Clear();

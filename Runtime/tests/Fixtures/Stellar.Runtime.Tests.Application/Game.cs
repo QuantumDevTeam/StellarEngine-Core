@@ -40,6 +40,11 @@ public sealed class Game(RuntimeConfiguration configuration)
             context.Engine!.Timing.Sources.Set("Game", new StandingTime());
         }
 
+        if (Behavior != "not-added")
+        {
+            context.Services?.Find<IPipeline>()?.Add(this);
+        }
+
         if (Behavior == "no-loop")
         {
             context.Engine!.Timers.Schedule(0.05, () => _engine?.RequestStop(StopReason.Regular));
@@ -98,13 +103,12 @@ public sealed class Game(RuntimeConfiguration configuration)
     private sealed class GameLoop(IPipeline pipeline)
         : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("Main", LoopPlacement.MainThread))
     {
-        protected override ValueTask Frame(ILoopContext context)
+        protected override async ValueTask Frame(ILoopContext context)
         {
             pipeline.Begin(context.StopToken);
-            pipeline.Run(PipelineStage.Update);
-            pipeline.Run(PipelineStage.Render);
+            await pipeline.Run(pipeline.Update);
+            await pipeline.Run(pipeline.Render);
             pipeline.End();
-            return default;
         }
     }
 

@@ -1,6 +1,7 @@
 using Stellar.Core.EntryPoints;
 using Stellar.Core.Failures;
 using Stellar.Core.Global;
+using Stellar.Kernel;
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.FailureSystem;
@@ -245,12 +246,13 @@ public class CatcherTests
     {
         using var catcher = new Catcher(FailureKind.Engine, FailureLevel.CriticalError);
 
-        Failure? failure = catcher.Guard(() => throw new InvalidOperationException("boom"), "the frame",
-            stage: PipelineStage.Update);
+        var stage = new SomeStage();
+
+        Failure? failure = catcher.Guard(() => throw new InvalidOperationException("boom"), "the frame", stage: stage);
 
         failure.Should().NotBeNull();
         failure!.Message.Should().Be("the frame: boom");
-        failure.Stage.Should().Be(PipelineStage.Update);
+        failure.Stage.Should().BeSameAs(stage);
         failure.Reaction!.Value.Should().HaveFlag(FailureReaction.StopEngine);
         catcher.Guard(() => { }).Should().BeNull();
     }
@@ -318,6 +320,26 @@ public class CatcherTests
         public void Handle(Failure failure)
         {
             Count++;
+        }
+    }
+
+    private sealed class SomeStage
+        : IStage
+    {
+        public Label Label { get; } = Label.New("Some");
+
+        public Identifier UID => Label.UID;
+
+        public IPipeline Pipeline => throw new NotSupportedException();
+
+        public void WaitFor(Kernel.JobSystem.IJob job)
+        {
+            throw new NotSupportedException();
+        }
+
+        public void WaitFor(Task task)
+        {
+            throw new NotSupportedException();
         }
     }
 }
