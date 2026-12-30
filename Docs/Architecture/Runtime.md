@@ -359,8 +359,8 @@ What a failure means:
 | A failure in `ILoopContext.Guard` | the reaction decides: the loop goes on, stops, or the engine does. The main loop (`IMaintainer.Main`) takes the engine with it |
 | `OperationCanceledException` | a usual end after a request to stop; a failure otherwise |
 
-A loop of the main thread occupies it while it waits: run one at a time. The second one runs inside the wait of the first,
-and the first stands until it has ended.
+The main thread has one loop at a time: `IMaintainer.Start` throws for the second one, and names the first. Once the first
+has ended (`await StopAsync(loop)`), another may start there.
 
 A loop that runs in frames derives from `FrameLoop<TMeta>` and says what a frame is; the base waits until the next one is
 due. The frames are counted from the moments they were due, so they do not drift, and the ones missed by a late frame are
@@ -384,9 +384,18 @@ public sealed class Preview() : FrameLoop<FrameLoopMeta>(new FrameLoopMeta("Prev
 | `MaxFrames` | the loop ends after so many; 0 for no limit |
 | `FrameIndex` | the current frame, from 0 on every run |
 
-On Windows a loop with a rate sleeps
-no finer than its system does: at 60 frames per second a frame takes 15 or 31 ms, 16.7 on average. Only a loop of the main
-thread under `MaintainerIdle.Both` or `Spin` is exact, and it occupies a core.
+How a loop with a thread of its own waits for its next frame is up to the application, at any moment:
+`Meta.Idle = IdleMode.Both`.
+
+| `IdleMode` of a loop | | At 60 frames per second on Windows a frame takes |
+|---|---|---|
+| `Maintainer`, the default | sleeps, and is woken on time | 16.63–16.70 ms; one core for all such loops |
+| `Wait` | sleeps | 15 or 31 ms, 16.7 on average; costs nothing |
+| `Both` | sleeps, then spins for the last `ILoopMeta.SpinWindow` (16 ms) | 16.66–16.67 ms; a core for every such loop |
+| `Spin` | never sleeps | 16.66–16.67 ms; a core for every such loop |
+
+Who wakes the loops of the first row is another setting: see [How a loop is woken](#how-a-loop-is-woken). A loop of the main
+thread waits as the maintainer does, and one without a thread as the system does: `Idle` means nothing to them.
 
 Work without a loop of its own implements `IMaintained` and is added with `IMaintainer.Add`. It is called on the main
 thread when it is added, and after that only when `IMaintainer.Wake` asks for it, now or in some time. The next call does not
@@ -405,14 +414,103 @@ go by the machine; the clocks of other sources are looked at every 10 ms. Both a
 
 The maintainer has no rate. While there is nothing to do it is idle, as `IMaintainer.Idle` says:
 
-| `MaintainerIdle` | | On Windows |
+| `IdleMode` of the maintainer | | On Windows |
 |---|---|---|
-| `Wait` | sleeps | up to 15 ms late |
-| `Spin` | never sleeps, occupies a core | on time |
-| `Both` | sleeps, then spins for the last `SpinWindow` (16 ms) | on time; something due every 16 ms or more often occupies a core |
+| `Maintainer` | an exception: it cannot wake itself | |
+| `Wait`, or `Both`, the default | sleeps, then spins for the last `SpinWindow` (16 ms) | on time; something due every 16 ms or more often occupies a core |
+| the same with a `SpinWindow` of zero | sleeps | costs nothing, up to 15 ms late, and so are the loops it wakes by the clock |
+| `Spin` | never sleeps, occupies a core even when nothing runs | on time |
+
+Several engines in one process, an editor and its preview, have a maintainer each: with `Spin` each occupies a core.
 
 What is posted to the main thread wakes it at once in every mode. A stopping engine waits for its loops up to `StopTimeout`,
 and still runs what they post meanwhile.
+
+### How a loop is woken
+
+A sleep of Windows ends up to 16 ms late, so a loop with `IdleMode.Maintainer` does not count on it: somebody wakes it.
+`IMaintainer.WakeMode`, or the setting `WakeMode`, says who, and may be changed while the engine runs.
+
+**`Clock`, the default: the maintainer.** Before it sleeps, the loop writes down when its next frame is due, and the maintainer
+keeps the nearest of these moments. Before every posted work and every `IMaintained` it looks at the clock:
+
+| Until the nearest moment | The maintainer |
+|---|---|
+| no loop sleeps | goes on, and does not even look at the clock |
+| more than `IMaintainer.WakeAhead` (0.5 ms) | starts the next work |
+| less | starts nothing, waits for the moment, wakes the loop, and comes back to the works |
+
+- After every wake at least one work runs, so the loops never stop the works for good.
+- A work that has begun is not interrupted. One that takes 30 ms may make a loop that much late; so may a loop placed on
+  the main thread. If the maintainer does not come at all, the loop wakes by itself, up to 16 ms late.
+- With nothing to do the maintainer sleeps too, and as it cannot trust the sleep either, it stops sleeping `SpinWindow` (16 ms)
+  before the moment. So with 60 frames per second or more the main thread occupies a core.
+- That is only for the time the loops really sleep. A loop that aims at 120 frames per second and makes 30 is late when its
+  frame ends: it starts the next one at once and asks nobody to wake it, and the main thread sleeps.
+
+**`Timer`, experimental: the system.** Every such loop has an exact timer of its own. It sleeps until 1 ms before the moment, and
+spins for the rest. The main thread has no part in it: a long work there makes no loop late, and the maintainer sleeps
+while it has nothing to do. What is posted to the loop still wakes it at once.
+
+- Windows has such a timer since Windows 10 1803. Linux has one as well, but the engine does not use it yet.
+- Where there is none, the engine warns once, and the loops are woken as with `Clock`.
+
+### Posted work and the frames
+
+`IMainThreadDispatcher.Post` and `InvokeAsync` leave work for a thread, and it runs when that thread comes to it. The loops
+and the main thread go on independently: **nobody promises that the work runs within the frame that posted it.** It may run
+after the next frame has begun, for one because the maintainer went to wake a loop first. What is promised:
+
+- nothing is lost, and the works of one thread run in the order they were posted;
+- a stopping engine still runs what its loops post.
+
+A frame that needs the result waits for it, and lasts longer for that:
+
+```csharp
+Window window = await engine.Dispatcher.InvokeAsync(MakeWindow);
+```
+
+### A free main thread
+
+The template of a game has one loop, on the main thread: it is the simplest. A bigger application does better with a thread
+for every loop. The maintainer then only sorts what is posted and wakes the loops, the work is in jobs, and the main thread
+gets only what has to be there, such as making a window.
+
+In `MainLoop.cs` of the template the loop gets a name, and no place: a thread of its own is the default.
+
+```csharp
+public sealed class MainLoop(string name, IPipeline pipeline)
+    : FrameLoop<FrameLoopMeta>(new FrameLoopMeta(name))            // was: "Main", LoopPlacement.MainThread
+```
+
+In `EntryPoint.cs` a second loop takes a pipeline of its own:
+
+```csharp
+var loop = new MainLoop("Main", engine.MainPipeline);
+loop.Meta.Read(RuntimeConfiguration);
+engine.Maintainer.Main = loop;
+engine.Maintainer.Start(loop);
+
+IPipeline preview = engine.CreatePipeline("Preview");
+preview.Add(view);
+engine.Maintainer.Start(new MainLoop("Preview", preview));
+```
+
+What runs where then:
+
+| | Thread |
+|---|---|
+| `Run`, `RequestStop` and `Dispose` of an entry point | the main one |
+| the participants of a pipeline, `pipeline.Schedule`, `pipeline.Ended`, an `await` in any of them | the one of its loop |
+| `engine.Timers`, `engine.Dispatcher`, `IMaintained` | the main one |
+| jobs | the job system; the thread of the loop helps with those its next stage waits for |
+
+- Two loops share nothing by themselves: what both touch needs a lock, or goes from one to the other through
+  `ILoopContext.Dispatcher`. The same goes for `engine.Timers` and `Update`: a timer that touches the game belongs in
+  `engine.MainPipeline.Schedule`.
+- To the main thread from a frame: `await engine.Dispatcher.InvokeAsync(MakeWindow)`, or without waiting.
+- What is posted there should be short: see [How a loop is woken](#how-a-loop-is-woken). `loop.Meta.Idle = IdleMode.Both`
+  makes a loop independent of the main thread, for a core of its own.
 
 ## Fixed steps
 
@@ -531,7 +629,7 @@ While nothing is recorded, a marker costs one check and the pipeline reads the s
 ## Threads
 
 The thread that calls `StellarRuntime.Run` is the main thread of the engine. The stages run on it, the modules start
-on it, the frames run on it, and `await` there comes back to it (`MainThreadSynchronizationContext`).
+on it, the frames of a loop with `LoopPlacement.MainThread` run on it, and `await` there comes back to it (`MainThreadSynchronizationContext`).
 `IMainThreadDispatcher.Post` and `InvokeAsync` bring work from other threads. `IEngineControl.RequestStop` works from
 any thread, and the first request wins. Ctrl+C stops the engine properly, and a second Ctrl+C kills the process.
 
@@ -558,6 +656,7 @@ wins:
 | `TargetFrameRate` | `0` | Frames per second, 0 for as fast as possible. For the loop that takes it (`FrameLoopMeta.Read`) |
 | `MaxDeltaTime` | `0.25` | The longest time step a frame reports, in seconds |
 | `MaxFrames` | `0` | The loop ends after this many frames, 0 for never. Taken as `TargetFrameRate` is |
+| `WakeMode` | `Clock` | Who wakes the loops: `Clock` or `Timer`, see [How a loop is woken](#how-a-loop-is-woken) |
 | `TimeSource` | `System` | The [time source](#time-sources) of the system clock and the engine clock |
 | `FixedTimeStep` | `0.016666` | The fixed step of the engine clock, in seconds. 0: it makes none |
 | `MaxFixedSteps` | `8` | The most fixed steps a clock makes in one frame; the time beyond is dropped |
@@ -568,7 +667,7 @@ wins:
 The engine does not start with a value that cannot be read, and says which one it is.
 
 These are the values to start with. While the engine runs: `FrameLoopMeta.TargetFrameRate`, `IPipeline.MaxDeltaTime` and
-`MaxFixedSteps`, `IClock.FixedStep`, `IClock.Source`.
+`MaxFixedSteps`, `IClock.FixedStep`, `IClock.Source`, `IMaintainer.WakeMode`.
 
 Modules find all of them in `RuntimeConfiguration.Settings`, the command line included, by names in any case.
 

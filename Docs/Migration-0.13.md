@@ -109,6 +109,8 @@ New in the contracts:
 - `FrameLoopMeta.TargetFrameRate`, `IPipeline.MaxDeltaTime`, `MaxFixedSteps`: to change while the loop runs.
 - `FrameLoopMeta.PaceClock`: the clock the frame rate is counted on, see
   [The pace of the frames](Architecture/Runtime.md#the-pace-of-the-frames).
+- `IMainThreadDispatcher.InvokeAsync` takes work with a result and work that waits: `await dispatcher.InvokeAsync(LoadAsync)`
+  ends with the whole work, and gives back what it threw. An `async` lambda used to be over at its first `await`.
 - `IClock.Changed`: raised after the rate of the clock changed, after its time was set, and after it was removed.
 - `IClock.IsRemoved`.
 - `ITimingSystem.Effects` (`IClockEffects`): holds, freezes and smooth changes of scale; `null` until a module
