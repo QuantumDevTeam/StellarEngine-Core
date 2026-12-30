@@ -132,7 +132,8 @@ public sealed class StellarSolution
         IReadOnlyList<string> natives = RunPlanner.NativeProjectsIn(Directory);
         List<SolutionProject> projects =
         [
-            .. RunPlanner.ProjectsIn(Directory)
+            .. RunPlanner
+                .ProjectsIn(Directory)
                 .Select(path => new SolutionProject(path, DependsOn: NativesOfModule(path, natives))),
 
             .. natives.Select(path => new SolutionProject(path))

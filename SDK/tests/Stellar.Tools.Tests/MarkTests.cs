@@ -25,7 +25,8 @@ public class MarkTests
     public void Scan_FindsMarksInEveryKindOfComment()
     {
         Names("a.cs", $"int a; // {M("MVP")}\n/* {M("A1")}\n * {M("B-2")} */ int b;\n/// <x/> {M("C_3")}")
-            .Should().Equal("1:MVP", "2:A1", "3:B-2", "4:C_3");
+            .Should()
+            .Equal("1:MVP", "2:A1", "3:B-2", "4:C_3");
         Names("a.h", $"/* x */ /* {M("MVP")} */").Should().Equal("1:MVP");
         Names("a.ps1", $"{M("MVP")}\n<#\n {M("WIP")}\n#>").Should().Equal("1:MVP", "3:WIP");
         Names("a.yml", $"a: 1 # {M("MVP")}").Should().Equal("1:MVP");
@@ -61,7 +62,8 @@ public class MarkTests
     public void Scan_SearchesTheWholeTextOfAFileWithoutComments()
     {
         Names("a.md", $"text {M("MVP")}\n<!-- {M("WIP")} -->\n```\n{M("A1")}\n```")
-            .Should().Equal("1:MVP", "2:WIP", "4:A1");
+            .Should()
+            .Equal("1:MVP", "2:WIP", "4:A1");
     }
 
     private const string Engine =
@@ -116,10 +118,14 @@ public class MarkTests
         using var directory = new TempDirectory();
 
         FluentActions.Invoking(() => MarkCatalog.Load([directory.Path])).Should().Throw<ToolException>();
-        FluentActions.Invoking(() => Catalog(directory, """{ "Marks": { "own": {} } }""")).Should()
+        FluentActions
+            .Invoking(() => Catalog(directory, """{ "Marks": { "own": {} } }"""))
+            .Should()
             .Throw<ToolException>();
-        FluentActions.Invoking(() => Catalog(directory, """{ "Marks": { "OWN": { "Level": "Nowhere" } } }"""))
-            .Should().Throw<ToolException>();
+        FluentActions
+            .Invoking(() => Catalog(directory, """{ "Marks": { "OWN": { "Level": "Nowhere" } } }"""))
+            .Should()
+            .Throw<ToolException>();
     }
 
     [Theory]
@@ -299,7 +305,8 @@ public class MarkTests
         {
             return
             [
-                .. MarkRepository.OpenAll(directory.Path, [.. paths.Select(path => Path.Combine(directory.Path, path))])
+                .. MarkRepository
+                    .OpenAll(directory.Path, [.. paths.Select(path => Path.Combine(directory.Path, path))])
                     .Select(repository => Path.GetFileName(repository.Root))
             ];
         }

@@ -21,8 +21,11 @@ public class ConcurrentListTests
         list[0] = "B";
 
         list.Should().Equal("B", "c", "d");
-        changes.Select(c => (c.Kind, c.Index)).Should().Equal(
-            (ChangeKind.Added, 1), (ChangeKind.Added, 3), (ChangeKind.Removed, 0), (ChangeKind.Replaced, 0));
+        changes
+            .Select(c => (c.Kind, c.Index))
+            .Should()
+            .Equal(
+                (ChangeKind.Added, 1), (ChangeKind.Added, 3), (ChangeKind.Removed, 0), (ChangeKind.Replaced, 0));
         changes[^1].OldItem.Should().Be("b");
     }
 
@@ -126,7 +129,9 @@ public class ConcurrentMapTests
         map.TryRemove("hp", out int removed).Should().BeTrue();
 
         removed.Should().Be(7);
-        changes.Select(c => c.Kind).Should()
+        changes
+            .Select(c => c.Kind)
+            .Should()
             .Equal(ChangeKind.Added, ChangeKind.Replaced, ChangeKind.Added, ChangeKind.Removed);
         changes[1].OldValue.Should().Be(10);
         map.Invoking(m => m.Get("hp")).Should().Throw<KeyNotFoundException>();

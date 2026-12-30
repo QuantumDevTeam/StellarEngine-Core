@@ -61,8 +61,8 @@ feed. A module the manifest declares with a `Version` and no folder is always a 
 of the levels and writes `stellar.modules.props` for MSBuild and `stellar.modules.json` for tools, only when they
 change. A module project learns its level, version and dependencies from it. See [Modules](Modules.md).
 
-**Why do I not list `Stellar.Kernel` and `Stellar.Core` as dependencies?**
-Every project gets them implicitly, and a game gets `Stellar.Runtime` too, which its launcher calls. A dependency on
+**Why do I not list `Stellar.Kernel`, `Stellar.Core` and `Stellar.Runtime` as dependencies?**
+Every project gets them implicitly. A dependency on
 them in a descriptor is dropped with a warning. A project turns one off with `StellarImplicitKernelReference`,
 `StellarImplicitCoreReference` or `StellarImplicitRuntimeReference` set to `false`; empty means on. See
 [SDK properties](../Reference/Sdk.Properties.md).

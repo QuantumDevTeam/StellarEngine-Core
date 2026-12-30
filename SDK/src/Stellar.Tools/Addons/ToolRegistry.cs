@@ -224,8 +224,10 @@ public sealed class ToolRegistry
         {
             var document = XDocument.Load(project);
             return new[] { "ToolCommandName", "AssemblyName" }
-                .Select(property => document.Descendants()
-                    .FirstOrDefault(element => element.Name.LocalName == property)?.Value.Trim())
+                .Select(property => document
+                    .Descendants()
+                    .FirstOrDefault(element => element.Name.LocalName == property)
+                    ?.Value.Trim())
                 .FirstOrDefault(value => !string.IsNullOrEmpty(value) && !value!.Contains("$("));
         }
         catch (XmlException exception)

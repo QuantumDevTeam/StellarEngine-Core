@@ -22,8 +22,13 @@ public sealed class ListModulesCommand
         ModuleSet set = ModuleSynchronizer.Load(StellarInstallation.Locate());
 
         Table table = new Table()
-            .AddColumn("#").AddColumn("Module").AddColumn("Version").AddColumn("Level")
-            .AddColumn("Source").AddColumn("Link").AddColumn("Dependencies");
+            .AddColumn("#")
+            .AddColumn("Module")
+            .AddColumn("Version")
+            .AddColumn("Level")
+            .AddColumn("Source")
+            .AddColumn("Link")
+            .AddColumn("Dependencies");
 
         for (int index = 0; index < set.LoadOrder.Count; index++)
         {
@@ -72,7 +77,7 @@ public sealed class ModuleLevelConverter
     : TypeConverter
 {
     private static readonly ModuleLevel[] ModuleLevels =
-        [ModuleLevel.CoreModule, ModuleLevel.Runtime, ModuleLevel.HighLevel, ModuleLevel.EndPoint];
+        [ModuleLevel.Runtime, ModuleLevel.CoreModule, ModuleLevel.HighLevel, ModuleLevel.EndPoint];
 
     public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType)
     {
@@ -108,7 +113,7 @@ public sealed class NewModuleSettings
     public string Id { get; set; } = string.Empty;
 
     [CommandOption("-l|--level <LEVEL>")]
-    [Description("CoreModule, Runtime, HighLevel or EndPoint. HighLevel by default")]
+    [Description("Runtime, CoreModule, HighLevel or EndPoint. HighLevel by default")]
     [DefaultValue(ModuleLevel.HighLevel)]
     [TypeConverter(typeof(ModuleLevelConverter))]
     public ModuleLevel Level { get; set; } = ModuleLevel.HighLevel;
@@ -206,7 +211,9 @@ public sealed class AddModuleCommand
                 + $"'stellar modules reset {id}' forgets that folder, then add this one");
         }
 
-        ResolvedModule? discovered = ModuleResolver.Resolve(installation, manifest).Modules
+        ResolvedModule? discovered = ModuleResolver
+            .Resolve(installation, manifest)
+            .Modules
             .FirstOrDefault(module => module.Id == id && module.Source == ModuleSource.Discovered);
         if (discovered?.Directory is { } other && !SameDirectory(other, directory))
         {

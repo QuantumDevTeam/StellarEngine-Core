@@ -1,13 +1,13 @@
 using Stellar.Kernel.EntryPoint;
+using Stellar.Kernel.FailureSystem;
 using Stellar.Kernel.Lifecycle;
 using Stellar.Runtime.Failures;
 
 namespace Stellar.Runtime.Lifecycle.Stages;
 
 /// <summary>
-/// Runs the loops until the engine is asked to stop: the primary loop on the main thread, the dedicated ones on their
-/// threads. With the <c>MainLoop</c> setting off, the engine stops as
-/// soon as the application has started.
+/// Gives the main thread to the maintainer until the engine is asked to stop. The loops started meanwhile run from
+/// here on. With the <c>MainLoop</c> setting off, the engine stops as soon as the application has started.
 /// </summary>
 public sealed class MainLoopStage
     : IRuntimeStage
@@ -27,10 +27,10 @@ public sealed class MainLoopStage
             return ValueTask.CompletedTask;
         }
 
-        if (context.MainLoop is null)
+        if (context.MainPipeline is null)
         {
             throw new InvalidOperationException(
-                "There is no loop to run: no module gave the clocks (ITimingSystem). Stellar.Core gives them");
+                "There are no clocks: no module gave them (ITimingSystem). Stellar.Core gives them");
         }
 
         if (!context.UseTimeSource())
@@ -40,17 +40,22 @@ public sealed class MainLoopStage
                 + $"There are: {string.Join(", ", context.Engine.Timing.Sources.Keys)}");
         }
 
+        if (context.Maintainer.Loops.Count == 0 && context.MainPipeline.HasParticipants)
+        {
+            context.Catchers.MainLoop.Report(
+                "There is a participant of the pipeline, but no loop was started: nobody calls it. Start one in the entry "
+                + "point: engine.Maintainer.Start",
+                FailureLevel.Warning);
+        }
+
         context.Control.SetState(EngineState.Running);
-        context.Loops!.Start();
-        context.MainLoop.Run();
+        context.Maintainer.Run();
         return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc/>
     public ValueTask StopAsync(RuntimeContext context)
     {
-        // The other loops stop with the primary one, before anything is taken down
-        context.Loops?.Stop();
         return ValueTask.CompletedTask;
     }
 }

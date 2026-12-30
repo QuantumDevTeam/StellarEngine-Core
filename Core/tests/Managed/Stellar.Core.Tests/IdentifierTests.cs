@@ -33,12 +33,14 @@ public class IdentifierTests
         });
 
         made.Distinct().Should().HaveCount(40_000);
-        made.Should().AllSatisfy(id =>
-        {
-            string text = id.ToString();
-            text[14].Should().Be('4');
-            "89ab".Should().Contain(text[19].ToString());
-        });
+        made
+            .Should()
+            .AllSatisfy(id =>
+            {
+                string text = id.ToString();
+                text[14].Should().Be('4');
+                "89ab".Should().Contain(text[19].ToString());
+            });
     }
 
     [Fact]

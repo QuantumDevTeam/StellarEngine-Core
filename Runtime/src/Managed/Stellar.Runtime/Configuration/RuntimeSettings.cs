@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using Stellar.Kernel.Configuration;
+using Stellar.Kernel.Loops;
 using Stellar.Kernel.Timing;
 
 namespace Stellar.Runtime.Configuration;
@@ -28,7 +29,10 @@ public sealed class RuntimeSettings
             .. Unreadable("a number, 0 or more", static value => IsNumber(value, false),
                 nameof(TargetFrameRate), nameof(MaxDeltaTime), nameof(FixedTimeStep)),
             .. Unreadable("a whole number, 0 or more", static value => IsNumber(value, true),
-                nameof(MaxFrames), nameof(MaxFixedSteps), nameof(ModuleInitializationParallelism))
+                nameof(MaxFrames), nameof(MaxFixedSteps), nameof(ModuleInitializationParallelism)),
+            .. Unreadable(string.Join(" or ", Enum.GetNames<WakeMode>()),
+                static value => Enum.GetNames<WakeMode>().Contains(value, StringComparer.OrdinalIgnoreCase),
+                nameof(WakeMode))
         ];
     }
 
@@ -61,6 +65,11 @@ public sealed class RuntimeSettings
     /// Gets the frames per second the main loop aims at. 0 means as fast as possible.
     /// </summary>
     public double TargetFrameRate => GetDouble(nameof(TargetFrameRate), 0);
+
+    /// <summary>
+    /// Gets who wakes the loops (<see cref="IMaintainer.WakeMode"/>).
+    /// </summary>
+    public WakeMode WakeMode => Enum.TryParse(Get(nameof(WakeMode)), true, out WakeMode mode) ? mode : WakeMode.Clock;
 
     /// <summary>
     /// Gets the longest time step a frame reports, in seconds: a long pause does not become a huge step.

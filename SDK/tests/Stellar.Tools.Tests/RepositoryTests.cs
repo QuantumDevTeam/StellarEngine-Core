@@ -37,7 +37,9 @@ public class RepositoryTests
         string? pinned = globalJson.RootElement.GetProperty("msbuild-sdks").GetProperty("Stellar.Sdk").GetString();
 
         sdkVersion.Should().NotBeEmpty();
-        pinned.Should().Be(sdkVersion,
-            "global.json must follow StellarSdkVersion of Shared/Build/Stellar.Versions.props");
+        pinned
+            .Should()
+            .Be(sdkVersion,
+                "global.json must follow StellarSdkVersion of Shared/Build/Stellar.Versions.props");
     }
 }

@@ -84,12 +84,13 @@ public sealed class ModulePlan
     }
 
     /// <summary>
-    /// Groups the modules by level, lowest first: modules of one level never depend on each other.
+    /// Groups the modules by level, lowest first. Only end points may depend on others of their level.
     /// </summary>
     /// <returns>The groups, each in load order.</returns>
     public IEnumerable<IReadOnlyList<RuntimeModuleData>> ByLevel()
     {
-        return Modules.GroupBy(module => module.Level)
+        return Modules
+            .GroupBy(module => module.Level)
             .OrderBy(group => group.Key)
             .Select(group => (IReadOnlyList<RuntimeModuleData>)[.. group]);
     }

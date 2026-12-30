@@ -39,7 +39,7 @@ namespace Stellar.Kernel.FailureSystem;
 /// <para>Outside any engine, and with no system given, a catcher stands alone: it records its failures with the
 /// default reactions, and that is all. Cancellation (<see cref="OperationCanceledException"/>) is never a failure: it
 /// goes through.</para>
-/// <para><see cref="Guard"/> and <see cref="Report(Exception,string,FailureLevel?,FailureKind?,IQuantumObject,FramePhase?)"/>
+/// <para><see cref="Guard"/> and <see cref="Report(Exception,string,FailureLevel?,FailureKind?,IQuantumObject,IStage?)"/>
 /// never throw: they report and give the failure back, for code that decides itself what a failure means, such as the
 /// loops of the engine.</para>
 /// </remarks>
@@ -204,7 +204,7 @@ public sealed class Catcher
 
     private Failure? Handle(
         Exception exception, string? operation, FailureLevel? level, FailureKind? kind,
-        IQuantumObject? sender, FramePhase? phase)
+        IQuantumObject? sender, IStage? stage)
     {
         foreach (Rule rule in Volatile.Read(ref _rules))
         {
@@ -223,7 +223,7 @@ public sealed class Catcher
             break;
         }
 
-        var failure = Failure.From(exception, kind ?? Kind, level ?? Level, sender ?? Sender, operation, phase);
+        var failure = Failure.From(exception, kind ?? Kind, level ?? Level, sender ?? Sender, operation, stage);
         Record(failure);
         return failure;
     }
@@ -421,12 +421,12 @@ public sealed class Catcher
     /// <param name="operation">What it does, for the message of a failure.</param>
     /// <param name="kind">The kind of a failure, instead of the one of the catcher.</param>
     /// <param name="sender">The object a failure happens in, instead of the one of the catcher.</param>
-    /// <param name="phase">The phase of the frame, if any.</param>
+    /// <param name="stage">The stage of the pipeline, if any.</param>
     /// <returns>The reported failure, with its reaction; <c>null</c> if the call succeeded or a catch block handled it.</returns>
     public Failure? Guard(
         Action action, string? operation = null,
         FailureKind? kind = null,
-        IQuantumObject? sender = null, FramePhase? phase = null)
+        IQuantumObject? sender = null, IStage? stage = null)
     {
         if (action is null)
         {
@@ -440,7 +440,7 @@ public sealed class Catcher
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return Handle(exception, operation, null, kind, sender, phase);
+            return Handle(exception, operation, null, kind, sender, stage);
         }
     }
 
@@ -478,16 +478,16 @@ public sealed class Catcher
     /// <param name="level">Its level, instead of the one of the catcher.</param>
     /// <param name="kind">Its kind, instead of the one of the catcher.</param>
     /// <param name="sender">The object it happened in, instead of the one of the catcher.</param>
-    /// <param name="phase">The phase of the frame, if any.</param>
+    /// <param name="stage">The stage of the pipeline, if any.</param>
     /// <returns>The reported failure, with its reaction; <c>null</c> if a catch block handled it.</returns>
     public Failure? Report(
         Exception exception, string? operation = null, FailureLevel? level = null,
         FailureKind? kind = null,
-        IQuantumObject? sender = null, FramePhase? phase = null)
+        IQuantumObject? sender = null, IStage? stage = null)
     {
         return exception is null
             ? throw new ArgumentNullException(nameof(exception))
-            : Handle(exception, operation, level, kind, sender, phase);
+            : Handle(exception, operation, level, kind, sender, stage);
     }
 
 

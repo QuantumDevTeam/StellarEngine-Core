@@ -30,7 +30,8 @@ public static class ModuleGraph
     /// </summary>
     private static IEnumerable<string> StartsAfter(ModuleDescriptor module, Dictionary<string, ModuleDescriptor> byId)
     {
-        return module.Dependencies
+        return module
+            .Dependencies
             .Concat(module.After)
             .Distinct()
             .Where(byId.ContainsKey);
@@ -38,7 +39,7 @@ public static class ModuleGraph
 
     /// <summary>
     /// Analyzes a set of modules. Checks for duplicates, unknown dependencies, cycles and for the level rules:
-    /// a module depends only on strictly lower levels, except for the runtime system, and starts after no higher one.
+    /// <see cref="ModuleRules"/> says what a module may depend on, and it starts after no higher one.
     /// </summary>
     /// <param name="modules">The modules.</param>
     /// <returns>The load order, or the list of problems.</returns>
@@ -70,7 +71,7 @@ public static class ModuleGraph
             {
                 errors.Add($"{module.Id} depends on unknown module {dependencyId}");
             }
-            else if (module.Level != ModuleLevel.Runtime && dependency.Level >= module.Level)
+            else if (!ModuleRules.MayDependOn(module.Level, dependency.Level))
             {
                 errors.Add($"{module.Id} ({module.Level}) must not depend on {dependencyId} ({dependency.Level})");
             }
@@ -137,7 +138,9 @@ public static class ModuleGraph
             return new ModuleGraphResult(order, []);
         }
 
-        IOrderedEnumerable<string> cycle = pendingDependencies.Where(pair => pair.Value > 0).Select(pair => pair.Key)
+        IOrderedEnumerable<string> cycle = pendingDependencies
+            .Where(pair => pair.Value > 0)
+            .Select(pair => pair.Key)
             .OrderBy(id => id, StringComparer.Ordinal);
         return new ModuleGraphResult(
             [],

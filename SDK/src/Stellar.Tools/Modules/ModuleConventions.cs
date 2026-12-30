@@ -123,10 +123,12 @@ public static class ModuleConventions
 
         return
         [
-            .. Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories)
+            .. Directory
+                .EnumerateFiles(root, pattern, SearchOption.AllDirectories)
                 .Where(path => !IsBuildOutput(path))
                 .Select(path =>
-                    path.Substring(directory.Length)
+                    path
+                        .Substring(directory.Length)
                         .TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
                 .OrderBy(path => path, StringComparer.Ordinal)
         ];

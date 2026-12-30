@@ -4,9 +4,9 @@
 
           Tests             a test project
           ExecutableModule  a game or an application: gets a generated launcher
-          Module            a custom module, a library for executable modules (level 5)
-          EngineModule      an engine module (levels 3 and 4), built on Stellar.Core
-          EngineCoreModule  a core system (level 2): depends on Stellar.Core and the Kernel only
+          Module            a custom module, a library for executable modules (EndPoint)
+          EngineModule      an engine module (HighLevel, or Runtime), built on Stellar.Core
+          EngineCoreModule  a core system (CoreModule): depends on the Kernel, Stellar.Core and Stellar.Runtime only
           EngineCore        Stellar.Core itself: depends on the Kernel and the native wrapper only
     -->
     <PropertyGroup>

@@ -51,9 +51,11 @@ public static class ModuleRemover
         string? directory = entry?.Path is { Length: > 0 } path ? installation.Resolve(path) : null;
         if (directory is null || !Directory.Exists(directory))
         {
-            directory = ModuleDiscovery.Discover(installation, manifest.Discovery)
+            directory = ModuleDiscovery
+                .Discover(installation, manifest.Discovery)
                 .Where(file => Path.GetFileName(file) == ModuleConventions.DescriptorFileName(id))
-                .Select(Path.GetDirectoryName).FirstOrDefault();
+                .Select(Path.GetDirectoryName)
+                .FirstOrDefault();
         }
 
         if (entry is null && directory is null)
@@ -64,7 +66,8 @@ public static class ModuleRemover
         ModuleResolution resolution = ModuleResolver.Resolve(installation, manifest);
         List<string> dependents =
         [
-            .. resolution.Modules
+            .. resolution
+                .Modules
                 .Where(module => module.Id != id && module.Descriptor.Dependencies.Contains(id))
                 .Select(module => module.Id)
         ];
@@ -90,7 +93,8 @@ public static class ModuleRemover
             ? []
             :
             [
-                .. Directory.EnumerateFiles(directory, "*.*proj", SearchOption.AllDirectories)
+                .. Directory
+                    .EnumerateFiles(directory, "*.*proj", SearchOption.AllDirectories)
                     .Where(file => file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
                                    || file.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase))
                     .Select(Path.GetFileNameWithoutExtension)
@@ -112,7 +116,8 @@ public static class ModuleRemover
         List<string> packages = Directory.Exists(installation.Packages)
             ?
             [
-                .. Directory.EnumerateFiles(installation.Packages, id + ".*.nupkg")
+                .. Directory
+                    .EnumerateFiles(installation.Packages, id + ".*.nupkg")
                     .Where(file => char.IsDigit(Path.GetFileName(file)[id.Length + 1]))
                     .OrderBy(file => file, StringComparer.Ordinal)
             ]

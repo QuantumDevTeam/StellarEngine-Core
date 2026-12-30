@@ -58,7 +58,8 @@ public class ModuleDiscoveryTests
         FakeCore.Module(directory, "modules/One/Two/Stellar.D", "Stellar.D");
         FakeCore.Module(directory, "modules/.hidden/Stellar.E", "Stellar.E");
 
-        IEnumerable<string?> found = ModuleDiscovery.Discover(installation, new ModuleDiscoverySettings())
+        IEnumerable<string?> found = ModuleDiscovery
+            .Discover(installation, new ModuleDiscoverySettings())
             .Select(Path.GetFileName);
 
         found.Should().BeEquivalentTo(["Stellar.A.stellar.module", "Stellar.B.stellar.module"]);
@@ -95,10 +96,15 @@ public class ModuleDiscoveryTests
         directory.Write("src/Native/Stellar.Native.A/obj/Ignored.vcxproj", "<Project/>");
         directory.Write("tests/Stellar.A.Tests/Stellar.A.Tests.csproj", "<Project/>");
 
-        ModuleConventions.FindManagedProject(directory.Path, "Stellar.A").Should()
+        ModuleConventions
+            .FindManagedProject(directory.Path, "Stellar.A")
+            .Should()
             .Be(Path.Combine("src", "Managed", "Stellar.A", "Stellar.A.csproj"));
-        ModuleConventions.FindNativeProjects(directory.Path).Select(Path.GetFileName)
-            .Should().Equal("Stellar.Native.A.vcxproj", "Stellar.A.Wrapper.vcxproj");
+        ModuleConventions
+            .FindNativeProjects(directory.Path)
+            .Select(Path.GetFileName)
+            .Should()
+            .Equal("Stellar.Native.A.vcxproj", "Stellar.A.Wrapper.vcxproj");
         ModuleConventions.FindTestProjects(directory.Path).Should().ContainSingle();
     }
 }
@@ -112,7 +118,9 @@ public class ModuleResolverTests
         StellarInstallation installation = FakeCore.Create(directory);
         FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A");
 
-        ResolvedModule module = ModuleResolver.Resolve(installation, new EngineManifest()).Modules.Should()
+        ResolvedModule module = ModuleResolver
+            .Resolve(installation, new EngineManifest())
+            .Modules.Should()
             .ContainSingle()
             .Subject;
 
@@ -129,12 +137,16 @@ public class ModuleResolverTests
         StellarInstallation installation = FakeCore.Create(directory);
         FakeCore.Module(directory, "modules/Stellar.A", "Stellar.A", """ "After": ["Stellar.B"] """);
 
-        ModuleCatalogGenerator.Render(ModuleResolver.Resolve(installation, new EngineManifest()).Modules)
-            .Should().Contain("After=\"Stellar.B\"");
+        ModuleCatalogGenerator
+            .Render(ModuleResolver.Resolve(installation, new EngineManifest()).Modules)
+            .Should()
+            .Contain("After=\"Stellar.B\"");
 
         var manifest = new EngineManifest { Modules = [new ModuleOverride { Id = "Stellar.A", After = [] }] };
-        ModuleCatalogGenerator.Render(ModuleResolver.Resolve(installation, manifest).Modules)
-            .Should().NotContain("After=");
+        ModuleCatalogGenerator
+            .Render(ModuleResolver.Resolve(installation, manifest).Modules)
+            .Should()
+            .NotContain("After=");
     }
 
     [Fact]
@@ -254,8 +266,11 @@ public class ModuleResolverTests
             new EngineManifest { Modules = [new ModuleOverride { Id = "Stellar.P", Version = "1.0.0" }] });
 
         withoutVersion.Errors.Should().ContainSingle().Which.Should().Contain("Version");
-        withVersion.Modules.Single().Should().Match<ResolvedModule>(module =>
-            module.Source == ModuleSource.Package && module.Link == ModuleLink.Package);
+        withVersion
+            .Modules.Single()
+            .Should()
+            .Match<ResolvedModule>(module =>
+                module.Source == ModuleSource.Package && module.Link == ModuleLink.Package);
     }
 
     [Fact]
@@ -269,7 +284,10 @@ public class ModuleResolverTests
 
         IReadOnlyList<string> errors = ModuleResolver.Resolve(installation, new EngineManifest()).Errors;
 
-        errors.Should().Contain(error => error.Contains("found twice")).And
+        errors
+            .Should()
+            .Contain(error => error.Contains("found twice"))
+            .And
             .Contain(error => error.Contains("part of the core"));
     }
 
@@ -302,12 +320,14 @@ public class ModuleSynchronizerTests
         string catalog = File.ReadAllText(installation.ModuleCatalog);
 
         set.LoadOrder.Select(module => module.Id).Should().Equal("Stellar.A", "Stellar.B");
-        catalog.Should()
+        catalog
+            .Should()
             .Contain(
                 """<StellarModuleInfo Include="Stellar.A" Version="[1.2.3]" Level="CoreModule" LinkMode="Default" Source="Discovered" """
                     .TrimEnd());
         catalog.Should().Contain("""Condition="'$(StellarModuleId)' == 'Stellar.B'" """.TrimEnd());
-        catalog.Should()
+        catalog
+            .Should()
             .Contain(
                 """<StellarModuleDependencies Condition="'$(StellarModuleDependencies)' == ''">Stellar.A</StellarModuleDependencies>""");
         catalog.Should().Contain("B &amp; co");
@@ -346,10 +366,15 @@ public class ModuleScaffolderTests
             .Create(new ModuleRequest("Stellar.Sample", ModuleLevel.CoreModule, null, "Managed"));
 
         created.Should().Be(Path.Combine(installation.Modules, "Stellar.Sample"));
-        ModuleDescriptorFile.Read(Path.Combine(created, "Stellar.Sample.stellar.module")).Level.Should()
+        ModuleDescriptorFile
+            .Read(Path.Combine(created, "Stellar.Sample.stellar.module"))
+            .Level.Should()
             .Be(ModuleLevel.CoreModule);
-        File.ReadAllText(Path.Combine(created, "src", "Native", "Stellar.Native.Sample",
-            "Stellar.Native.Sample.vcxproj")).Should().StartWith("{");
+        File
+            .ReadAllText(Path.Combine(created, "src", "Native", "Stellar.Native.Sample",
+                "Stellar.Native.Sample.vcxproj"))
+            .Should()
+            .StartWith("{");
     }
 
     [Fact]
@@ -373,7 +398,9 @@ public class ModuleScaffolderTests
             return "#" + "<" + name + ">";
         }
 
-        File.ReadAllText(Path.Combine(created, "Example.cs")).Should()
+        File
+            .ReadAllText(Path.Combine(created, "Example.cs"))
+            .Should()
             .Be($"// {Mark("WIP")} // {Mark("MVP")} // #<{{{{Mark.MINE}}}}>");
     }
 
@@ -398,9 +425,13 @@ public class ModuleScaffolderTests
 
         scaffolder.Create(new ModuleRequest("Stellar.Sample", ModuleLevel.CoreModule, null, "Native.Cli"));
 
-        string guid = File.ReadAllText(native).Replace("<ProjectGuid>", string.Empty)
+        string guid = File
+            .ReadAllText(native)
+            .Replace("<ProjectGuid>", string.Empty)
             .Replace("</ProjectGuid>", string.Empty);
-        File.ReadAllText(Path.Combine(created, "src", "NativeInterop", "Wrapper.vcxproj")).Should()
+        File
+            .ReadAllText(Path.Combine(created, "src", "NativeInterop", "Wrapper.vcxproj"))
+            .Should()
             .Be($"<Native>{guid}</Native>");
         File.ReadAllText(descriptor).Should().Contain("changed by hand");
     }
@@ -488,7 +519,9 @@ public class ModuleScaffolderTests
 
         Directory.Exists(Path.Combine(directory.Path, "modules", "Stellar.A")).Should().BeFalse();
         File.Exists(Path.Combine(directory.Path, "packages", "Stellar.A.1.0.0.nupkg")).Should().BeFalse();
-        File.Exists(Path.Combine(directory.Path, "packages", "Stellar.AB.1.0.0.nupkg")).Should()
+        File
+            .Exists(Path.Combine(directory.Path, "packages", "Stellar.AB.1.0.0.nupkg"))
+            .Should()
             .BeTrue("another module");
         Directory.Exists(Path.Combine(directory.Path, "artifacts", "bin", "Stellar.A-Cli")).Should().BeFalse();
     }
@@ -574,14 +607,19 @@ public class ModuleBuildPlannerTests
             new ModuleBuildOptions(Pack: true),
             "msbuild.exe");
 
-        steps.Select(step => $"{step.Module}: {step.Description}").Should().Equal(
-            "Stellar.A: native Stellar.Native.A",
-            "Stellar.A: build Stellar.A",
-            "Stellar.A: pack Stellar.A",
-            "Stellar.B: build Stellar.B",
-            "Stellar.B: pack Stellar.B");
-        steps.Should().OnlyContain(step =>
-            step.Arguments.Any(argument => argument.StartsWith("-p:StellarRoot=") && argument.EndsWith("/")));
+        steps
+            .Select(step => $"{step.Module}: {step.Description}")
+            .Should()
+            .Equal(
+                "Stellar.A: native Stellar.Native.A",
+                "Stellar.A: build Stellar.A",
+                "Stellar.A: pack Stellar.A",
+                "Stellar.B: build Stellar.B",
+                "Stellar.B: pack Stellar.B");
+        steps
+            .Should()
+            .OnlyContain(step =>
+                step.Arguments.Any(argument => argument.StartsWith("-p:StellarRoot=") && argument.EndsWith("/")));
     }
 
     [Fact]
@@ -596,7 +634,9 @@ public class ModuleBuildPlannerTests
         IReadOnlyList<BuildStep> steps = ModuleBuildPlanner.Plan(installation, set, [],
             new ModuleBuildOptions(Tests: true, Pack: true), null);
 
-        steps.Select(step => step.Description).Should()
+        steps
+            .Select(step => step.Description)
+            .Should()
             .Equal("build Stellar.A", "pack Stellar.A", "test Stellar.A.Tests");
         steps.Select(step => step.IsPack).Should().Equal(false, true, false);
     }

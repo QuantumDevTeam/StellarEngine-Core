@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 
+using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Quantization;
 
 namespace Stellar.Kernel.JobSystem;
@@ -38,12 +39,6 @@ public interface IJob
     /// Gets the parts one call runs at most; at least 1. Big enough that a piece is worth handing to a thread.
     /// </summary>
     int Grain { get; }
-
-    /// <summary>
-    /// Gets by when a frame needs the job: the primary loop waits for it before that phase.
-    /// <see cref="JobDeadline.Default"/> takes the deadline of the job system.
-    /// </summary>
-    JobDeadline Deadline => JobDeadline.Default;
 
     /// <summary>
     /// Runs the parts [<paramref name="begin"/>, <paramref name="end"/>).

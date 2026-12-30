@@ -49,7 +49,8 @@ public class MarksSettings
             }
 
             // The core the directory lies in, even when another one is registered
-            string core = MarkCatalog.FindRoots(Directory)
+            string core = MarkCatalog
+                              .FindRoots(Directory)
                               .FirstOrDefault(root => new StellarInstallation(root).HasCoreSources)
                           ?? Roots(Directory)[0];
             return MarkRepository.OpenAll(core, MarkCatalog.Load([core]).Repositories);
@@ -143,13 +144,15 @@ public sealed class ListMarksCommand
                 kinds.TryAdd(pair.Key, pair.Value);
             }
 
-            found.AddRange(repository.ScanFiles(catalog.CreateScanner())
+            found.AddRange(repository
+                .ScanFiles(catalog.CreateScanner())
                 .Select(mark => (mark.Name, $"{Path.Combine(repository.Root, mark.File)}:{mark.Line}")));
         }
 
         ILookup<string, string> marks = found.ToLookup(mark => mark.Name, mark => mark.Place);
 
-        foreach (string name in kinds.Keys.Union(marks.Select(group => group.Key))
+        foreach (string name in kinds
+                     .Keys.Union(marks.Select(group => group.Key))
                      .OrderBy(name => name, StringComparer.Ordinal))
         {
             string about = kinds.TryGetValue(name, out MarkKind? kind)

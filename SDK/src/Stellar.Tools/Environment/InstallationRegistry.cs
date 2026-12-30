@@ -129,8 +129,9 @@ public sealed class InstallationRegistry
     /// <returns>The installation, or <c>null</c> if the version is not registered.</returns>
     public StellarInstallation? Find(string orchesterVersion)
     {
-        RegisteredInstallation? entry = Read().Installations.FirstOrDefault(installation =>
-            string.Equals(installation.OrchesterVersion, orchesterVersion, StringComparison.Ordinal));
+        RegisteredInstallation? entry = Read()
+            .Installations.FirstOrDefault(installation =>
+                string.Equals(installation.OrchesterVersion, orchesterVersion, StringComparison.Ordinal));
         return entry is null ? null : new StellarInstallation(entry.Root);
     }
 

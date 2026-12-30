@@ -64,6 +64,57 @@ public class TimingTests
     }
 
     [Fact]
+    public void TheState_IsWhatTheClockShowsOneByOne()
+    {
+        IClock game = _timing.CreateClock("Game");
+        IClock scene = _timing.CreateClock("Scene", game, 2);
+        _source.Now = 1;
+        scene.Time = 10;
+
+        scene.StateAt(3).Should().Be(new ClockState(_source, scene.TimeAt(3), scene.ElapsedAt(3), true));
+        scene.StateAt(3).Should().Be(new ClockState(_source, 14, 6, true));
+
+        game.Pause();
+        scene.StateAt(3).Should().Be(new ClockState(_source, 10, 2, false), "a clock above it is paused");
+
+        game.Resume();
+        scene.Scale = 0;
+        scene.StateAt(3).IsRunning.Should().BeTrue("a frozen clock is not a paused one");
+    }
+
+    [Fact]
+    public async Task TheState_IsWhole_WhileAnotherThreadChangesTheClock()
+    {
+        IClock clock = _timing.CreateClock("Game");
+        var early = new Source { Now = 5 };
+        var late = new Source { Now = 1000 };
+        clock.Source = early;
+        using var stop = new CancellationTokenSource();
+        var changes = Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                clock.Source = late;
+                clock.Source = early;
+            }
+        });
+
+        try
+        {
+            for (int index = 0; index < 20_000; index++)
+            {
+                ClockState state = clock.StateAt(0);
+                state.Time.Should().Be(state.Source.Now);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await changes;
+        }
+    }
+
+    [Fact]
     public void AMomentBeforeAChange_ReadsNoLessThanTheClockReached()
     {
         IClock clock = _timing.CreateClock("Game");
@@ -84,7 +135,7 @@ public class TimingTests
         IClock parent = time.CreateClock("Parent");
         IClock clock = time.CreateClock("Child", parent);
         using var stop = new CancellationTokenSource();
-        Task changes = Task.Run(() =>
+        var changes = Task.Run(() =>
         {
             for (int i = 0; !stop.IsCancellationRequested; i++)
             {
@@ -144,7 +195,9 @@ public class TimingTests
         _timing.Remove(game).Should().BeTrue();
         _timing.Find("World").Should().BeNull();
         _timing.Remove(_timing.Engine).Should().BeFalse();
-        _timing.Clocks.Select(clock => clock.Name).Should()
+        _timing
+            .Clocks.Select(clock => clock.Name)
+            .Should()
             .BeEquivalentTo(ITimingSystem.SystemClockName, ITimingSystem.EngineClockName);
     }
 

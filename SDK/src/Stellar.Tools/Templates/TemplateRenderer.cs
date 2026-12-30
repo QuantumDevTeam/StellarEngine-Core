@@ -83,7 +83,10 @@ public sealed class TemplateRenderer
     public static IReadOnlyList<string> List(string directory)
     {
         return Directory.Exists(directory)
-            ? Directory.GetDirectories(directory).Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal)
+            ? Directory
+                .GetDirectories(directory)
+                .Select(Path.GetFileName)
+                .OrderBy(name => name, StringComparer.Ordinal)
                 .ToList()!
             : Array.Empty<string>();
     }
@@ -221,7 +224,8 @@ public sealed class TemplateRenderer
         string prefix = Path.GetFullPath(templateDirectory).TrimEnd(Path.DirectorySeparatorChar)
                         + Path.DirectorySeparatorChar;
 
-        foreach (string source in Directory.GetFiles(templateDirectory, "*", SearchOption.AllDirectories)
+        foreach (string source in Directory
+                     .GetFiles(templateDirectory, "*", SearchOption.AllDirectories)
                      .OrderBy(path => path, StringComparer.Ordinal))
         {
             string relative = Path.GetFullPath(source).Substring(prefix.Length);

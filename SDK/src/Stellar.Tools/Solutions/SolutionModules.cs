@@ -17,8 +17,8 @@ namespace Stellar.Tools.Solutions;
 /// <remarks>
 /// <para>A module of a solution is a folder with a <c>&lt;Id&gt;.stellar.module</c> file, as everywhere: found below the
 /// directory of the solution, or listed in <c>Modules</c> of the <c>.stellar.solution</c> file. It is a custom module,
-/// level <see cref="ModuleLevel.EndPoint"/> (<c>StellarSdkUsage</c> <c>Module</c>), and depends only on modules of
-/// lower levels, those of the installation included.</para>
+/// level <see cref="ModuleLevel.EndPoint"/> (<c>StellarSdkUsage</c> <c>Module</c>), and depends on modules of
+/// lower levels, those of the installation included, and on other modules of the solution.</para>
 /// <para>The catalog is <c>.stellar/stellar.modules.props</c> in the solution, the format of the catalog of the
 /// installation. The SDK imports it after that one. Modules of a game are never packed, so they are always taken as
 /// sources.</para>
@@ -106,7 +106,7 @@ public static class SolutionModules
             descriptor.Dependencies =
             [
                 .. descriptor.Dependencies
-                    .Where(dependency => !ModuleResolver.CoreModules.Contains(dependency))
+                    .Where(dependency => !ModuleRules.IsCore(dependency))
             ];
 
             var module = new ResolvedModule(descriptor, directory, ModuleSource.Solution, ModuleLink.Sources);

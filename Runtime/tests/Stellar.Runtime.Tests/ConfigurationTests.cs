@@ -1,6 +1,7 @@
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.Configuration.Modules;
 using Stellar.Kernel.Modules;
+using Stellar.Kernel.Loops;
 using Stellar.Runtime.Configuration;
 using Stellar.Runtime.Modules;
 
@@ -24,7 +25,9 @@ public class ConfigurationTests
         attribute!.Source.Should().Be(RuntimeConfigurationSource.External);
         attribute.Name.Should().Be("Stellar.Runtime.Tests.Application.stellar.runtime.config.json");
 
-        AppDomain.CurrentDomain.GetAssemblies().Should()
+        AppDomain
+            .CurrentDomain.GetAssemblies()
+            .Should()
             .NotContain(a => a.GetName().Name == "Stellar.Runtime.Tests.Application");
     }
 
@@ -41,8 +44,13 @@ public class ConfigurationTests
             new RuntimeConfigurationLocator().Read(Fixture("Stellar.Runtime.Tests.Application"));
 
         configuration.EntryPoint.Should().Be("Stellar.Runtime.Tests.Application.Game");
-        configuration.Components.OfType<ModulesComponent>().Single().Modules
-            .Select(module => module.Level).Should().Equal(ModuleLevel.Kernel, ModuleLevel.Core);
+        configuration
+            .Components.OfType<ModulesComponent>()
+            .Single()
+            .Modules
+            .Select(module => module.Level)
+            .Should()
+            .Equal(ModuleLevel.Kernel, ModuleLevel.Core);
     }
 
     [Fact]
@@ -73,7 +81,8 @@ public class ConfigurationTests
         var configuration = new RuntimeConfiguration { Settings = { ["LogPath"] = "a.log", ["Custom"] = "x" } };
 
         var settings = RuntimeSettings
-            .Create(configuration, ["--stellar:logpath=b.log", "--stellar:New=1"]).ToDictionary();
+            .Create(configuration, ["--stellar:logpath=b.log", "--stellar:New=1"])
+            .ToDictionary();
 
         settings.Should().HaveCount(3);
         settings["LogPath"].Should().Be("b.log");
@@ -118,16 +127,35 @@ public class ConfigurationTests
         settings.TimeSource.Should().Be("System");
     }
 
+    [Theory]
+    [InlineData("timer", WakeMode.Timer, 0)]
+    [InlineData("Clock", WakeMode.Clock, 0)]
+    [InlineData("1", WakeMode.Timer, 1)]
+    [InlineData("Alarm", WakeMode.Clock, 1)]
+    public void WakeMode_IsReadByItsName(string value, WakeMode expected, int problems)
+    {
+        var settings = RuntimeSettings.Create(null, [$"--stellar:WakeMode={value}"]);
+
+        settings.WakeMode.Should().Be(expected);
+        settings.Problems.Should().HaveCount(problems);
+    }
+
     [Fact]
     public void Plan_RejectsDuplicates_AndWrongOrder()
     {
         var core = new RuntimeModuleData { Id = "Core", Level = ModuleLevel.Core };
         var graphic = new RuntimeModuleData { Id = "Graphic", Level = ModuleLevel.HighLevel, Dependencies = ["Core"] };
 
-        ModulePlan.Create([core, graphic]).ByLevel().Select(group => group.Single().Id).Should()
+        ModulePlan
+            .Create([core, graphic])
+            .ByLevel()
+            .Select(group => group.Single().Id)
+            .Should()
             .Equal("Core", "Graphic");
 
-        ((Action)(() => ModulePlan.Create([graphic, core]))).Should().Throw<ModuleLoadException>()
+        ((Action)(() => ModulePlan.Create([graphic, core])))
+            .Should()
+            .Throw<ModuleLoadException>()
             .WithMessage("*before Core*");
         ((Action)(() => ModulePlan.Create([core, core]))).Should().Throw<ModuleLoadException>().WithMessage("*twice*");
     }

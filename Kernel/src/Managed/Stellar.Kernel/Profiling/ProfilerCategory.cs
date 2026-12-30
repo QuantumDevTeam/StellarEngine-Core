@@ -53,13 +53,13 @@ public readonly struct ProfilerCategory
     /// <summary>Gets the category of what says nothing of its own.</summary>
     public static ProfilerCategory Other => default;
 
-    /// <summary>Gets the category of the frames and phases of the main loops.</summary>
+    /// <summary>Gets the category of the frames and stages of the main loops.</summary>
     public static ProfilerCategory Loop { get; } = new("loop");
 
-    /// <summary>Gets the category of the update phases of participants.</summary>
+    /// <summary>Gets the category of the update stages of participants.</summary>
     public static ProfilerCategory Update { get; } = new("update");
 
-    /// <summary>Gets the category of the render phases of participants.</summary>
+    /// <summary>Gets the category of the render stages of participants.</summary>
     public static ProfilerCategory Render { get; } = new("render");
 
     /// <summary>Gets the category of the physics and other fixed steps.</summary>

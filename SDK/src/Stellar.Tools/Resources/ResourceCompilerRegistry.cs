@@ -72,7 +72,8 @@ public sealed class ResourceCompilerRegistry
                 exception);
         }
 
-        IEnumerable<Type> types = assembly.GetExportedTypes()
+        IEnumerable<Type> types = assembly
+            .GetExportedTypes()
             .Where(type => typeof(IResourceCompiler).IsAssignableFrom(type)
                            && type is { IsAbstract: false, IsInterface: false }
                            && type.GetConstructor(Type.EmptyTypes) is not null);

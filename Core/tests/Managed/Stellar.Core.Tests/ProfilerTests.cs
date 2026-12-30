@@ -90,11 +90,14 @@ public class ProfilerTests
             again.Should().Throw<InvalidOperationException>();
         }
 
-        session.Events.Select(e => (e.Marker, e.Kind, e.Value)).Should().Equal(
-            (Step.Id, ProfilerEventKind.Begin, 0L),
-            (Step.Id, ProfilerEventKind.Instant, 7L),
-            (Step.Id, ProfilerEventKind.End, 0L),
-            (Bodies.Id, ProfilerEventKind.Counter, 42L));
+        session
+            .Events.Select(e => (e.Marker, e.Kind, e.Value))
+            .Should()
+            .Equal(
+                (Step.Id, ProfilerEventKind.Begin, 0L),
+                (Step.Id, ProfilerEventKind.Instant, 7L),
+                (Step.Id, ProfilerEventKind.End, 0L),
+                (Bodies.Id, ProfilerEventKind.Counter, 42L));
         session.Events.Should().BeInAscendingOrder(e => e.Timestamp);
 
         using (EngineScope.Enter(engine))

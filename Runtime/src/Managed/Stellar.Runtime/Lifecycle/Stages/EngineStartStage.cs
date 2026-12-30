@@ -1,6 +1,5 @@
 using Stellar.Kernel;
 using Stellar.Kernel.JobSystem;
-using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.Modules;
 using Stellar.Kernel.Services;
 using Stellar.Runtime.Failures;
@@ -10,11 +9,11 @@ namespace Stellar.Runtime.Lifecycle.Stages;
 
 /// <summary>
 /// Starts the engine: the modules start level by level, Stellar.Core first. It gives the services and the clocks, and
-/// the loops are made on them before the next module starts.
+/// the pipeline is made on them before the next module starts.
 /// </summary>
 /// <remarks>
-/// Modules of one level never depend on each other: with <c>ModuleInitializationParallelism</c> above 1 those
-/// above the core start side by side, on worker threads. By default, every module starts on the main thread, in order.
+/// With <c>ModuleInitializationParallelism</c> above 1 the modules of a level above the core start side by side, on
+/// worker threads, each once the ones it depends on or starts after are ready. By default, every module starts on the main thread, in order.
 /// The modules stop in the reverse order they started.
 /// </remarks>
 public sealed class EngineStartStage
@@ -25,6 +24,15 @@ public sealed class EngineStartStage
 
     /// <inheritdoc/>
     public CatchLevel CatchLevel => CatchLevel.Initialization;
+
+    // End points may depend on each other inside their level, so both lists count
+    private static IEnumerable<string> StartsAfter(LoadedModule module)
+    {
+        return module
+            .Data.Dependencies
+            .Concat(module.Data.After)
+            .Distinct();
+    }
 
     private static async Task StartAsJobs(
         IJobSystem system,
@@ -37,7 +45,7 @@ public sealed class EngineStartStage
         {
             Identifier[] earlier =
             [
-                .. module.Data.After
+                .. StartsAfter(module)
                     .Where(jobs.ContainsKey)
                     .Select(id => jobs[id].UID)
             ];
@@ -59,8 +67,10 @@ public sealed class EngineStartStage
             }
 
             // wait. Everyone first: nothing may still be starting when the engine stops because of a failure
-            await Task.WhenAll(jobs.Values.Select(job => job.Ready)).ConfigureAwait(
-                ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            await Task
+                .WhenAll(jobs.Values.Select(job => job.Ready))
+                .ConfigureAwait(
+                    ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
 
             // Then in order: WhenAll throws whichever ended first, perhaps a canceled module instead of the cause
             foreach (ModuleStartJob job in jobs.Values)
@@ -88,7 +98,7 @@ public sealed class EngineStartStage
             // create
             Task[] earlier =
             [
-                .. module.Data.After
+                .. StartsAfter(module)
                     .Where(started.ContainsKey)
                     .Select(id => started[id])
             ];
@@ -125,7 +135,8 @@ public sealed class EngineStartStage
     public async ValueTask StartAsync(RuntimeContext context)
     {
         // starting by groups
-        foreach (IGrouping<ModuleLevel, LoadedModule> level in context.Modules
+        foreach (IGrouping<ModuleLevel, LoadedModule> level in context
+                     .Modules
                      .GroupBy(module => module.Data.Level)
                      .OrderBy(group => group.Key))
         {
@@ -165,15 +176,14 @@ public sealed class EngineStartStage
     public ValueTask StopAsync(RuntimeContext context)
     {
         // stop in reverse order 1 by 1
-        foreach (LoadedModule module in context.Started
+        foreach (LoadedModule module in context
+                     .Started
                      .Where(module => !module.IsApplication)
                      .Reverse())
         {
             ModuleStarter.Stop(context, module);
         }
 
-        // stop loop and exit
-        context.Loops?.Stop();
         return ValueTask.CompletedTask;
     }
 }

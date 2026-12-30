@@ -38,7 +38,9 @@ public class ToolRegistryTests
         RegisteredTool tool = registry.List().Should().ContainSingle().Subject;
         tool.Name.Should().Be("demo");
         tool.ResolveEntry().Should().Be(project);
-        Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories).Should()
+        Directory
+            .GetFiles(directory.Path, "*", SearchOption.AllDirectories)
+            .Should()
             .BeEquivalentTo(project, registry.File);
     }
 
@@ -141,7 +143,11 @@ public class ToolLauncherTests
 
         ITool tool = ToolLibrary.Load(library);
 
-        tool.GetType().Should().NotBe(typeof(CountingTool)).And.Subject.FullName.Should()
+        tool
+            .GetType()
+            .Should()
+            .NotBe(typeof(CountingTool))
+            .And.Subject.FullName.Should()
             .Be(typeof(CountingTool).FullName);
         tool.Run(new ToolContext(["build", "--x=1"], ".", null, NullToolLogger.Instance)).Should().Be(2);
     }
@@ -153,7 +159,9 @@ public class ToolLauncherTests
         string text = directory.Write("text.dll", "not an assembly");
 
         ToolLibrary.IsLibrary(typeof(ITool).Assembly.Location).Should().BeTrue();
-        ToolLibrary.IsLibrary(typeof(CountingTool).Assembly.Location).Should()
+        ToolLibrary
+            .IsLibrary(typeof(CountingTool).Assembly.Location)
+            .Should()
             .BeFalse("the test SDK makes a program of it");
         FluentActions.Invoking(() => ToolLibrary.IsLibrary(text)).Should().Throw<ToolException>();
     }
@@ -161,7 +169,10 @@ public class ToolLauncherTests
     [Fact]
     public void Library_WithoutATool_IsRefused()
     {
-        FluentActions.Invoking(() => ToolLibrary.Load(typeof(ITool).Assembly.Location)).Should()
-            .Throw<ToolException>().WithMessage("*it has 0*");
+        FluentActions
+            .Invoking(() => ToolLibrary.Load(typeof(ITool).Assembly.Location))
+            .Should()
+            .Throw<ToolException>()
+            .WithMessage("*it has 0*");
     }
 }

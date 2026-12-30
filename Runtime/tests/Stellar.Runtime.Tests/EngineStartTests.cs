@@ -38,6 +38,15 @@ public sealed class EngineStartTests
         return new LoadedModule(data, entryPoint.Assembly, entryPoint);
     }
 
+    private static LoadedModule EndPoint(Type entryPoint, params string[] dependencies)
+    {
+        var data = new RuntimeModuleData
+        {
+            Id = entryPoint.Name, Level = ModuleLevel.EndPoint, Dependencies = dependencies
+        };
+        return new LoadedModule(data, entryPoint.Assembly, entryPoint);
+    }
+
     private static async Task Start(IServiceCatalog? services, params LoadedModule[] modules)
     {
         using var dispatcher = new MainThreadDispatcher();
@@ -118,6 +127,18 @@ public sealed class EngineStartTests
     public async Task AModule_WaitsForTheOnesItStartsAfter()
     {
         await Start(Module(typeof(Slow)), Module(typeof(Quick), nameof(Slow)));
+
+        Events.Should().Equal("Slow started", "Quick started");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnEndPoint_WaitsForTheEndPointItDependsOn(bool asJobs)
+    {
+        IServiceCatalog? services = asJobs ? With(FakeJobSystem.Create().Item1) : null;
+
+        await Start(services, EndPoint(typeof(Slow)), EndPoint(typeof(Quick), nameof(Slow)));
 
         Events.Should().Equal("Slow started", "Quick started");
     }

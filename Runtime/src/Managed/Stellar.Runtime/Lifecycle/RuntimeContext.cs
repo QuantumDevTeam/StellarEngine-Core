@@ -2,8 +2,6 @@
 
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.FailureSystem;
-using Stellar.Kernel.JobSystem;
-using Stellar.Kernel.Lifecycle;
 using Stellar.Kernel.LoggingSystem;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Services;
@@ -12,7 +10,8 @@ using Stellar.Runtime.Configuration;
 using Stellar.Runtime.Diagnostics;
 using Stellar.Runtime.Failures;
 using Stellar.Runtime.Hosting;
-using Stellar.Runtime.Loop;
+using Stellar.Runtime.Loops;
+using Stellar.Runtime.Pipelines;
 using Stellar.Runtime.Modules;
 using Stellar.Runtime.Modules.Loading;
 using Stellar.Runtime.Threading;
@@ -100,14 +99,14 @@ public sealed class RuntimeContext
     public IServiceCatalog? Services { get; set; }
 
     /// <summary>
-    /// Gets the loops of the engine, once the module that owns the services has given the clocks.
+    /// Gets the maintainer of the engine: it leads the main thread and runs the loops.
     /// </summary>
-    public MainLoops? Loops { get; private set; }
+    public LoopMaintainer Maintainer { get; }
 
     /// <summary>
-    /// Gets the primary loop, once there are loops.
+    /// Gets the pipeline of the main loop, once the module that owns the services has given the clocks.
     /// </summary>
-    public MainLoop? MainLoop => Loops?.PrimaryLoop;
+    public Pipeline? MainPipeline { get; private set; }
 
     /// <summary>
     /// Gets the engine: the runtime runs everything in its scope (<see cref="Kernel.Lifecycle.EngineScope"/>).
@@ -152,34 +151,22 @@ public sealed class RuntimeContext
         Catchers = new RuntimeCatchers(log,
             () => Services?.Find<IFailureSystem>(),
             () => Services?.Find<ILogger>() is not null);
-        Engine = new EngineInstance(launch.ApplicationName, control, dispatcher, () => Services);
+        Maintainer = new LoopMaintainer(dispatcher, Catchers.MainLoop, control);
+        Engine = new EngineInstance(launch.ApplicationName, control, Maintainer, Catchers.MainLoop, () => Services);
     }
 
     /// <summary>
-    /// Makes the loops on the clocks of the engine. They only run in the last stage, but the modules add to them, and
-    /// schedule on them, as they start.
+    /// Makes the pipeline and the timers on the clocks of the engine. They only run in the last stage, but the modules add
+    /// to them, and schedule on them, as they start.
     /// </summary>
     /// <param name="timing">The clocks, from the module that owns the services.</param>
-    public void MakeLoops(ITimingSystem timing)
+    public void MakePipeline(ITimingSystem timing)
     {
         timing.Engine.FixedStep = Settings.FixedTimeStep;
 
-        var primary = new MainLoopOptions
-        {
-            Name = "Main",
-            TargetFrameRate = Settings.TargetFrameRate,
-            MaxDeltaTime = Settings.MaxDeltaTime,
-            MaxFixedSteps = Settings.MaxFixedSteps
-        };
-        Loops = new MainLoops(primary, timing, Dispatcher, Catchers.MainLoop, Control)
-        {
-            PrimaryLoop =
-            {
-                MaxFrames = Settings.MaxFrames,
-                JobSystem = () => Services?.Find<IJobSystem>()
-            }
-        };
-        Engine.SetLoops(timing, Loops);
+        MainPipeline = Engine.SetTiming(timing);
+        MainPipeline.MaxDeltaTime = Settings.MaxDeltaTime;
+        MainPipeline.MaxFixedSteps = Settings.MaxFixedSteps;
     }
 
     /// <summary>

@@ -52,7 +52,9 @@ public class RegistryTests
 
         registries.Of<Player>().Get(player.UID).Should().BeSameAs(player);
         registries.Of<IDamageable>().Get(player.UID).Should().BeSameAs(player);
-        player.Registrations.Should().HaveCount(3)
+        player
+            .Registrations.Should()
+            .HaveCount(3)
             .And.Contain([registries.Of<Actor>(), registries.Of<Player>(), registries.Of<IDamageable>()]);
     }
 
@@ -120,7 +122,9 @@ public class RegistryTests
     [Fact]
     public void ATypeWithoutRegistrableObjects_HasNoRegistry()
     {
-        FluentActions.Invoking(() => CoreEngine.Current.Registry.Of(typeof(string))).Should()
+        FluentActions
+            .Invoking(() => CoreEngine.Current.Registry.Of(typeof(string)))
+            .Should()
             .Throw<ArgumentException>();
     }
 
@@ -203,9 +207,18 @@ internal sealed class ScopeEngine(string name)
 
     public Kernel.Timing.ITimingSystem Timing => throw new NotSupportedException();
 
-    public IMainLoops Loops => throw new NotSupportedException();
+    public Kernel.Loops.IMaintainer Maintainer => throw new NotSupportedException();
+
+    public IPipeline MainPipeline => throw new NotSupportedException();
+
+    public Kernel.Timing.ITimers Timers => throw new NotSupportedException();
 
     public Kernel.Threading.IMainThreadDispatcher Dispatcher => throw new NotSupportedException();
 
     public Kernel.Services.IServiceCatalog? Services => CoreEngine.For(this).Services;
+
+    public IPipeline CreatePipeline(string name, Kernel.Timing.IClock? clock = null)
+    {
+        throw new NotSupportedException();
+    }
 }

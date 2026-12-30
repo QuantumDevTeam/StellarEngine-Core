@@ -31,6 +31,7 @@ public sealed class ConfigurationStage
 
         configuration.Settings = context.Settings.ToDictionary(); // applying Launch.Arguments to runtime config
         context.Log.Verbose |= context.Settings.Verbose;
+        context.Maintainer.WakeMode = context.Settings.WakeMode;
         context.Plan = ModulePlan.From(configuration);
 
         context.Log.Step($"{configuration.ProjectName} {configuration.Version}: "

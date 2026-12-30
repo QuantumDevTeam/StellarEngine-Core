@@ -64,7 +64,8 @@ public sealed class GenerateRuntimeConfiguration
     {
         return
         [
-            .. item.GetMetadata(metadata)
+            .. item
+                .GetMetadata(metadata)
                 .Split([';'], StringSplitOptions.RemoveEmptyEntries)
                 .Select(name => name.Trim())
         ];

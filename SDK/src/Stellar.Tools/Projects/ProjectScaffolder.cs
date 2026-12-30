@@ -211,7 +211,8 @@ public sealed class ProjectScaffolder
 
         List<SolutionProject> projects =
         [
-            .. Directory.GetFiles(projectDirectory, "*.csproj")
+            .. Directory
+                .GetFiles(projectDirectory, "*.csproj")
                 .Select(path => new SolutionProject(path))
         ];
         new SolutionGenerator(installation.Root, references ?? new MSBuildProjectReferenceReader(), _logger)

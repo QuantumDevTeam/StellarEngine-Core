@@ -12,7 +12,8 @@ namespace Stellar.Tools.Environment;
 public static class StellarVersions
 {
     private static readonly Dictionary<string, string> Metadata =
-        typeof(StellarVersions).Assembly
+        typeof(StellarVersions)
+            .Assembly
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .Where(attribute => attribute.Value is not null)
             .GroupBy(attribute => attribute.Key)

@@ -15,7 +15,7 @@ namespace Stellar.Kernel.Timing;
 /// <para>The parent gives the rate, the <see cref="Source"/> gives the seconds, and each clock has a source of its own:
 /// one goes by the machine, the one below it by the frames, another by a server.</para>
 /// <para>The time of a clock can be read at any moment from any thread; the main loop reads it once per frame and gives
-/// every participant the step of its own clock (<see cref="Lifecycle.IFrameContext"/>).</para>
+/// every participant the step of its own clock (<see cref="Lifecycle.IStageContext"/>).</para>
 /// </remarks>
 public interface IClock
     : IQuant
@@ -137,4 +137,12 @@ public interface IClock
     /// <param name="now">The moment, as for <see cref="TimeAt"/>.</param>
     /// <returns>The seconds of the clock.</returns>
     double ElapsedAt(double now);
+
+    /// <summary>
+    /// Gets everything the clock shows at a moment of its <see cref="Source"/>, in one reading: another thread cannot
+    /// change the clock in the middle of it.
+    /// </summary>
+    /// <param name="now">The moment, as for <see cref="TimeAt"/>.</param>
+    /// <returns>What the clock shows, and the source it goes by: compare it with the one the moment is from.</returns>
+    ClockState StateAt(double now);
 }

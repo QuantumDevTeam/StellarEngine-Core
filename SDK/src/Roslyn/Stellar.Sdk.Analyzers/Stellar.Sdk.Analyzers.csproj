@@ -12,6 +12,11 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Compile Include="$(StellarRoot)Kernel/src/Managed/Stellar.Kernel/Modules/ModuleLevel.cs" LinkBase="Kernel/Modules"/>
+        <Compile Include="$(StellarRoot)Kernel/src/Managed/Stellar.Kernel/Modules/ModuleRules.cs" LinkBase="Kernel/Modules"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all"/>
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all"/>
     </ItemGroup>

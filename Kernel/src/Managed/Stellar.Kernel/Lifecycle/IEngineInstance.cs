@@ -1,3 +1,4 @@
+using Stellar.Kernel.Loops;
 using Stellar.Kernel.Quantization;
 using Stellar.Kernel.Services;
 using Stellar.Kernel.Threading;
@@ -33,10 +34,23 @@ public interface IEngineInstance
     ITimingSystem Timing { get; }
 
     /// <summary>
-    /// Gets the loops of the engine. Made right after the clocks; they run once everything has started.
+    /// Gets the maintainer of the engine: it leads the main thread and runs the loops.
+    /// </summary>
+    IMaintainer Maintainer { get; }
+
+    /// <summary>
+    /// Gets the pipeline of the main loop. Modules and the application add their participants here, in the start of the
+    /// entry point; they are called only when a loop runs it. Any other loop has a pipeline of its own: <see cref="CreatePipeline"/>.
     /// </summary>
     /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
-    IMainLoops Loops { get; }
+    IPipeline MainPipeline { get; }
+
+    /// <summary>
+    /// Gets the timers that run on the main thread, whether there is a loop or not. A timer that touches what the
+    /// participants of the pipeline do belongs to <see cref="MainPipeline"/>.
+    /// </summary>
+    /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
+    ITimers Timers { get; }
 
     /// <summary>
     /// Gets the dispatcher of the main thread of the engine.
@@ -47,4 +61,13 @@ public interface IEngineInstance
     /// Gets the services of the engine, once the module that owns them has started.
     /// </summary>
     IServiceCatalog? Services { get; }
+
+    /// <summary>
+    /// Makes a pipeline with participants of its own, for a loop. The one who asked keeps them.
+    /// </summary>
+    /// <param name="name">The name, for people.</param>
+    /// <param name="clock">The clock of the participants added without one; the engine clock by default.</param>
+    /// <returns>The pipeline.</returns>
+    /// <exception cref="System.InvalidOperationException">Thrown before Stellar.Core has started.</exception>
+    IPipeline CreatePipeline(string name, IClock? clock = null);
 }

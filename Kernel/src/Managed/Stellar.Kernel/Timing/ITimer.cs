@@ -3,8 +3,8 @@ using Stellar.Kernel.Quantization;
 namespace Stellar.Kernel.Timing;
 
 /// <summary>
-/// Work scheduled on a clock: it runs on the thread of its main loop, at the start of the first frame at which its
-/// clock has reached the due time. A paused clock holds its timers.
+/// Work scheduled on a clock (<see cref="ITimers.Schedule"/>): it runs once its clock has reached the due time. A
+/// paused clock holds its timers.
 /// </summary>
 public interface ITimer
     : IQuantumObject

@@ -1,6 +1,7 @@
 using Stellar.Core.EntryPoints;
 using Stellar.Core.Failures;
 using Stellar.Core.Global;
+using Stellar.Kernel;
 using Stellar.Kernel.Configuration;
 using Stellar.Kernel.EntryPoint;
 using Stellar.Kernel.FailureSystem;
@@ -18,7 +19,7 @@ public class FailureSystemTests
     {
         public List<(LogLevel Level, string Message)> Lines { get; } = [];
 
-        public Kernel.Identifier UID { get; } = Kernel.Identifier.New();
+        public Identifier UID { get; } = Identifier.New();
 
         public IMetaQuant Meta => throw new NotSupportedException();
 
@@ -245,12 +246,13 @@ public class CatcherTests
     {
         using var catcher = new Catcher(FailureKind.Engine, FailureLevel.CriticalError);
 
-        Failure? failure = catcher.Guard(() => throw new InvalidOperationException("boom"), "the frame",
-            phase: FramePhase.Update);
+        var stage = new SomeStage();
+
+        Failure? failure = catcher.Guard(() => throw new InvalidOperationException("boom"), "the frame", stage: stage);
 
         failure.Should().NotBeNull();
         failure!.Message.Should().Be("the frame: boom");
-        failure.Phase.Should().Be(FramePhase.Update);
+        failure.Stage.Should().BeSameAs(stage);
         failure.Reaction!.Value.Should().HaveFlag(FailureReaction.StopEngine);
         catcher.Guard(() => { }).Should().BeNull();
     }
@@ -261,10 +263,12 @@ public class CatcherTests
         using var catcher = new Catcher(FailureKind.Engine, FailureLevel.Warning);
 
         (await catcher.RunAsync(async () =>
-        {
-            await Task.Yield();
-            throw new InvalidOperationException("later");
-        })).Should().BeFalse();
+            {
+                await Task.Yield();
+                throw new InvalidOperationException("later");
+            }))
+            .Should()
+            .BeFalse();
 
         (await catcher.TryAsync(() => ValueTask.FromResult(5), 0)).Should().Be(5);
         catcher.HasFailed.Should().BeTrue();
@@ -275,7 +279,9 @@ public class CatcherTests
     {
         using var catcher = new Catcher();
 
-        catcher.Invoking(c => c.Run(() => throw new OperationCanceledException())).Should()
+        catcher
+            .Invoking(c => c.Run(() => throw new OperationCanceledException()))
+            .Should()
             .Throw<OperationCanceledException>();
         catcher.HasFailed.Should().BeFalse();
     }
@@ -288,7 +294,10 @@ public class CatcherTests
         catcher.Report(new InvalidOperationException("worse"), level: FailureLevel.NonCritical);
         catcher.Report("the worst", FailureLevel.Warning);
 
-        catcher.Invoking(c => c.ThrowIfFailed()).Should().Throw<FailureException>()
+        catcher
+            .Invoking(c => c.ThrowIfFailed())
+            .Should()
+            .Throw<FailureException>()
             .WithMessage("a placeholder was used");
     }
 
@@ -318,6 +327,26 @@ public class CatcherTests
         public void Handle(Failure failure)
         {
             Count++;
+        }
+    }
+
+    private sealed class SomeStage
+        : IStage
+    {
+        public Label Label { get; } = Label.New("Some");
+
+        public Identifier UID => Label.UID;
+
+        public IPipeline Pipeline => throw new NotSupportedException();
+
+        public void WaitFor(Kernel.JobSystem.IJob job)
+        {
+            throw new NotSupportedException();
+        }
+
+        public void WaitFor(Task task)
+        {
+            throw new NotSupportedException();
         }
     }
 }

@@ -75,8 +75,8 @@ public sealed class ModuleDescriptor
     public string? Repository { get; set; }
 
     /// <summary>
-    /// Gets or sets the identifiers of the modules this module depends on. <c>Stellar.Kernel</c> and
-    /// <c>Stellar.Core</c> are implicit.
+    /// Gets or sets the identifiers of the modules this module depends on. Those of the core
+    /// (<see cref="ModuleRules.CoreModules"/>) are implicit.
     /// </summary>
     public string[] Dependencies { get; set; } = [];
 

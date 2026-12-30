@@ -244,7 +244,10 @@ public class RuntimeConfigurationTests
         document["runtimeTarget"]!["name"]!.ToString().Should().Be(".NETCoreApp,Version=v9.0");
 
         var target = (JObject)document["targets"]![".NETCoreApp,Version=v9.0"]!;
-        target.Properties().Select(property => property.Name).Should()
+        target
+            .Properties()
+            .Select(property => property.Name)
+            .Should()
             .BeEquivalentTo("Game.Launcher/1.0.0", "Stellar.Runtime/0.7.0", "Stellar.Kernel/0.7.0");
         target["Game.Launcher/1.0.0"]!["dependencies"]!["Stellar.Runtime"]!.ToString().Should().Be("0.7.0");
         target["Stellar.Kernel/0.7.0"]!["runtime"]!["Stellar.Kernel.dll"].Should().NotBeNull();
@@ -274,11 +277,15 @@ public class RuntimeModulePlannerTests
     public void Plan_TakesTheDependenciesOfTheDependencies_LowerLevelsFirst()
     {
         IReadOnlyList<RuntimeModuleData> plan = RuntimeModulePlanner.Plan(Catalog,
-            ["Stellar.Graphic", "Stellar.Audio", "Stellar.Core"],
+            ["Stellar.Graphic", "Stellar.Audio", "Stellar.Core", "Stellar.Runtime"],
             out IReadOnlyList<string> unknown);
 
-        plan.Select(module => module.Id).Should().Equal(
-            "Stellar.Kernel", "Stellar.Core", "Stellar.Logging", "Stellar.Audio", "Stellar.Graphic");
+        plan
+            .Select(module => module.Id)
+            .Should()
+            .Equal(
+                "Stellar.Kernel", "Stellar.Core", "Stellar.Runtime", "Stellar.Logging", "Stellar.Audio",
+                "Stellar.Graphic");
         plan.Single(module => module.Id == "Stellar.Graphic").Dependencies.Should().Equal("Stellar.Logging");
         unknown.Should().BeEmpty();
     }
@@ -289,11 +296,17 @@ public class RuntimeModulePlannerTests
         CatalogModule jobs = Module("Stellar.Jobs", ModuleLevel.CoreModule) with { After = ["Stellar.Logging"] };
         CatalogModule[] catalog = [.. Catalog, jobs];
 
-        RuntimeModulePlanner.Plan(catalog, ["Stellar.Jobs", "Stellar.Logging"], out _)
-            .Select(module => module.Id).Should().Equal("Stellar.Logging", "Stellar.Jobs");
+        RuntimeModulePlanner
+            .Plan(catalog, ["Stellar.Jobs", "Stellar.Logging"], out _)
+            .Select(module => module.Id)
+            .Should()
+            .Equal("Stellar.Logging", "Stellar.Jobs");
 
-        RuntimeModulePlanner.Plan(catalog, ["Stellar.Jobs"], out IReadOnlyList<string> unknown)
-            .Select(module => module.Id).Should().Equal(["Stellar.Jobs"], "After brings no module in");
+        RuntimeModulePlanner
+            .Plan(catalog, ["Stellar.Jobs"], out IReadOnlyList<string> unknown)
+            .Select(module => module.Id)
+            .Should()
+            .Equal(["Stellar.Jobs"], "After brings no module in");
         unknown.Should().BeEmpty();
     }
 
@@ -415,7 +428,9 @@ public class ScaffolderTests
 
         IReadOnlyList<ProjectTemplateInfo> templates = LibraryScaffolder(directory).DescribeTemplates();
 
-        templates.Single(template => template.Name == "Library").ModuleTemplates.Should()
+        templates
+            .Single(template => template.Name == "Library")
+            .ModuleTemplates.Should()
             .Equal("Managed", "Native.Cli");
         templates.Single(template => template.Name == "Game").ModuleTemplates.Should().BeEmpty();
         templates.Single(template => template.Name == "CliLibrary").AliasOf.Should().Be("Library::Native.Cli");
@@ -515,7 +530,9 @@ public class StellarInstallationTests
         var installation = new StellarInstallation(root);
 
         installation.Resolve("modules/A").Should().Be(Path.Combine(root, "modules", "A"));
-        installation.Resolve(Path.Combine(Path.GetTempPath(), "elsewhere")).Should()
+        installation
+            .Resolve(Path.Combine(Path.GetTempPath(), "elsewhere"))
+            .Should()
             .Be(Path.Combine(Path.GetTempPath(), "elsewhere"));
     }
 

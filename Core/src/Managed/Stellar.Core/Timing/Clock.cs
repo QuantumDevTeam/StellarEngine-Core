@@ -37,6 +37,9 @@ public sealed class Clock
         ? 0
         : MetaQuant.Scale * (_parent?.RateUnlocked ?? 1);
 
+    private bool IsRunningUnlocked => MetaQuant is { IsPaused: false, IsRemoved: false }
+                                      && (_parent?.IsRunningUnlocked ?? true);
+
     internal bool IsRemovedUnlocked => MetaQuant.IsRemoved || (_parent?.IsRemovedUnlocked ?? false);
 
     private double SinceChange(double now)
@@ -80,6 +83,20 @@ public sealed class Clock
     }
 
     /// <inheritdoc/>
+    public ClockState StateAt(double now)
+    {
+        lock (_system.Gate)
+        {
+            double run = SinceChange(now);
+            return new ClockState(
+                MetaQuant.Source,
+                MetaQuant.TimeAtChange + run,
+                MetaQuant.ElapsedAtChange + run,
+                IsRunningUnlocked);
+        }
+    }
+
+    /// <inheritdoc/>
     public double Rate
     {
         get
@@ -113,15 +130,7 @@ public sealed class Clock
         {
             lock (_system.Gate)
             {
-                for (Clock? clock = this; clock is not null; clock = clock._parent)
-                {
-                    if (clock.MetaQuant.IsPaused || clock.MetaQuant.IsRemoved)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
+                return IsRunningUnlocked;
             }
         }
     }
